@@ -1,0 +1,158 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum SystemRole {
+  DELIVERY_HEAD
+  DEV_MANAGER
+  TEAM_LEAD
+  DEVELOPER
+}
+
+enum ScoreStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ApprovalStepStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum Rating {
+  MET
+  PARTIAL
+  NOT_MET
+}
+
+model User {
+  id           Int        @id @default(autoincrement())
+  fullName     String
+  username     String     @unique
+  passwordHash String
+  role         SystemRole
+  isAdmin      Boolean    @default(false)
+  isActive     Boolean    @default(true)
+
+  designationId Int?
+  designation   Designation? @relation(fields: [designationId], references: [id])
+
+  reportsToId   Int?
+  reportsTo     User?  @relation("ReportsTo", fields: [reportsToId], references: [id])
+  directReports User[] @relation("ReportsTo")
+
+  scoresReceived WeeklyScore[]  @relation("TargetUser")
+  scoresGiven    WeeklyScore[]  @relation("ScorerUser")
+  approvalSteps  ApprovalStep[] @relation("ApproverUser")
+  rejections     WeeklyScore[]  @relation("RejectedByUser")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([reportsToId])
+  @@index([designationId])
+}
+
+model Designation {
+  id   Int    @id @default(autoincrement())
+  name String @unique
+
+  kpis  Kpi[]
+  users User[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Kpi {
+  id            Int         @id @default(autoincrement())
+  designationId Int
+  designation   Designation @relation(fields: [designationId], references: [id], onDelete: Cascade)
+  text          String
+  order         Int
+
+  scoreItems ScoreItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([designationId])
+}
+
+model WeeklyScore {
+  id      Int    @id @default(autoincrement())
+  isoWeek String // e.g. "2026-W32"
+
+  targetUserId Int
+  targetUser   User @relation("TargetUser", fields: [targetUserId], references: [id])
+
+  scorerId Int
+  scorer   User @relation("ScorerUser", fields: [scorerId], references: [id])
+
+  status         ScoreStatus @default(PENDING)
+  averagePercent Float
+  comment        String?     @db.Text
+
+  currentApproverId Int?
+
+  rejectionNote String?   @db.Text
+  rejectedById  Int?
+  rejectedBy    User?     @relation("RejectedByUser", fields: [rejectedById], references: [id])
+  rejectedAt    DateTime?
+
+  revision Int @default(1)
+
+  scoreItems    ScoreItem[]
+  approvalSteps ApprovalStep[]
+
+  submittedAt DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([targetUserId, isoWeek])
+  @@index([scorerId])
+  @@index([status])
+  @@index([currentApproverId])
+}
+
+model ScoreItem {
+  id            Int         @id @default(autoincrement())
+  weeklyScoreId Int
+  weeklyScore   WeeklyScore @relation(fields: [weeklyScoreId], references: [id], onDelete: Cascade)
+
+  kpiId   Int?
+  kpi     Kpi?   @relation(fields: [kpiId], references: [id], onDelete: SetNull)
+  kpiText String // snapshot of KPI text at scoring time
+
+  rating Rating
+  order  Int
+
+  @@index([weeklyScoreId])
+}
+
+model ApprovalStep {
+  id            Int         @id @default(autoincrement())
+  weeklyScoreId Int
+  weeklyScore   WeeklyScore @relation(fields: [weeklyScoreId], references: [id], onDelete: Cascade)
+
+  approverId Int
+  approver   User @relation("ApproverUser", fields: [approverId], references: [id])
+
+  stepOrder Int
+  status    ApprovalStepStatus @default(PENDING)
+  decidedAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@unique([weeklyScoreId, stepOrder])
+  @@index([approverId, status])
+}

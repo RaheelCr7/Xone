@@ -1,0 +1,94 @@
+import "server-only";
+import { prisma } from "@/lib/prisma";
+import type { User } from "@/generated/prisma/client";
+
+/**
+ * Walks reportsTo upward from the scorer, collecting every manager above
+ * them up to and including Delivery Head. This is the generic approval
+ * chain: each entry becomes one ApprovalStep, in order. Empty when the
+ * scorer is Delivery Head (nobody above them — score auto-approves).
+ */
+export async function getApprovalChain(scorerId: number): Promise<User[]> {
+  const chain: User[] = [];
+  let currentId: number | null = scorerId;
+  const seen = new Set<number>();
+
+  while (true) {
+    const current: Pick<User, "id" | "reportsToId"> | null = await prisma.user.findUnique({
+      where: { id: currentId! },
+      select: { id: true, reportsToId: true },
+    });
+    if (!current || current.reportsToId == null) break;
+    if (seen.has(current.reportsToId)) break; // guard against a corrupted cycle
+    seen.add(current.reportsToId);
+
+    const manager: User | null = await prisma.user.findUnique({ where: { id: current.reportsToId } });
+    if (!manager) break;
+
+    chain.push(manager);
+    currentId = manager.id;
+  }
+
+  return chain;
+}
+
+export async function getDirectReports(userId: number): Promise<User[]> {
+  return prisma.user.findMany({
+    where: { reportsToId: userId, isActive: true },
+    orderBy: { fullName: "asc" },
+  });
+}
+
+/** All active users under `userId` at any depth (reports, their reports, etc). */
+export async function getAllDescendants(userId: number): Promise<User[]> {
+  const result: User[] = [];
+  let frontier = [userId];
+
+  while (frontier.length > 0) {
+    const reports = await prisma.user.findMany({
+      where: { reportsToId: { in: frontier }, isActive: true },
+    });
+    if (reports.length === 0) break;
+    result.push(...reports);
+    frontier = reports.map((u) => u.id);
+  }
+
+  return result;
+}
+
+/**
+ * User ids this user is allowed to see full KPI-level detail for, per the
+ * visibility rules: Dev Manager sees their Team Leads + those Team Leads'
+ * Developers + themselves; Delivery Head sees everyone; everyone else only
+ * sees themselves.
+ */
+export async function getVisibleScopeUserIds(user: User): Promise<number[]> {
+  if (user.isAdmin || user.role === "DELIVERY_HEAD") {
+    const all = await prisma.user.findMany({ select: { id: true } });
+    return all.map((u) => u.id);
+  }
+
+  if (user.role === "DEV_MANAGER") {
+    const descendants = await getAllDescendants(user.id);
+    return [user.id, ...descendants.map((u) => u.id)];
+  }
+
+  return [user.id];
+}
+
+/** Would deactivating this user orphan any active direct reports? */
+export async function hasActiveDirectReports(userId: number): Promise<boolean> {
+  const count = await prisma.user.count({ where: { reportsToId: userId, isActive: true } });
+  return count > 0;
+}
+
+/**
+ * True if `candidateId` is `rootId` itself or sits anywhere in `rootId`'s
+ * reporting subtree. Used to block reassigning a user to report to their
+ * own descendant (or themselves), which would create a cycle.
+ */
+export async function isSelfOrDescendant(rootId: number, candidateId: number): Promise<boolean> {
+  if (rootId === candidateId) return true;
+  const descendants = await getAllDescendants(rootId);
+  return descendants.some((u) => u.id === candidateId);
+}
