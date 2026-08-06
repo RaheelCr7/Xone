@@ -67,13 +67,12 @@ const DESIGNATIONS: Record<string, string[]> = {
 const ROLES: {
   name: string;
   isTopOfHierarchy: boolean;
-  seesFullOverview: boolean;
   warningPolicyApplies: boolean;
 }[] = [
-  { name: "Delivery Head", isTopOfHierarchy: true, seesFullOverview: true, warningPolicyApplies: false },
-  { name: "Dev Manager", isTopOfHierarchy: false, seesFullOverview: true, warningPolicyApplies: false },
-  { name: "Team Lead", isTopOfHierarchy: false, seesFullOverview: false, warningPolicyApplies: true },
-  { name: "Developer", isTopOfHierarchy: false, seesFullOverview: false, warningPolicyApplies: true },
+  { name: "Delivery Head", isTopOfHierarchy: true, warningPolicyApplies: false },
+  { name: "Dev Manager", isTopOfHierarchy: false, warningPolicyApplies: false },
+  { name: "Team Lead", isTopOfHierarchy: false, warningPolicyApplies: true },
+  { name: "Developer", isTopOfHierarchy: false, warningPolicyApplies: true },
 ];
 
 async function main() {
@@ -82,7 +81,6 @@ async function main() {
       where: { name: role.name },
       update: {
         isTopOfHierarchy: role.isTopOfHierarchy,
-        seesFullOverview: role.seesFullOverview,
         warningPolicyApplies: role.warningPolicyApplies,
       },
       create: role,

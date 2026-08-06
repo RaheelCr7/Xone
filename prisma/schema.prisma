@@ -32,11 +32,9 @@ model Role {
   id   Int    @id @default(autoincrement())
   name String @unique
 
-  // No manager; not scored by anyone; sees the entire org (global scope).
+  // No manager; not scored by anyone; sees the entire org (global scope)
+  // on the Dashboard regardless of whether they have direct reports.
   isTopOfHierarchy     Boolean @default(false)
-  // Sees the Full Overview screen. Scope is global for isTopOfHierarchy
-  // roles, otherwise limited to the user's own reporting subtree.
-  seesFullOverview     Boolean @default(false)
   // On-track/caution/review-triggered warning policy applies to this role.
   warningPolicyApplies Boolean @default(false)
 

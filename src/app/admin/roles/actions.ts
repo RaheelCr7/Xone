@@ -12,7 +12,6 @@ function fail(message: string): never {
 function flags(formData: FormData) {
   return {
     isTopOfHierarchy: formData.get("isTopOfHierarchy") === "on",
-    seesFullOverview: formData.get("seesFullOverview") === "on",
     warningPolicyApplies: formData.get("warningPolicyApplies") === "on",
   };
 }

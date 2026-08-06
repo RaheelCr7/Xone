@@ -58,10 +58,12 @@ export async function getAllDescendants(userId: number): Promise<User[]> {
 }
 
 /**
- * User ids this user is allowed to see full KPI-level detail for. A
- * top-of-hierarchy role (or admin) sees everyone, global scope. A role with
- * seesFullOverview sees their own reporting subtree. Everyone else only
- * sees themselves.
+ * User ids this user is allowed to see full KPI-level detail for, on the
+ * Dashboard. A top-of-hierarchy role (or admin) sees everyone, global
+ * scope. Anyone with active direct reports sees their own reporting
+ * subtree — this is role-independent: a Team Lead with Developers under
+ * them gets a team Dashboard the same as a Dev Manager would. Everyone
+ * else only sees themselves.
  */
 export async function getVisibleScopeUserIds(user: UserWithRole): Promise<number[]> {
   if (user.isAdmin || user.role?.isTopOfHierarchy) {
@@ -69,12 +71,18 @@ export async function getVisibleScopeUserIds(user: UserWithRole): Promise<number
     return all.map((u) => u.id);
   }
 
-  if (user.role?.seesFullOverview) {
+  if (await hasActiveDirectReports(user.id)) {
     const descendants = await getAllDescendants(user.id);
     return [user.id, ...descendants.map((u) => u.id)];
   }
 
   return [user.id];
+}
+
+/** Does this user get a team Dashboard (vs. only their own personal view)? */
+export async function hasTeamDashboard(user: UserWithRole): Promise<boolean> {
+  if (user.isAdmin || user.role?.isTopOfHierarchy) return true;
+  return hasActiveDirectReports(user.id);
 }
 
 /** Would deactivating this user orphan any active direct reports? */

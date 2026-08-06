@@ -12,7 +12,7 @@ export default async function Nav() {
     prisma.weeklyScore.count({ where: { currentApproverId: user.id, status: "PENDING" } }),
   ]);
 
-  const canSeeOverview = user.isAdmin || user.role?.seesFullOverview;
+  const hasTeamDashboard = user.isAdmin || user.role?.isTopOfHierarchy || directReportCount > 0;
 
   const links: { href: string; label: string; badge?: number }[] = [
     { href: "/me", label: "My scorecard" },
@@ -22,7 +22,7 @@ export default async function Nav() {
     links.push({ href: "/approvals", label: "Approvals", badge: pendingApprovalCount });
   }
   links.push({ href: "/comments", label: "All comments" });
-  if (canSeeOverview) links.push({ href: "/overview", label: "Full overview" });
+  if (hasTeamDashboard) links.push({ href: "/dashboard", label: "Dashboard" });
   if (user.isAdmin) links.push({ href: "/admin/users", label: "Admin" });
 
   return (

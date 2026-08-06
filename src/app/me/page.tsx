@@ -1,9 +1,12 @@
 import { requireUser } from "@/lib/auth";
 import { computeWarningStatus } from "@/lib/warnings";
 import { currentMonthKey } from "@/lib/isoWeek";
+import { getPersonalPerformance } from "@/lib/dashboard";
 import ScoreHistoryList from "@/components/ScoreHistoryList";
 import WarningBadge from "@/components/WarningBadge";
 import MonthPicker from "@/components/MonthPicker";
+import TrendChart from "@/components/TrendChart";
+import ImprovementAreas from "@/components/ImprovementAreas";
 
 export default async function MyScorecardPage({
   searchParams,
@@ -28,6 +31,7 @@ export default async function MyScorecardPage({
   }
 
   const warningStatus = await computeWarningStatus(user.id, user.role.warningPolicyApplies);
+  const { weeklyTrend, improvementAreas } = await getPersonalPerformance(user.id);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
@@ -36,6 +40,23 @@ export default async function MyScorecardPage({
         <WarningBadge status={warningStatus} />
       </div>
       <p className="mt-1 text-sm text-neutral-500">{user.fullName}</p>
+
+      <div className="mt-6 rounded-lg border border-neutral-200 bg-white p-4">
+        <h2 className="text-sm font-semibold text-neutral-900">Your score over time</h2>
+        <div className="mt-3">
+          <TrendChart data={weeklyTrend} />
+        </div>
+      </div>
+
+      <div className="mt-6 rounded-lg border border-neutral-200 bg-white p-4">
+        <h2 className="text-sm font-semibold text-neutral-900">Improvement areas</h2>
+        <p className="mt-1 text-xs text-neutral-500">
+          KPIs most often rated Partial or Not met across your approved scores.
+        </p>
+        <div className="mt-3">
+          <ImprovementAreas areas={improvementAreas} />
+        </div>
+      </div>
 
       <div className="mt-6">
         <MonthPicker basePath="/me" monthKey={monthKey} />

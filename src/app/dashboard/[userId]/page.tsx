@@ -1,14 +1,14 @@
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getVisibleScopeUserIds } from "@/lib/hierarchy";
+import { getVisibleScopeUserIds, hasTeamDashboard } from "@/lib/hierarchy";
 import { computeWarningStatus } from "@/lib/warnings";
 import { currentMonthKey } from "@/lib/isoWeek";
 import ScoreHistoryList from "@/components/ScoreHistoryList";
 import WarningBadge from "@/components/WarningBadge";
 import MonthPicker from "@/components/MonthPicker";
 
-export default async function OverviewDetailPage({
+export default async function DashboardDetailPage({
   params,
   searchParams,
 }: {
@@ -16,8 +16,7 @@ export default async function OverviewDetailPage({
   searchParams: Promise<{ month?: string }>;
 }) {
   const user = await requireUser();
-  const canSeeOverview = user.isAdmin || user.role?.seesFullOverview;
-  if (!canSeeOverview) redirect("/");
+  if (!(await hasTeamDashboard(user))) redirect("/me");
 
   const { userId } = await params;
   const targetUserId = Number(userId);
@@ -25,7 +24,7 @@ export default async function OverviewDetailPage({
   const monthKey = month ?? currentMonthKey();
 
   const scopeIds = await getVisibleScopeUserIds(user);
-  if (!scopeIds.includes(targetUserId)) redirect("/overview");
+  if (!scopeIds.includes(targetUserId)) redirect("/dashboard");
 
   const target = await prisma.user.findUnique({ where: { id: targetUserId }, include: { role: true } });
   if (!target) notFound();
@@ -40,7 +39,7 @@ export default async function OverviewDetailPage({
       </div>
 
       <div className="mt-6">
-        <MonthPicker basePath={`/overview/${target.id}`} monthKey={monthKey} />
+        <MonthPicker basePath={`/dashboard/${target.id}`} monthKey={monthKey} />
       </div>
 
       <div className="mt-4">

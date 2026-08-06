@@ -20,7 +20,7 @@ export default async function AdminRolesPage({
       <h1 className="text-lg font-semibold text-neutral-900">Roles</h1>
       <p className="mt-1 text-sm text-neutral-500">
         Roles are fully configurable. Capability flags control what a role can do — nothing here is
-        hardcoded.
+        hardcoded. Anyone with direct reports automatically gets a team Dashboard, regardless of role.
       </p>
 
       {error && (
@@ -39,8 +39,7 @@ export default async function AdminRolesPage({
             required
             className="rounded-md border border-neutral-300 px-2 py-1.5 text-sm"
           />
-          <FlagCheckbox name="isTopOfHierarchy" label="Top of hierarchy (no manager, never scored)" />
-          <FlagCheckbox name="seesFullOverview" label="Sees Full Overview" />
+          <FlagCheckbox name="isTopOfHierarchy" label="Top of hierarchy (no manager, never scored, sees whole org)" />
           <FlagCheckbox name="warningPolicyApplies" label="Warning policy applies" />
           <button
             type="submit"
@@ -71,11 +70,6 @@ export default async function AdminRolesPage({
                 name="isTopOfHierarchy"
                 label="Top of hierarchy"
                 defaultChecked={role.isTopOfHierarchy}
-              />
-              <FlagCheckbox
-                name="seesFullOverview"
-                label="Sees Full Overview"
-                defaultChecked={role.seesFullOverview}
               />
               <FlagCheckbox
                 name="warningPolicyApplies"
