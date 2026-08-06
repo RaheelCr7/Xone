@@ -5,6 +5,9 @@ import { currentIsoWeek } from "@/lib/isoWeek";
 import { RATING_LABEL } from "@/lib/scoring";
 import type { Rating } from "@/generated/prisma/client";
 import { submitScoreAction } from "./actions";
+import Card from "@/components/ui/Card";
+import Button from "@/components/ui/Button";
+import Avatar from "@/components/ui/Avatar";
 
 const RATING_OPTIONS: Rating[] = ["MET", "PARTIAL", "NOT_MET"];
 
@@ -41,23 +44,27 @@ export default async function ScoreTeamMemberPage({
   const ratingByKpiId = new Map(existing?.scoreItems.map((item) => [item.kpiId, item.rating]) ?? []);
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
-      <h1 className="text-lg font-semibold text-neutral-900">
-        Score {target.fullName} — Week {isoWeek}
-      </h1>
+    <div className="mx-auto max-w-3xl px-6 py-8">
+      <div className="flex items-center gap-3">
+        <Avatar name={target.fullName} size={40} />
+        <div>
+          <h1 className="text-2xl font-bold text-[#16213e]">{target.fullName}</h1>
+          <p className="text-sm text-slate-500">Week {isoWeek}</p>
+        </div>
+      </div>
 
       {error && (
-        <div className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>
+        <div className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>
       )}
 
       {existing?.status === "REJECTED" && existing.rejectionNote && (
-        <div className="mt-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
+        <div className="mt-4 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
           <strong>Changes requested:</strong> {existing.rejectionNote}
         </div>
       )}
 
       {readOnly && existing && (
-        <div className="mt-4 rounded-md bg-neutral-100 px-3 py-2 text-sm text-neutral-700">
+        <div className="mt-4 rounded-2xl bg-slate-100 px-4 py-3 text-sm text-slate-600">
           {existing.status === "APPROVED"
             ? "This score is approved and locked."
             : "This score has been submitted and is awaiting approval — it can't be edited right now."}
@@ -65,19 +72,19 @@ export default async function ScoreTeamMemberPage({
         </div>
       )}
 
-      <form action={submitScoreAction} className="mt-6 space-y-5">
+      <form action={submitScoreAction} className="mt-6 space-y-4">
         <input type="hidden" name="targetUserId" value={target.id} />
 
-        <ol className="space-y-4">
+        <div className="space-y-3">
           {kpis.map((kpi, index) => (
-            <li key={kpi.id} className="rounded-lg border border-neutral-200 bg-white p-4">
-              <p className="text-sm text-neutral-900">
-                <span className="mr-1 text-neutral-400">{index + 1}.</span>
+            <Card key={kpi.id}>
+              <p className="text-sm text-slate-800">
+                <span className="mr-1 text-slate-400">{index + 1}.</span>
                 {kpi.text}
               </p>
-              <div className="mt-2 flex gap-4">
+              <div className="mt-3 flex gap-2">
                 {RATING_OPTIONS.map((option) => (
-                  <label key={option} className="flex items-center gap-1.5 text-sm text-neutral-700">
+                  <label key={option} className="group">
                     <input
                       type="radio"
                       name={`kpi-${kpi.id}`}
@@ -85,39 +92,35 @@ export default async function ScoreTeamMemberPage({
                       required
                       disabled={readOnly}
                       defaultChecked={ratingByKpiId.get(kpi.id) === option}
+                      className="peer sr-only"
                     />
-                    {RATING_LABEL[option]}
+                    <span className="inline-flex cursor-pointer items-center rounded-full border border-slate-200 px-3.5 py-1.5 text-sm font-medium text-slate-600 transition peer-checked:border-transparent peer-checked:bg-gradient-to-r peer-checked:from-[#38bdf8] peer-checked:to-[#14b8a6] peer-checked:text-white peer-disabled:cursor-not-allowed peer-disabled:opacity-50">
+                      {RATING_LABEL[option]}
+                    </span>
                   </label>
                 ))}
               </div>
-            </li>
+            </Card>
           ))}
           {kpis.length === 0 && (
-            <li className="rounded-lg border border-neutral-200 bg-white p-4 text-sm text-neutral-400">
+            <Card className="text-sm text-slate-400">
               This designation has no KPIs yet. Add some from Admin → Designations &amp; KPIs.
-            </li>
+            </Card>
           )}
-        </ol>
+        </div>
 
-        <div>
-          <label className="block text-sm font-medium text-neutral-700">Comment (optional)</label>
+        <Card>
+          <label className="block text-sm font-medium text-slate-600">Comment (optional)</label>
           <textarea
             name="comment"
             rows={3}
             disabled={readOnly}
             defaultValue={existing?.comment ?? ""}
-            className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-2 text-sm disabled:bg-neutral-100"
+            className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-50"
           />
-        </div>
+        </Card>
 
-        {!readOnly && kpis.length > 0 && (
-          <button
-            type="submit"
-            className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
-          >
-            Submit for approval
-          </button>
-        )}
+        {!readOnly && kpis.length > 0 && <Button type="submit">Submit for approval</Button>}
       </form>
     </div>
   );

@@ -7,6 +7,7 @@ import { currentMonthKey } from "@/lib/isoWeek";
 import ScoreHistoryList from "@/components/ScoreHistoryList";
 import WarningBadge from "@/components/WarningBadge";
 import MonthPicker from "@/components/MonthPicker";
+import Avatar from "@/components/ui/Avatar";
 
 export default async function DashboardDetailPage({
   params,
@@ -32,10 +33,13 @@ export default async function DashboardDetailPage({
   const warningStatus = await computeWarningStatus(target.id, target.role?.warningPolicyApplies ?? false);
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
+    <div className="mx-auto max-w-3xl px-6 py-8">
       <div className="flex items-center gap-3">
-        <h1 className="text-lg font-semibold text-neutral-900">{target.fullName}</h1>
-        <WarningBadge status={warningStatus} />
+        <Avatar name={target.fullName} size={40} />
+        <div>
+          <h1 className="text-2xl font-bold text-[#16213e]">{target.fullName}</h1>
+          <WarningBadge status={warningStatus} />
+        </div>
       </div>
 
       <div className="mt-6">

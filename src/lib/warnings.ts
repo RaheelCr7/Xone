@@ -1,14 +1,9 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import type { WarningStatus } from "@/lib/warningTypes";
 
-export type WarningStatus = "ON_TRACK" | "CAUTION" | "REVIEW_TRIGGERED" | "NO_DATA";
-
-export const WARNING_LABEL: Record<WarningStatus, string> = {
-  ON_TRACK: "On track",
-  CAUTION: "Caution",
-  REVIEW_TRIGGERED: "Performance review triggered",
-  NO_DATA: "No approved scores yet",
-};
+export type { WarningStatus } from "@/lib/warningTypes";
+export { WARNING_LABEL } from "@/lib/warningTypes";
 
 const LOW_SCORE_THRESHOLD = 60;
 

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { loginAction, setupFirstAdminAction } from "./actions";
+import Button from "@/components/ui/Button";
 
 export default async function LoginPage({
   searchParams,
@@ -18,21 +19,26 @@ export default async function LoginPage({
   const isFirstRun = userCount === 0;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-neutral-50 px-4">
-      <div className="w-full max-w-sm rounded-lg border border-neutral-200 bg-white p-8 shadow-sm">
-        <h1 className="text-xl font-semibold text-neutral-900">
+    <div className="flex min-h-screen items-center justify-center px-4">
+      <div className="w-full max-w-sm rounded-3xl bg-white p-8 shadow-[0_2px_32px_rgba(15,23,42,0.08)]">
+        <div className="flex items-center gap-2">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#38bdf8] to-[#14b8a6] text-sm font-bold text-white">
+            K
+          </span>
+          <span className="text-sm font-bold text-[#16213e]">KPI Scorecard</span>
+        </div>
+
+        <h1 className="mt-6 text-2xl font-bold text-[#16213e]">
           {isFirstRun ? "Set up the Super Admin account" : "Sign in"}
         </h1>
-        <p className="mt-1 text-sm text-neutral-500">
+        <p className="mt-1 text-sm text-slate-500">
           {isFirstRun
             ? "No users exist yet. This account will be created as Super Admin, with full system access but no place in the scored org hierarchy — you'll set up roles and people next."
-            : "KPI Scorecard"}
+            : "Welcome back — enter your details to continue."}
         </p>
 
         {error && (
-          <div className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
-          </div>
+          <div className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>
         )}
 
         {isFirstRun ? (
@@ -55,23 +61,17 @@ export default async function LoginPage({
               required
               minLength={8}
             />
-            <button
-              type="submit"
-              className="w-full rounded-md bg-neutral-900 px-3 py-2 text-sm font-medium text-white hover:bg-neutral-800"
-            >
+            <Button type="submit" className="w-full justify-center">
               Create Super Admin account
-            </button>
+            </Button>
           </form>
         ) : (
           <form action={loginAction} className="mt-6 space-y-4">
             <Field label="Username" name="username" type="text" autoComplete="username" required />
             <Field label="Password" name="password" type="password" autoComplete="current-password" required />
-            <button
-              type="submit"
-              className="w-full rounded-md bg-neutral-900 px-3 py-2 text-sm font-medium text-white hover:bg-neutral-800"
-            >
+            <Button type="submit" className="w-full justify-center">
               Sign in
-            </button>
+            </Button>
           </form>
         )}
       </div>
@@ -96,14 +96,14 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="text-sm font-medium text-neutral-700">{label}</span>
+      <span className="text-sm font-medium text-slate-600">{label}</span>
       <input
         name={name}
         type={type}
         autoComplete={autoComplete}
         required={required}
         minLength={minLength}
-        className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm shadow-sm focus:border-neutral-500 focus:outline-none"
+        className="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-2 text-sm shadow-sm focus:border-sky-400 focus:outline-none"
       />
     </label>
   );

@@ -3,6 +3,9 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { RATING_LABEL } from "@/lib/scoring";
 import { approveScoreAction, requestChangesAction } from "./actions";
+import Card from "@/components/ui/Card";
+import Button from "@/components/ui/Button";
+import Avatar from "@/components/ui/Avatar";
 
 export default async function ApprovalDetailPage({
   params,
@@ -31,48 +34,45 @@ export default async function ApprovalDetailPage({
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
-      <h1 className="text-lg font-semibold text-neutral-900">
-        {score.targetUser.fullName} — Week {score.isoWeek}
-      </h1>
-      <p className="mt-1 text-sm text-neutral-500">
-        Scored by {score.scorer.fullName} · Average {Math.round(score.averagePercent)}%
-      </p>
+    <div className="mx-auto max-w-3xl px-6 py-8">
+      <div className="flex items-center gap-3">
+        <Avatar name={score.targetUser.fullName} size={40} />
+        <div>
+          <h1 className="text-2xl font-bold text-[#16213e]">
+            {score.targetUser.fullName} — Week {score.isoWeek}
+          </h1>
+          <p className="text-sm text-slate-500">
+            Scored by {score.scorer.fullName} · Average {Math.round(score.averagePercent)}%
+          </p>
+        </div>
+      </div>
 
       {error && (
-        <div className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>
+        <div className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>
       )}
 
       {score.comment && (
-        <div className="mt-4 rounded-md bg-neutral-100 px-3 py-2 text-sm text-neutral-700">
+        <div className="mt-4 rounded-2xl bg-slate-100 px-4 py-3 text-sm text-slate-600">
           <strong>Comment:</strong> {score.comment}
         </div>
       )}
 
-      <ol className="mt-6 space-y-2">
+      <div className="mt-6 space-y-2">
         {score.scoreItems.map((item, index) => (
-          <li
-            key={item.id}
-            className="flex items-center justify-between rounded-lg border border-neutral-200 bg-white p-3 text-sm"
-          >
-            <span>
-              <span className="mr-1 text-neutral-400">{index + 1}.</span>
+          <Card key={item.id} className="flex items-center justify-between text-sm">
+            <span className="text-slate-700">
+              <span className="mr-1 text-slate-400">{index + 1}.</span>
               {item.kpiText}
             </span>
-            <span className="font-medium text-neutral-700">{RATING_LABEL[item.rating]}</span>
-          </li>
+            <span className="font-medium text-[#16213e]">{RATING_LABEL[item.rating]}</span>
+          </Card>
         ))}
-      </ol>
+      </div>
 
       <div className="mt-6 flex items-start gap-6">
         <form action={approveScoreAction}>
           <input type="hidden" name="scoreId" value={score.id} />
-          <button
-            type="submit"
-            className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
-          >
-            Approve
-          </button>
+          <Button type="submit">Approve</Button>
         </form>
 
         <form action={requestChangesAction} className="flex-1 space-y-2">
@@ -81,14 +81,11 @@ export default async function ApprovalDetailPage({
             name="note"
             rows={2}
             placeholder="Explain what needs to change…"
-            className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm"
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
           />
-          <button
-            type="submit"
-            className="rounded-md border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
-          >
+          <Button type="submit" variant="danger">
             Request changes
-          </button>
+          </Button>
         </form>
       </div>
     </div>
