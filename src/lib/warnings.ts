@@ -1,6 +1,5 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import type { SystemRole } from "@/generated/prisma/client";
 
 export type WarningStatus = "ON_TRACK" | "CAUTION" | "REVIEW_TRIGGERED" | "NO_DATA";
 
@@ -11,21 +10,19 @@ export const WARNING_LABEL: Record<WarningStatus, string> = {
   NO_DATA: "No approved scores yet",
 };
 
-// Applies only to Developers and Team Leads, per policy.
-const POLICY_ROLES: SystemRole[] = ["DEVELOPER", "TEAM_LEAD"];
-
 const LOW_SCORE_THRESHOLD = 60;
 
 /**
  * Reads the two most recent *approved* weekly scores (by isoWeek, not
  * necessarily calendar-adjacent — pending/rejected weeks don't count and
  * don't break the streak) to decide on-track / caution / review-triggered.
+ * Only applies to roles with warningPolicyApplies set.
  */
 export async function computeWarningStatus(
   userId: number,
-  role: SystemRole,
+  warningPolicyApplies: boolean,
 ): Promise<WarningStatus | null> {
-  if (!POLICY_ROLES.includes(role)) return null;
+  if (!warningPolicyApplies) return null;
 
   const recentApproved = await prisma.weeklyScore.findMany({
     where: { targetUserId: userId, status: "APPROVED" },
@@ -43,10 +40,10 @@ export async function computeWarningStatus(
 }
 
 export async function computeWarningStatuses(
-  users: { id: number; role: SystemRole }[],
+  users: { id: number; warningPolicyApplies: boolean }[],
 ): Promise<Map<number, WarningStatus | null>> {
   const entries = await Promise.all(
-    users.map(async (u) => [u.id, await computeWarningStatus(u.id, u.role)] as const),
+    users.map(async (u) => [u.id, await computeWarningStatus(u.id, u.warningPolicyApplies)] as const),
   );
   return new Map(entries);
 }

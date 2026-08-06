@@ -10,13 +10,6 @@ datasource db {
   provider = "mysql"
 }
 
-enum SystemRole {
-  DELIVERY_HEAD
-  DEV_MANAGER
-  TEAM_LEAD
-  DEVELOPER
-}
-
 enum ScoreStatus {
   PENDING
   APPROVED
@@ -35,14 +28,36 @@ enum Rating {
   NOT_MET
 }
 
+model Role {
+  id   Int    @id @default(autoincrement())
+  name String @unique
+
+  // No manager; not scored by anyone; sees the entire org (global scope).
+  isTopOfHierarchy     Boolean @default(false)
+  // Sees the Full Overview screen. Scope is global for isTopOfHierarchy
+  // roles, otherwise limited to the user's own reporting subtree.
+  seesFullOverview     Boolean @default(false)
+  // On-track/caution/review-triggered warning policy applies to this role.
+  warningPolicyApplies Boolean @default(false)
+
+  users User[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model User {
-  id           Int        @id @default(autoincrement())
+  id           Int     @id @default(autoincrement())
   fullName     String
-  username     String     @unique
+  username     String  @unique
   passwordHash String
-  role         SystemRole
-  isAdmin      Boolean    @default(false)
-  isActive     Boolean    @default(true)
+  isAdmin      Boolean @default(false)
+  isActive     Boolean @default(true)
+
+  // Nullable: a Super Admin manages the system but isn't part of the
+  // scored org hierarchy, so they have no role.
+  roleId Int?
+  role   Role? @relation(fields: [roleId], references: [id])
 
   designationId Int?
   designation   Designation? @relation(fields: [designationId], references: [id])
@@ -56,11 +71,16 @@ model User {
   approvalSteps  ApprovalStep[] @relation("ApproverUser")
   rejections     WeeklyScore[]  @relation("RejectedByUser")
 
+  posts                 Post[]             @relation("PostAuthor")
+  appreciationsReceived Post[]             @relation("PostAppreciationTarget")
+  postAppreciations     PostAppreciation[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([reportsToId])
   @@index([designationId])
+  @@index([roleId])
 }
 
 model Designation {
@@ -155,4 +175,40 @@ model ApprovalStep {
 
   @@unique([weeklyScoreId, stepOrder])
   @@index([approverId, status])
+}
+
+model Post {
+  id       Int  @id @default(autoincrement())
+  authorId Int
+  author   User @relation("PostAuthor", fields: [authorId], references: [id])
+
+  text String @db.Text
+
+  imageData     Bytes?  @db.LongBlob
+  imageMimeType String?
+
+  // Optional: tags this post as appreciation directed at a specific person.
+  appreciationForUserId Int?
+  appreciationForUser   User? @relation("PostAppreciationTarget", fields: [appreciationForUserId], references: [id])
+
+  appreciations PostAppreciation[]
+
+  createdAt DateTime @default(now())
+
+  @@index([authorId])
+  @@index([appreciationForUserId])
+}
+
+model PostAppreciation {
+  id     Int  @id @default(autoincrement())
+  postId Int
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@unique([postId, userId])
+  @@index([userId])
 }

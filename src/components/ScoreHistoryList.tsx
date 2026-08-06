@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { RATING_LABEL } from "@/lib/scoring";
+import { isoWeekMonthKey } from "@/lib/isoWeek";
 
 const STATUS_STYLE: Record<string, string> = {
   PENDING: "bg-amber-100 text-amber-800",
@@ -13,8 +14,14 @@ const STATUS_LABEL: Record<string, string> = {
   REJECTED: "Changes requested",
 };
 
-export default async function ScoreHistoryList({ userId }: { userId: number }) {
-  const scores = await prisma.weeklyScore.findMany({
+export default async function ScoreHistoryList({
+  userId,
+  monthKey,
+}: {
+  userId: number;
+  monthKey: string;
+}) {
+  const allScores = await prisma.weeklyScore.findMany({
     where: { targetUserId: userId },
     orderBy: { isoWeek: "desc" },
     include: {
@@ -23,8 +30,10 @@ export default async function ScoreHistoryList({ userId }: { userId: number }) {
     },
   });
 
+  const scores = allScores.filter((score) => isoWeekMonthKey(score.isoWeek) === monthKey);
+
   if (scores.length === 0) {
-    return <p className="text-sm text-neutral-400">No weekly scores yet.</p>;
+    return <p className="text-sm text-neutral-400">No weekly scores for this month.</p>;
   }
 
   return (

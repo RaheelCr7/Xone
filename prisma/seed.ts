@@ -64,7 +64,31 @@ const DESIGNATIONS: Record<string, string[]> = {
   "Delivery Head": [],
 };
 
+const ROLES: {
+  name: string;
+  isTopOfHierarchy: boolean;
+  seesFullOverview: boolean;
+  warningPolicyApplies: boolean;
+}[] = [
+  { name: "Delivery Head", isTopOfHierarchy: true, seesFullOverview: true, warningPolicyApplies: false },
+  { name: "Dev Manager", isTopOfHierarchy: false, seesFullOverview: true, warningPolicyApplies: false },
+  { name: "Team Lead", isTopOfHierarchy: false, seesFullOverview: false, warningPolicyApplies: true },
+  { name: "Developer", isTopOfHierarchy: false, seesFullOverview: false, warningPolicyApplies: true },
+];
+
 async function main() {
+  for (const role of ROLES) {
+    await prisma.role.upsert({
+      where: { name: role.name },
+      update: {
+        isTopOfHierarchy: role.isTopOfHierarchy,
+        seesFullOverview: role.seesFullOverview,
+        warningPolicyApplies: role.warningPolicyApplies,
+      },
+      create: role,
+    });
+  }
+
   for (const [name, kpis] of Object.entries(DESIGNATIONS)) {
     const designation = await prisma.designation.upsert({
       where: { name },
@@ -84,7 +108,7 @@ async function main() {
     }
   }
 
-  console.log("Seed complete: designations and KPIs are in place.");
+  console.log("Seed complete: roles, designations, and KPIs are in place.");
 }
 
 main()

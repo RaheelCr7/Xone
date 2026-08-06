@@ -6,23 +6,16 @@ import { getVisibleScopeUserIds } from "@/lib/hierarchy";
 import { computeWarningStatuses } from "@/lib/warnings";
 import WarningBadge from "@/components/WarningBadge";
 
-const ROLE_LABEL: Record<string, string> = {
-  DELIVERY_HEAD: "Delivery Head",
-  DEV_MANAGER: "Dev Manager",
-  TEAM_LEAD: "Team Lead",
-  DEVELOPER: "Developer",
-};
-
 export default async function OverviewPage() {
   const user = await requireUser();
-  const canSeeOverview = user.role === "DEV_MANAGER" || user.role === "DELIVERY_HEAD" || user.isAdmin;
+  const canSeeOverview = user.isAdmin || user.role?.seesFullOverview;
   if (!canSeeOverview) redirect("/");
 
   const scopeIds = await getVisibleScopeUserIds(user);
   const people = await prisma.user.findMany({
     where: { id: { in: scopeIds }, isActive: true },
-    include: { designation: true },
-    orderBy: [{ role: "asc" }, { fullName: "asc" }],
+    include: { designation: true, role: true },
+    orderBy: [{ role: { name: "asc" } }, { fullName: "asc" }],
   });
 
   const latestScores = await prisma.weeklyScore.findMany({
@@ -34,7 +27,9 @@ export default async function OverviewPage() {
     if (!latestByUserId.has(score.targetUserId)) latestByUserId.set(score.targetUserId, score);
   }
 
-  const warningStatuses = await computeWarningStatuses(people.map((p) => ({ id: p.id, role: p.role })));
+  const warningStatuses = await computeWarningStatuses(
+    people.map((p) => ({ id: p.id, warningPolicyApplies: p.role?.warningPolicyApplies ?? false })),
+  );
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
@@ -62,7 +57,7 @@ export default async function OverviewPage() {
                     {person.fullName}
                     {person.id === user.id && <span className="ml-1 text-xs text-neutral-400">(you)</span>}
                   </td>
-                  <td className="px-3 py-2 text-neutral-600">{ROLE_LABEL[person.role]}</td>
+                  <td className="px-3 py-2 text-neutral-600">{person.role?.name ?? "—"}</td>
                   <td className="px-3 py-2 text-neutral-600">{person.designation?.name ?? "—"}</td>
                   <td className="px-3 py-2 text-neutral-600">
                     {latest ? `${latest.isoWeek} (${Math.round(latest.averagePercent)}%)` : "—"}

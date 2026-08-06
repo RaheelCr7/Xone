@@ -21,11 +21,11 @@ export default async function LoginPage({
     <div className="flex min-h-screen items-center justify-center bg-neutral-50 px-4">
       <div className="w-full max-w-sm rounded-lg border border-neutral-200 bg-white p-8 shadow-sm">
         <h1 className="text-xl font-semibold text-neutral-900">
-          {isFirstRun ? "Set up the first admin account" : "Sign in"}
+          {isFirstRun ? "Set up the Super Admin account" : "Sign in"}
         </h1>
         <p className="mt-1 text-sm text-neutral-500">
           {isFirstRun
-            ? "No users exist yet. This account will be created as Delivery Head with full admin rights."
+            ? "No users exist yet. This account will be created as Super Admin, with full system access but no place in the scored org hierarchy — you'll set up roles and people next."
             : "KPI Scorecard"}
         </p>
 
@@ -59,7 +59,7 @@ export default async function LoginPage({
               type="submit"
               className="w-full rounded-md bg-neutral-900 px-3 py-2 text-sm font-medium text-white hover:bg-neutral-800"
             >
-              Create admin account
+              Create Super Admin account
             </button>
           </form>
         ) : (

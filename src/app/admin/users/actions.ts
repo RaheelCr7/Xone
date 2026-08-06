@@ -6,13 +6,6 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin, hashPassword } from "@/lib/auth";
 import { hasActiveDirectReports, isSelfOrDescendant } from "@/lib/hierarchy";
 
-const EDITABLE_ROLES = ["DEV_MANAGER", "TEAM_LEAD", "DEVELOPER"] as const;
-type EditableRole = (typeof EDITABLE_ROLES)[number];
-
-function isEditableRole(value: string): value is EditableRole {
-  return (EDITABLE_ROLES as readonly string[]).includes(value);
-}
-
 function fail(message: string): never {
   redirect(`/admin/users?error=${encodeURIComponent(message)}`);
 }
@@ -23,18 +16,25 @@ export async function createUserAction(formData: FormData) {
   const fullName = String(formData.get("fullName") ?? "").trim();
   const username = String(formData.get("username") ?? "").trim();
   const password = String(formData.get("password") ?? "");
-  const role = String(formData.get("role") ?? "");
+  const roleId = Number(formData.get("roleId"));
   const designationId = Number(formData.get("designationId"));
-  const reportsToId = Number(formData.get("reportsToId"));
+  const reportsToIdRaw = formData.get("reportsToId");
+  const reportsToId = reportsToIdRaw ? Number(reportsToIdRaw) : null;
 
   if (!fullName || !username || !password) fail("All fields are required.");
   if (password.length < 8) fail("Password must be at least 8 characters.");
-  if (!isEditableRole(role)) fail("Invalid role.");
   if (!designationId) fail("Choose a designation.");
-  if (!reportsToId) fail("Choose a manager.");
 
-  const manager = await prisma.user.findUnique({ where: { id: reportsToId } });
-  if (!manager || !manager.isActive) fail("Selected manager is not valid.");
+  const role = await prisma.role.findUnique({ where: { id: roleId } });
+  if (!role) fail("Invalid role.");
+
+  if (role.isTopOfHierarchy) {
+    if (reportsToId) fail("A top-of-hierarchy role can't have a manager.");
+  } else {
+    if (!reportsToId) fail("Choose a manager.");
+    const manager = await prisma.user.findUnique({ where: { id: reportsToId } });
+    if (!manager || !manager.isActive) fail("Selected manager is not valid.");
+  }
 
   const passwordHash = await hashPassword(password);
 
@@ -44,9 +44,9 @@ export async function createUserAction(formData: FormData) {
         fullName,
         username,
         passwordHash,
-        role,
+        roleId: role.id,
         designationId,
-        reportsToId,
+        reportsToId: role.isTopOfHierarchy ? null : reportsToId,
         isAdmin: false,
       },
     });
@@ -62,44 +62,62 @@ export async function createUserAction(formData: FormData) {
 }
 
 export async function updateUserAction(formData: FormData) {
-  const admin = await requireAdmin();
+  await requireAdmin();
 
   const userId = Number(formData.get("userId"));
-  const role = String(formData.get("role") ?? "");
+  const roleId = Number(formData.get("roleId"));
   const designationId = Number(formData.get("designationId"));
-  const reportsToId = Number(formData.get("reportsToId"));
+  const reportsToIdRaw = formData.get("reportsToId");
+  const reportsToId = reportsToIdRaw ? Number(reportsToIdRaw) : null;
   const isAdminFlag = formData.get("isAdmin") === "on";
 
   const target = await prisma.user.findUnique({ where: { id: userId } });
   if (!target) fail("User not found.");
-  if (target.role === "DELIVERY_HEAD") fail("Delivery Head's role and reporting line can't be changed.");
 
-  if (!isEditableRole(role)) fail("Invalid role.");
+  const role = await prisma.role.findUnique({ where: { id: roleId } });
+  if (!role) fail("Invalid role.");
   if (!designationId) fail("Choose a designation.");
-  if (!reportsToId) fail("Choose a manager.");
-  if (reportsToId === userId) fail("A user can't report to themselves.");
 
-  const wouldCycle = await isSelfOrDescendant(userId, reportsToId);
-  if (wouldCycle) fail("Can't set a manager who reports (directly or indirectly) to this person.");
+  if (role.isTopOfHierarchy) {
+    if (reportsToId) fail("A top-of-hierarchy role can't have a manager.");
+  } else {
+    if (!reportsToId) fail("Choose a manager.");
+    if (reportsToId === userId) fail("A user can't report to themselves.");
 
-  const manager = await prisma.user.findUnique({ where: { id: reportsToId } });
-  if (!manager || !manager.isActive) fail("Selected manager is not valid.");
+    const wouldCycle = await isSelfOrDescendant(userId, reportsToId);
+    if (wouldCycle) fail("Can't set a manager who reports (directly or indirectly) to this person.");
+
+    const manager = await prisma.user.findUnique({ where: { id: reportsToId } });
+    if (!manager || !manager.isActive) fail("Selected manager is not valid.");
+  }
 
   await prisma.user.update({
     where: { id: userId },
     data: {
-      role,
+      roleId: role.id,
       designationId,
-      reportsToId,
-      // Delivery Head always stays admin; this branch never touches them.
-      // The acting admin can still grant/revoke isAdmin on anyone else,
-      // including themselves losing it — that's an accepted tradeoff of
-      // keeping the control generic rather than special-casing "self".
+      reportsToId: role.isTopOfHierarchy ? null : reportsToId,
       isAdmin: isAdminFlag,
     },
   });
 
-  void admin;
+  revalidatePath("/admin/users");
+  redirect("/admin/users");
+}
+
+/** For roleless Super Admin accounts: the only thing editable is admin access. */
+export async function updateSuperAdminAction(formData: FormData) {
+  await requireAdmin();
+
+  const userId = Number(formData.get("userId"));
+  const isAdminFlag = formData.get("isAdmin") === "on";
+
+  const target = await prisma.user.findUnique({ where: { id: userId } });
+  if (!target) fail("User not found.");
+  if (target.roleId !== null) fail("This user has a role — use the role editor instead.");
+
+  await prisma.user.update({ where: { id: userId }, data: { isAdmin: isAdminFlag } });
+
   revalidatePath("/admin/users");
   redirect("/admin/users");
 }
@@ -112,7 +130,6 @@ export async function deactivateUserAction(formData: FormData) {
 
   const target = await prisma.user.findUnique({ where: { id: userId } });
   if (!target) fail("User not found.");
-  if (target.role === "DELIVERY_HEAD") fail("Delivery Head can't be removed.");
 
   if (await hasActiveDirectReports(userId)) {
     fail("Reassign this person's direct reports to another manager before removing them.");

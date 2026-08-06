@@ -20,6 +20,12 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
           >
             Designations &amp; KPIs
           </Link>
+          <Link
+            href="/admin/roles"
+            className="border-b-2 border-transparent px-1 py-3 text-sm text-neutral-600 hover:text-neutral-900"
+          >
+            Roles
+          </Link>
         </div>
       </div>
       {children}

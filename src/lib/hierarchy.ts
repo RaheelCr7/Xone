@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import type { User } from "@/generated/prisma/client";
+import type { UserWithRole } from "@/lib/auth";
 
 /**
  * Walks reportsTo upward from the scorer, collecting every manager above
@@ -57,18 +58,18 @@ export async function getAllDescendants(userId: number): Promise<User[]> {
 }
 
 /**
- * User ids this user is allowed to see full KPI-level detail for, per the
- * visibility rules: Dev Manager sees their Team Leads + those Team Leads'
- * Developers + themselves; Delivery Head sees everyone; everyone else only
+ * User ids this user is allowed to see full KPI-level detail for. A
+ * top-of-hierarchy role (or admin) sees everyone, global scope. A role with
+ * seesFullOverview sees their own reporting subtree. Everyone else only
  * sees themselves.
  */
-export async function getVisibleScopeUserIds(user: User): Promise<number[]> {
-  if (user.isAdmin || user.role === "DELIVERY_HEAD") {
+export async function getVisibleScopeUserIds(user: UserWithRole): Promise<number[]> {
+  if (user.isAdmin || user.role?.isTopOfHierarchy) {
     const all = await prisma.user.findMany({ select: { id: true } });
     return all.map((u) => u.id);
   }
 
-  if (user.role === "DEV_MANAGER") {
+  if (user.role?.seesFullOverview) {
     const descendants = await getAllDescendants(user.id);
     return [user.id, ...descendants.map((u) => u.id)];
   }

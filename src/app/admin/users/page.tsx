@@ -4,17 +4,9 @@ import {
   createUserAction,
   deactivateUserAction,
   reactivateUserAction,
+  updateSuperAdminAction,
   updateUserAction,
 } from "./actions";
-
-const ROLE_LABELS: Record<string, string> = {
-  DELIVERY_HEAD: "Delivery Head",
-  DEV_MANAGER: "Dev Manager",
-  TEAM_LEAD: "Team Lead",
-  DEVELOPER: "Developer",
-};
-
-const EDITABLE_ROLES = ["DEV_MANAGER", "TEAM_LEAD", "DEVELOPER"] as const;
 
 export default async function AdminUsersPage({
   searchParams,
@@ -24,13 +16,14 @@ export default async function AdminUsersPage({
   await requireAdmin();
   const { error } = await searchParams;
 
-  const [users, designations] = await Promise.all([
-    prisma.user.findMany({ orderBy: [{ isActive: "desc" }, { fullName: "asc" }] }),
+  const [users, designations, roles] = await Promise.all([
+    prisma.user.findMany({ include: { role: true }, orderBy: [{ isActive: "desc" }, { fullName: "asc" }] }),
     prisma.designation.findMany({ orderBy: { name: "asc" } }),
+    prisma.role.findMany({ orderBy: { name: "asc" } }),
   ]);
 
   const usersById = new Map(users.map((u) => [u.id, u]));
-  const activeManagerCandidates = users.filter((u) => u.isActive);
+  const activeManagerCandidates = users.filter((u) => u.isActive && u.roleId !== null);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
@@ -66,13 +59,14 @@ export default async function AdminUsersPage({
             minLength={8}
             className="rounded-md border border-neutral-300 px-2 py-1.5 text-sm"
           />
-          <select name="role" required defaultValue="" className="rounded-md border border-neutral-300 px-2 py-1.5 text-sm">
+          <select name="roleId" required defaultValue="" className="rounded-md border border-neutral-300 px-2 py-1.5 text-sm">
             <option value="" disabled>
               Role
             </option>
-            {EDITABLE_ROLES.map((role) => (
-              <option key={role} value={role}>
-                {ROLE_LABELS[role]}
+            {roles.map((role) => (
+              <option key={role.id} value={role.id}>
+                {role.name}
+                {role.isTopOfHierarchy ? " (no manager)" : ""}
               </option>
             ))}
           </select>
@@ -93,13 +87,10 @@ export default async function AdminUsersPage({
           </select>
           <select
             name="reportsToId"
-            required
             defaultValue=""
             className="col-span-2 rounded-md border border-neutral-300 px-2 py-1.5 text-sm md:col-span-1"
           >
-            <option value="" disabled>
-              Reports to
-            </option>
+            <option value="">Reports to (leave blank if top of hierarchy)</option>
             {activeManagerCandidates.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.fullName}
@@ -133,14 +124,17 @@ export default async function AdminUsersPage({
             </thead>
             <tbody>
               {users.map((u) => {
-                const isDeliveryHead = u.role === "DELIVERY_HEAD";
+                const isSuperAdmin = u.roleId === null;
+                const readOnly = !u.isActive;
+
                 return (
                   <tr key={u.id} className={`border-b border-neutral-100 align-top ${!u.isActive ? "opacity-50" : ""}`}>
                     <td className="px-3 py-2 font-medium text-neutral-900">{u.fullName}</td>
                     <td className="px-3 py-2 text-neutral-600">{u.username}</td>
-                    {isDeliveryHead || !u.isActive ? (
+
+                    {readOnly ? (
                       <>
-                        <td className="px-3 py-2 text-neutral-600">{ROLE_LABELS[u.role]}</td>
+                        <td className="px-3 py-2 text-neutral-600">{u.role?.name ?? "Super Admin"}</td>
                         <td className="px-3 py-2 text-neutral-600">
                           {designations.find((d) => d.id === u.designationId)?.name ?? "—"}
                         </td>
@@ -148,16 +142,44 @@ export default async function AdminUsersPage({
                           {u.reportsToId ? usersById.get(u.reportsToId)?.fullName ?? "—" : "—"}
                         </td>
                         <td className="px-3 py-2 text-neutral-600">{u.isAdmin ? "Yes" : "No"}</td>
-                        <td className="px-3 py-2 text-neutral-600">{u.isActive ? "Active" : "Removed"}</td>
+                        <td className="px-3 py-2 text-neutral-600">Removed</td>
                         <td className="px-3 py-2">
-                          {!u.isActive && (
-                            <form action={reactivateUserAction}>
+                          <form action={reactivateUserAction}>
+                            <input type="hidden" name="userId" value={u.id} />
+                            <button type="submit" className="text-xs text-neutral-600 underline hover:text-neutral-900">
+                              Reactivate
+                            </button>
+                          </form>
+                        </td>
+                      </>
+                    ) : isSuperAdmin ? (
+                      <>
+                        <td className="px-3 py-2 text-neutral-600">Super Admin</td>
+                        <td className="px-3 py-2 text-neutral-600">—</td>
+                        <td className="px-3 py-2 text-neutral-600">—</td>
+                        <td className="px-3 py-2">
+                          <form id={`superadmin-${u.id}`} action={updateSuperAdminAction}>
+                            <input type="hidden" name="userId" value={u.id} />
+                            <input type="checkbox" name="isAdmin" defaultChecked={u.isAdmin} />
+                          </form>
+                        </td>
+                        <td className="px-3 py-2 text-neutral-600">Active</td>
+                        <td className="px-3 py-2">
+                          <div className="flex flex-col items-start gap-1">
+                            <button
+                              form={`superadmin-${u.id}`}
+                              type="submit"
+                              className="text-xs text-neutral-900 underline"
+                            >
+                              Save
+                            </button>
+                            <form action={deactivateUserAction}>
                               <input type="hidden" name="userId" value={u.id} />
-                              <button type="submit" className="text-xs text-neutral-600 underline hover:text-neutral-900">
-                                Reactivate
+                              <button type="submit" className="text-xs text-red-600 underline hover:text-red-800">
+                                Remove
                               </button>
                             </form>
-                          )}
+                          </div>
                         </td>
                       </>
                     ) : (
@@ -169,10 +191,10 @@ export default async function AdminUsersPage({
                             className="flex flex-col gap-1"
                           >
                             <input type="hidden" name="userId" value={u.id} />
-                            <select name="role" defaultValue={u.role} className="rounded-md border border-neutral-300 px-1.5 py-1 text-xs">
-                              {EDITABLE_ROLES.map((role) => (
-                                <option key={role} value={role}>
-                                  {ROLE_LABELS[role]}
+                            <select name="roleId" defaultValue={u.roleId ?? ""} className="rounded-md border border-neutral-300 px-1.5 py-1 text-xs">
+                              {roles.map((role) => (
+                                <option key={role.id} value={role.id}>
+                                  {role.name}
                                 </option>
                               ))}
                             </select>
@@ -199,6 +221,7 @@ export default async function AdminUsersPage({
                             defaultValue={u.reportsToId ?? ""}
                             className="rounded-md border border-neutral-300 px-1.5 py-1 text-xs"
                           >
+                            <option value="">(none — top of hierarchy)</option>
                             {activeManagerCandidates
                               .filter((m) => m.id !== u.id)
                               .map((m) => (

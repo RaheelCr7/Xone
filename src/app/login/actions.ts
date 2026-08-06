@@ -52,10 +52,6 @@ export async function setupFirstAdminAction(formData: FormData) {
     fail("setup", "Passwords do not match.");
   }
 
-  const deliveryHeadDesignation = await prisma.designation.findUnique({
-    where: { name: "Delivery Head" },
-  });
-
   const passwordHash = await hashPassword(password);
 
   let userId: number;
@@ -65,10 +61,12 @@ export async function setupFirstAdminAction(formData: FormData) {
         fullName,
         username,
         passwordHash,
-        role: "DELIVERY_HEAD",
-        isAdmin: true,
+        // Super Admin: manages the system but isn't part of the scored org
+        // hierarchy — no role, no designation, no manager.
+        roleId: null,
+        designationId: null,
         reportsToId: null,
-        designationId: deliveryHeadDesignation?.id ?? null,
+        isAdmin: true,
       },
     });
     userId = user.id;

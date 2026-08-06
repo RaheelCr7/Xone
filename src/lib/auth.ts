@@ -9,7 +9,9 @@ import {
   SESSION_COOKIE_NAME,
   SESSION_MAX_AGE_SECONDS,
 } from "@/lib/session";
-import type { User } from "@/generated/prisma/client";
+import type { User, Role } from "@/generated/prisma/client";
+
+export type UserWithRole = User & { role: Role | null };
 
 const BCRYPT_ROUNDS = 12;
 
@@ -38,24 +40,27 @@ export async function clearSession(): Promise<void> {
   cookieStore.delete(SESSION_COOKIE_NAME);
 }
 
-export async function getCurrentUser(): Promise<User | null> {
+export async function getCurrentUser(): Promise<UserWithRole | null> {
   const cookieStore = await cookies();
   const session = await verifySessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
   if (!session) return null;
 
-  const user = await prisma.user.findUnique({ where: { id: session.userId } });
+  const user = await prisma.user.findUnique({
+    where: { id: session.userId },
+    include: { role: true },
+  });
   if (!user || !user.isActive) return null;
 
   return user;
 }
 
-export async function requireUser(): Promise<User> {
+export async function requireUser(): Promise<UserWithRole> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   return user;
 }
 
-export async function requireAdmin(): Promise<User> {
+export async function requireAdmin(): Promise<UserWithRole> {
   const user = await requireUser();
   if (!user.isAdmin) redirect("/");
   return user;

@@ -12,7 +12,7 @@ export default async function Nav() {
     prisma.weeklyScore.count({ where: { currentApproverId: user.id, status: "PENDING" } }),
   ]);
 
-  const canSeeOverview = user.role === "DEV_MANAGER" || user.role === "DELIVERY_HEAD" || user.isAdmin;
+  const canSeeOverview = user.isAdmin || user.role?.seesFullOverview;
 
   const links: { href: string; label: string; badge?: number }[] = [
     { href: "/me", label: "My scorecard" },
