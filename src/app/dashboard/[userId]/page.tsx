@@ -8,6 +8,7 @@ import ScoreHistoryList from "@/components/ScoreHistoryList";
 import WarningBadge from "@/components/WarningBadge";
 import MonthPicker from "@/components/MonthPicker";
 import Avatar from "@/components/ui/Avatar";
+import { avatarUrl } from "@/lib/avatarUrl";
 
 export default async function DashboardDetailPage({
   params,
@@ -35,7 +36,7 @@ export default async function DashboardDetailPage({
   return (
     <div className="mx-auto max-w-3xl px-6 py-8">
       <div className="flex items-center gap-3">
-        <Avatar name={target.fullName} size={40} />
+        <Avatar name={target.fullName} size={40} imageUrl={avatarUrl(target)} />
         <div>
           <h1 className="text-2xl font-bold text-[#16213e]">{target.fullName}</h1>
           <WarningBadge status={warningStatus} />

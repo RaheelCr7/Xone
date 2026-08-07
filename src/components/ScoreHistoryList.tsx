@@ -3,6 +3,9 @@ import { RATING_LABEL } from "@/lib/scoring";
 import { isoWeekMonthKey } from "@/lib/isoWeek";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
+import Button from "@/components/ui/Button";
+import { raiseConcernAction } from "@/app/concerns/actions";
+import { acknowledgeScoreAction } from "@/app/me/actions";
 
 const STATUS_VARIANT: Record<string, "warning" | "success" | "danger"> = {
   PENDING: "warning",
@@ -19,9 +22,11 @@ const STATUS_LABEL: Record<string, string> = {
 export default async function ScoreHistoryList({
   userId,
   monthKey,
+  canRaiseConcern = false,
 }: {
   userId: number;
   monthKey: string;
+  canRaiseConcern?: boolean;
 }) {
   const allScores = await prisma.weeklyScore.findMany({
     where: { targetUserId: userId },
@@ -29,6 +34,7 @@ export default async function ScoreHistoryList({
     include: {
       scoreItems: { orderBy: { order: "asc" } },
       scorer: true,
+      concerns: canRaiseConcern ? { orderBy: { createdAt: "desc" }, take: 1 } : false,
     },
   });
 
@@ -83,6 +89,57 @@ export default async function ScoreHistoryList({
                   </li>
                 ))}
               </ol>
+
+              {canRaiseConcern && score.status === "APPROVED" && (
+                <div className="mt-3 border-t border-slate-100 pt-3">
+                  {score.acknowledgedAt ? (
+                    <p className="text-xs text-slate-400">
+                      Acknowledged on {score.acknowledgedAt.toLocaleDateString()}.
+                    </p>
+                  ) : (
+                    <form action={acknowledgeScoreAction}>
+                      <input type="hidden" name="weeklyScoreId" value={score.id} />
+                      <Button type="submit" variant="secondary" className="text-xs">
+                        Acknowledge this score
+                      </Button>
+                    </form>
+                  )}
+                </div>
+              )}
+
+              {canRaiseConcern && (
+                <div className="mt-3 border-t border-slate-100 pt-3">
+                  {score.concerns?.[0] ? (
+                    <p className="text-xs text-slate-400">
+                      {score.concerns[0].status === "OPEN"
+                        ? "You've raised a concern about this score — it's awaiting a response."
+                        : "You raised a concern about this score — it's been resolved. See Concerns for details."}
+                    </p>
+                  ) : (
+                    <details>
+                      <summary className="cursor-pointer list-none text-xs font-medium text-sky-600 hover:text-sky-800">
+                        Raise a concern
+                      </summary>
+                      <form
+                        action={raiseConcernAction}
+                        className="mt-2 space-y-2 rounded-xl bg-slate-50 p-3"
+                      >
+                        <input type="hidden" name="weeklyScoreId" value={score.id} />
+                        <textarea
+                          name="note"
+                          rows={2}
+                          required
+                          placeholder="Explain what you'd like reviewed…"
+                          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                        />
+                        <Button type="submit" variant="secondary" className="text-xs">
+                          Submit concern
+                        </Button>
+                      </form>
+                    </details>
+                  )}
+                </div>
+              )}
             </div>
           </details>
         </Card>

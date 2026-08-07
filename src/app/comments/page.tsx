@@ -1,21 +1,28 @@
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { createPostAction, toggleAppreciationAction } from "./actions";
+import { createPostAction, deletePostAction, editPostAction, toggleAppreciationAction } from "./actions";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Avatar from "@/components/ui/Avatar";
+import ConfirmSubmitButton from "@/components/ConfirmSubmitButton";
+import { avatarUrl } from "@/lib/avatarUrl";
+
+const PAGE_SIZE = 10;
 
 export default async function CommentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; count?: string }>;
 }) {
   const user = await requireUser();
-  const { error } = await searchParams;
+  const { error, count } = await searchParams;
 
-  const [posts, people] = await Promise.all([
+  const take = Math.max(PAGE_SIZE, Number(count) || PAGE_SIZE);
+
+  const [fetchedPosts, people] = await Promise.all([
     prisma.post.findMany({
       orderBy: { createdAt: "desc" },
+      take: take + 1,
       include: {
         author: true,
         appreciationForUser: true,
@@ -24,6 +31,9 @@ export default async function CommentsPage({
     }),
     prisma.user.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" } }),
   ]);
+
+  const hasMore = fetchedPosts.length > take;
+  const posts = fetchedPosts.slice(0, take);
 
   return (
     <div className="mx-auto max-w-2xl px-6 py-8">
@@ -74,11 +84,12 @@ export default async function CommentsPage({
       <div className="mt-6 space-y-4">
         {posts.map((post) => {
           const hasAppreciated = post.appreciations.some((a) => a.userId === user.id);
+          const isOwnPost = post.authorId === user.id;
           return (
             <Card key={post.id}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <Avatar name={post.author.fullName} size={32} />
+                  <Avatar name={post.author.fullName} size={32} imageUrl={avatarUrl(post.author)} />
                   <span className="text-sm font-semibold text-[#16213e]">{post.author.fullName}</span>
                 </div>
                 <span className="text-xs text-slate-400">{post.createdAt.toLocaleString()}</span>
@@ -101,19 +112,68 @@ export default async function CommentsPage({
                 />
               )}
 
-              <form action={toggleAppreciationAction} className="mt-3">
-                <input type="hidden" name="postId" value={post.id} />
-                <button
-                  type="submit"
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                    hasAppreciated
-                      ? "bg-gradient-to-r from-[#38bdf8] to-[#14b8a6] text-white"
-                      : "border border-slate-200 text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  👏 Appreciate{post.appreciations.length > 0 ? ` (${post.appreciations.length})` : ""}
-                </button>
-              </form>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <form action={toggleAppreciationAction}>
+                  <input type="hidden" name="postId" value={post.id} />
+                  <button
+                    type="submit"
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                      hasAppreciated
+                        ? "bg-gradient-to-r from-[#38bdf8] to-[#14b8a6] text-white"
+                        : "border border-slate-200 text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    👏 Appreciate{post.appreciations.length > 0 ? ` (${post.appreciations.length})` : ""}
+                  </button>
+                </form>
+
+                {isOwnPost && (
+                  <>
+                    <details className="group">
+                      <summary className="cursor-pointer list-none rounded-full border border-slate-200 px-3.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">
+                        Edit
+                      </summary>
+                      <form action={editPostAction} className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3">
+                        <input type="hidden" name="postId" value={post.id} />
+                        <textarea
+                          name="text"
+                          required
+                          rows={3}
+                          defaultValue={post.text}
+                          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                        />
+                        <div className="flex flex-wrap items-center gap-3">
+                          <input
+                            type="file"
+                            name="image"
+                            accept="image/jpeg,image/png,image/gif,image/webp"
+                            className="text-xs text-slate-500"
+                          />
+                          {post.imageMimeType && (
+                            <label className="flex items-center gap-1.5 text-xs text-slate-500">
+                              <input type="checkbox" name="removeImage" />
+                              Remove current image
+                            </label>
+                          )}
+                        </div>
+                        <Button type="submit" variant="secondary" className="text-xs">
+                          Save changes
+                        </Button>
+                      </form>
+                    </details>
+
+                    <form action={deletePostAction}>
+                      <input type="hidden" name="postId" value={post.id} />
+                      <ConfirmSubmitButton
+                        confirmMessage="Delete this post? This can't be undone."
+                        className="rounded-full border border-rose-200 px-3.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                      >
+                        Delete
+                      </ConfirmSubmitButton>
+                    </form>
+                  </>
+                )}
+              </div>
             </Card>
           );
         })}
@@ -121,6 +181,14 @@ export default async function CommentsPage({
           <Card>
             <p className="text-sm text-slate-400">No posts yet — be the first.</p>
           </Card>
+        )}
+        {hasMore && (
+          <a
+            href={`/comments?count=${take + PAGE_SIZE}`}
+            className="block rounded-2xl border border-slate-200 py-3 text-center text-sm font-medium text-slate-600 hover:bg-slate-50"
+          >
+            Load more
+          </a>
         )}
       </div>
     </div>

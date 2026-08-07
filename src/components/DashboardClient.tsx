@@ -204,7 +204,7 @@ export default function DashboardClient({
                 <tr key={person.id} className="border-b border-slate-50 last:border-0">
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-2.5">
-                      <Avatar name={person.fullName} size={28} />
+                      <Avatar name={person.fullName} size={28} imageUrl={person.imageUrl} />
                       <span className="font-medium text-[#16213e]">
                         {person.fullName}
                         {person.id === currentUserId && (

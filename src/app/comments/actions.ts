@@ -50,6 +50,62 @@ export async function createPostAction(formData: FormData) {
   redirect("/comments");
 }
 
+export async function editPostAction(formData: FormData) {
+  const user = await requireUser();
+  const postId = Number(formData.get("postId"));
+
+  const post = await prisma.post.findUnique({ where: { id: postId }, select: { authorId: true } });
+  if (!post || post.authorId !== user.id) {
+    fail("You can only edit your own posts.");
+  }
+
+  const text = String(formData.get("text") ?? "").trim();
+  if (!text) fail("Write something before saving.");
+
+  const removeImage = formData.get("removeImage") === "on";
+  const image = formData.get("image");
+
+  const data: {
+    text: string;
+    imageData?: Uint8Array<ArrayBuffer> | null;
+    imageMimeType?: string | null;
+  } = { text };
+
+  if (image instanceof File && image.size > 0) {
+    if (!ALLOWED_IMAGE_TYPES.has(image.type)) {
+      fail("Images must be JPEG, PNG, GIF, or WebP.");
+    }
+    if (image.size > MAX_IMAGE_BYTES) {
+      fail("Image is too large — 5MB max.");
+    }
+    data.imageData = new Uint8Array(await image.arrayBuffer());
+    data.imageMimeType = image.type;
+  } else if (removeImage) {
+    data.imageData = null;
+    data.imageMimeType = null;
+  }
+
+  await prisma.post.update({ where: { id: postId }, data });
+
+  revalidatePath("/comments");
+  redirect("/comments");
+}
+
+export async function deletePostAction(formData: FormData) {
+  const user = await requireUser();
+  const postId = Number(formData.get("postId"));
+
+  const post = await prisma.post.findUnique({ where: { id: postId }, select: { authorId: true } });
+  if (!post || post.authorId !== user.id) {
+    fail("You can only delete your own posts.");
+  }
+
+  await prisma.post.delete({ where: { id: postId } });
+
+  revalidatePath("/comments");
+  redirect("/comments");
+}
+
 export async function toggleAppreciationAction(formData: FormData) {
   const user = await requireUser();
   const postId = Number(formData.get("postId"));

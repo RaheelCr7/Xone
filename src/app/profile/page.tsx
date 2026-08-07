@@ -1,0 +1,118 @@
+import type { ReactNode } from "react";
+import { requireUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import Card from "@/components/ui/Card";
+import Badge from "@/components/ui/Badge";
+import Avatar from "@/components/ui/Avatar";
+import Button from "@/components/ui/Button";
+import { updateProfileAction } from "./actions";
+
+export default async function ProfilePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; saved?: string }>;
+}) {
+  const currentUser = await requireUser();
+  const { error, saved } = await searchParams;
+
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: currentUser.id },
+    include: { role: true, reportsTo: true },
+  });
+
+  const imageUrl = user.profileImageMimeType ? `/profile/image/${user.id}` : undefined;
+
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-8">
+      <h1 className="text-2xl font-bold text-[#16213e]">Personal details</h1>
+      <p className="mt-1 text-sm text-slate-500">
+        Manage your profile picture and contact details. Role and reporting line are set by your
+        admin.
+      </p>
+
+      {error && (
+        <div className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>
+      )}
+      {saved && (
+        <div className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+          Profile updated.
+        </div>
+      )}
+
+      <Card className="mt-6">
+        <form action={updateProfileAction} className="space-y-6">
+          <div className="flex items-center gap-4">
+            <Avatar name={user.fullName} size={72} imageUrl={imageUrl} />
+            <label className="block">
+              <span className="text-sm font-medium text-slate-600">Profile picture</span>
+              <input
+                type="file"
+                name="image"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                className="mt-1 block text-sm text-slate-500 file:mr-3 file:rounded-full file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
+              />
+              <span className="mt-1 block text-xs text-slate-400">JPEG, PNG, GIF, or WebP — 5MB max.</span>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <ReadOnlyField label="Username" value={user.username} />
+            <ReadOnlyField
+              label="Role"
+              value={<Badge variant="neutral">{user.role?.name ?? "Super Admin"}</Badge>}
+            />
+            <EditField label="Full name" name="fullName" defaultValue={user.fullName} required />
+            <ReadOnlyField label="Reporting to" value={user.reportsTo?.fullName ?? "—"} />
+            <EditField label="Email address" name="email" type="email" defaultValue={user.email ?? ""} />
+            <EditField
+              label="Phone number"
+              name="phoneNumber"
+              type="tel"
+              defaultValue={user.phoneNumber ?? ""}
+            />
+          </div>
+
+          <Button type="submit">Save changes</Button>
+        </form>
+      </Card>
+    </div>
+  );
+}
+
+function ReadOnlyField({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div>
+      <span className="text-sm font-medium text-slate-600">{label}</span>
+      <div className="mt-1 flex min-h-[38px] items-center rounded-xl border border-slate-100 bg-slate-50 px-3 py-1.5 text-sm text-slate-500">
+        {value}
+      </div>
+    </div>
+  );
+}
+
+function EditField({
+  label,
+  name,
+  type = "text",
+  defaultValue,
+  required,
+}: {
+  label: string;
+  name: string;
+  type?: string;
+  defaultValue: string;
+  required?: boolean;
+}) {
+  return (
+    <label className="block">
+      <span className="text-sm font-medium text-slate-600">{label}</span>
+      <input
+        name={name}
+        type={type}
+        defaultValue={defaultValue}
+        required={required}
+        className="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-2 text-sm shadow-sm focus:border-sky-400 focus:outline-none"
+      />
+    </label>
+  );
+}

@@ -1,0 +1,152 @@
+import { requireAdmin } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { getScoringPolicy } from "@/lib/scoringPolicy";
+import { NOTIFICATION_EVENTS } from "@/lib/notificationEvents";
+import Card from "@/components/ui/Card";
+import Button from "@/components/ui/Button";
+import Badge from "@/components/ui/Badge";
+import { runRemindersAction, updateNotificationSettingsAction, updateScoringPolicyAction } from "./actions";
+
+export default async function AdminSettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    error?: string;
+    saved?: string;
+    remindersSent?: string;
+    unscored?: string;
+    staleApprovals?: string;
+    staleConcerns?: string;
+  }>;
+}) {
+  await requireAdmin();
+  const { error, saved, remindersSent, unscored, staleApprovals, staleConcerns } = await searchParams;
+
+  const [policy, notificationSettings] = await Promise.all([
+    getScoringPolicy(),
+    prisma.notificationSetting.findMany(),
+  ]);
+  const enabledByKey = new Map(notificationSettings.map((s) => [s.eventKey, s.enabled]));
+
+  const smtpConfigured = Boolean(
+    process.env.SMTP_HOST && process.env.SMTP_PORT && process.env.SMTP_USER && process.env.SMTP_PASSWORD,
+  );
+
+  return (
+    <div className="mx-auto max-w-3xl px-6 py-8">
+      <h1 className="text-3xl font-bold text-[#16213e]">Settings</h1>
+      <p className="mt-1 text-sm text-slate-500">
+        Scoring policy and email notification preferences for the whole organization.
+      </p>
+
+      {error && (
+        <div className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>
+      )}
+      {saved && (
+        <div className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+          Settings saved.
+        </div>
+      )}
+      {remindersSent && (
+        <div className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+          Sent {remindersSent} reminder{remindersSent === "1" ? "" : "s"} — {unscored} unscored-team,{" "}
+          {staleApprovals} stale-approval, {staleConcerns} stale-concern.
+        </div>
+      )}
+
+      <section className="mt-6">
+        <h2 className="text-sm font-semibold text-[#16213e]">Danger-zone scoring criteria</h2>
+        <p className="mt-1 text-xs text-slate-400">
+          A person is flagged for review when their most recent approved scores stay below this
+          threshold for this many consecutive weeks. Only applies to roles with the warning policy
+          enabled.
+        </p>
+        <Card className="mt-3">
+          <form action={updateScoringPolicyAction} className="flex flex-wrap items-end gap-4">
+            <label className="block">
+              <span className="text-sm font-medium text-slate-600">Threshold (%)</span>
+              <input
+                name="dangerThresholdPercent"
+                type="number"
+                min={0}
+                max={100}
+                step={1}
+                defaultValue={policy.dangerThresholdPercent}
+                required
+                className="mt-1 block w-32 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="block">
+              <span className="text-sm font-medium text-slate-600">Consecutive weeks</span>
+              <input
+                name="dangerConsecutiveWeeks"
+                type="number"
+                min={1}
+                step={1}
+                defaultValue={policy.dangerConsecutiveWeeks}
+                required
+                className="mt-1 block w-32 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </label>
+            <Button type="submit">Save</Button>
+          </form>
+        </Card>
+      </section>
+
+      <section className="mt-8">
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-semibold text-[#16213e]">Email notifications</h2>
+          {smtpConfigured ? (
+            <Badge variant="success">SMTP configured</Badge>
+          ) : (
+            <Badge variant="warning">SMTP not configured — emails will only be logged</Badge>
+          )}
+        </div>
+        <p className="mt-1 text-xs text-slate-400">
+          Turn events on or off for everyone. A user only ever gets an email if they have an email
+          address on file.
+        </p>
+        <Card className="mt-3">
+          <form action={updateNotificationSettingsAction} className="space-y-3">
+            {NOTIFICATION_EVENTS.map((event) => (
+              <label key={event.key} className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  name={event.key}
+                  defaultChecked={enabledByKey.get(event.key) ?? true}
+                  className="mt-1"
+                />
+                <span>
+                  <span className="block text-sm font-medium text-[#16213e]">{event.label}</span>
+                  <span className="block text-xs text-slate-400">{event.description}</span>
+                </span>
+              </label>
+            ))}
+            <Button type="submit" className="mt-2">
+              Save
+            </Button>
+          </form>
+        </Card>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="text-sm font-semibold text-[#16213e]">Reminders</h2>
+        <p className="mt-1 text-xs text-slate-400">
+          Nudges managers with unscored team members, approvers sitting on a pending score for 3+
+          days, and managers/leadership with a concern open for 3+ days. This app has no built-in
+          scheduler — trigger manually here, or point an external cron at{" "}
+          <code className="rounded bg-slate-100 px-1 py-0.5">POST /api/cron/reminders</code> (needs
+          <code className="rounded bg-slate-100 px-1 py-0.5">CRON_SECRET</code> set in .env, sent as
+          an <code className="rounded bg-slate-100 px-1 py-0.5">x-cron-secret</code> header).
+        </p>
+        <Card className="mt-3">
+          <form action={runRemindersAction}>
+            <Button type="submit" variant="secondary">
+              Send reminders now
+            </Button>
+          </form>
+        </Card>
+      </section>
+    </div>
+  );
+}

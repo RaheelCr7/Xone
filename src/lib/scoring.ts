@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { getApprovalChain } from "@/lib/hierarchy";
 import { currentIsoWeek } from "@/lib/isoWeek";
+import { notify } from "@/lib/email";
 import type { Rating } from "@/generated/prisma/client";
 
 export const RATING_PERCENT: Record<Rating, number> = {
@@ -90,4 +91,20 @@ export async function submitWeeklyScore(params: {
       approvalSteps: { deleteMany: {}, create: stepsData },
     },
   });
+
+  if (chain.length > 0) {
+    const targetUser = await prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: { fullName: true },
+    });
+    await notify("SCORE_SUBMITTED", {
+      userId: chain[0].id,
+      to: chain[0].email,
+      subject: `Score pending your approval — ${targetUser?.fullName ?? "a team member"}`,
+      text: `${targetUser?.fullName ?? "A team member"}'s week ${isoWeek} score (${Math.round(
+        averagePercent,
+      )}%) is pending your approval in KPI Scorecard.`,
+      link: "/approvals",
+    });
+  }
 }

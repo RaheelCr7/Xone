@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { computeWarningStatuses, type WarningStatus } from "@/lib/warnings";
+import { avatarUrl } from "@/lib/avatarUrl";
 
 export interface DashboardPerson {
   id: number;
@@ -9,6 +10,7 @@ export interface DashboardPerson {
   designationName: string | null;
   reportsToId: number | null;
   warningStatus: WarningStatus | null;
+  imageUrl?: string;
 }
 
 export interface DashboardScoreRow {
@@ -52,6 +54,7 @@ export async function getTeamDashboardData(scopeUserIds: number[]): Promise<Team
     designationName: u.designation?.name ?? null,
     reportsToId: u.reportsToId,
     warningStatus: warningStatuses.get(u.id) ?? null,
+    imageUrl: avatarUrl(u),
   }));
 
   return { people, scores };

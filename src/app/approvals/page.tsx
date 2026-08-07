@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import Card from "@/components/ui/Card";
 import Avatar from "@/components/ui/Avatar";
+import { avatarUrl } from "@/lib/avatarUrl";
 
 export default async function ApprovalsPage() {
   const user = await requireUser();
@@ -24,7 +25,7 @@ export default async function ApprovalsPage() {
             <Card className="transition hover:shadow-[0_4px_28px_rgba(15,23,42,0.1)]">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <Avatar name={score.targetUser.fullName} />
+                  <Avatar name={score.targetUser.fullName} imageUrl={avatarUrl(score.targetUser)} />
                   <div>
                     <p className="text-sm font-semibold text-[#16213e]">
                       {score.targetUser.fullName} — Week {score.isoWeek}

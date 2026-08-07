@@ -84,7 +84,7 @@ export default async function MyScorecardPage({
       </div>
 
       <div className="mt-4">
-        <ScoreHistoryList userId={user.id} monthKey={monthKey} />
+        <ScoreHistoryList userId={user.id} monthKey={monthKey} canRaiseConcern />
       </div>
     </div>
   );

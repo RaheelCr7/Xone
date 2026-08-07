@@ -1,3 +1,7 @@
+"use client";
+
+import { useState } from "react";
+
 const PALETTE = ["#0ea5e9", "#14b8a6", "#6366f1", "#f59e0b", "#ec4899", "#8b5cf6"];
 
 function colorFor(name: string): string {
@@ -13,7 +17,30 @@ function initialsOf(name: string): string {
   return (first + last).toUpperCase();
 }
 
-export default function Avatar({ name, size = 36 }: { name: string; size?: number }) {
+export default function Avatar({
+  name,
+  size = 36,
+  imageUrl,
+}: {
+  name: string;
+  size?: number;
+  imageUrl?: string;
+}) {
+  const [errored, setErrored] = useState(false);
+
+  if (imageUrl && !errored) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={imageUrl}
+        alt={name}
+        onError={() => setErrored(true)}
+        className="shrink-0 rounded-full object-cover"
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+
   return (
     <div
       className="flex shrink-0 items-center justify-center rounded-full font-semibold text-white"

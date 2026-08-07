@@ -7,6 +7,8 @@ const TABS = [
   { href: "/admin/users", label: "Users & hierarchy" },
   { href: "/admin/designations", label: "Designations & KPIs" },
   { href: "/admin/roles", label: "Roles" },
+  { href: "/admin/settings", label: "Settings" },
+  { href: "/admin/audit-log", label: "Audit log" },
 ];
 
 export default function AdminTabs() {

@@ -4,21 +4,24 @@ import {
   createUserAction,
   deactivateUserAction,
   reactivateUserAction,
+  resetPasswordAction,
   updateSuperAdminAction,
   updateUserAction,
+  updateUserProfileAction,
 } from "./actions";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Avatar from "@/components/ui/Avatar";
 import Badge from "@/components/ui/Badge";
+import { avatarUrl } from "@/lib/avatarUrl";
 
 export default async function AdminUsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; passwordReset?: string; profileUpdated?: string }>;
 }) {
   await requireAdmin();
-  const { error } = await searchParams;
+  const { error, passwordReset, profileUpdated } = await searchParams;
 
   const [users, designations, roles] = await Promise.all([
     prisma.user.findMany({ include: { role: true }, orderBy: [{ isActive: "desc" }, { fullName: "asc" }] }),
@@ -39,6 +42,16 @@ export default async function AdminUsersPage({
       {error && (
         <div className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>
       )}
+      {passwordReset && (
+        <div className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+          Password reset.
+        </div>
+      )}
+      {profileUpdated && (
+        <div className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+          Profile updated.
+        </div>
+      )}
 
       <section className="mt-6">
         <h2 className="text-sm font-semibold text-[#16213e]">Add user</h2>
@@ -54,6 +67,12 @@ export default async function AdminUsersPage({
               name="username"
               placeholder="Username"
               required
+              className="rounded-full border border-slate-200 px-3 py-1.5 text-sm"
+            />
+            <input
+              name="email"
+              type="email"
+              placeholder="Email (optional)"
               className="rounded-full border border-slate-200 px-3 py-1.5 text-sm"
             />
             <input
@@ -142,7 +161,7 @@ export default async function AdminUsersPage({
                   >
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2.5">
-                        <Avatar name={u.fullName} size={28} />
+                        <Avatar name={u.fullName} size={28} imageUrl={avatarUrl(u)} />
                         <span className="font-medium text-[#16213e]">{u.fullName}</span>
                       </div>
                     </td>
@@ -193,6 +212,8 @@ export default async function AdminUsersPage({
                             >
                               Save
                             </button>
+                            <ProfileEditControl user={u} />
+                            <ResetPasswordControl userId={u.id} />
                             <form action={deactivateUserAction}>
                               <input type="hidden" name="userId" value={u.id} />
                               <button type="submit" className="text-xs font-medium text-rose-600 hover:text-rose-800">
@@ -275,6 +296,8 @@ export default async function AdminUsersPage({
                             >
                               Save
                             </button>
+                            <ProfileEditControl user={u} />
+                            <ResetPasswordControl userId={u.id} />
                             <form action={deactivateUserAction}>
                               <input type="hidden" name="userId" value={u.id} />
                               <button type="submit" className="text-xs font-medium text-rose-600 hover:text-rose-800">
@@ -293,5 +316,95 @@ export default async function AdminUsersPage({
         </Card>
       </section>
     </div>
+  );
+}
+
+function ProfileEditControl({
+  user,
+}: {
+  user: { id: number; email: string | null; phoneNumber: string | null; profileImageMimeType: string | null };
+}) {
+  return (
+    <details>
+      <summary className="cursor-pointer list-none text-xs font-medium text-sky-600 hover:text-sky-800">
+        Edit profile
+      </summary>
+      <form
+        action={updateUserProfileAction}
+        className="mt-2 flex w-44 flex-col gap-1.5 rounded-xl bg-slate-50 p-2"
+      >
+        <input type="hidden" name="userId" value={user.id} />
+        <input
+          name="email"
+          type="email"
+          placeholder="Email address"
+          defaultValue={user.email ?? ""}
+          className="rounded-full border border-slate-200 px-2.5 py-1 text-xs"
+        />
+        <input
+          name="phoneNumber"
+          type="tel"
+          placeholder="Phone number"
+          defaultValue={user.phoneNumber ?? ""}
+          className="rounded-full border border-slate-200 px-2.5 py-1 text-xs"
+        />
+        <input
+          name="image"
+          type="file"
+          accept="image/jpeg,image/png,image/gif,image/webp"
+          className="text-[11px] text-slate-500"
+        />
+        {user.profileImageMimeType && (
+          <label className="flex items-center gap-1.5 text-[11px] text-slate-500">
+            <input type="checkbox" name="removeImage" />
+            Remove current picture
+          </label>
+        )}
+        <button
+          type="submit"
+          className="rounded-full bg-gradient-to-r from-[#38bdf8] to-[#14b8a6] px-2.5 py-1 text-xs font-medium text-white"
+        >
+          Save profile
+        </button>
+      </form>
+    </details>
+  );
+}
+
+function ResetPasswordControl({ userId }: { userId: number }) {
+  return (
+    <details>
+      <summary className="cursor-pointer list-none text-xs font-medium text-sky-600 hover:text-sky-800">
+        Reset password
+      </summary>
+      <form
+        action={resetPasswordAction}
+        className="mt-2 flex w-40 flex-col gap-1.5 rounded-xl bg-slate-50 p-2"
+      >
+        <input type="hidden" name="userId" value={userId} />
+        <input
+          name="password"
+          type="password"
+          placeholder="New password"
+          required
+          minLength={8}
+          className="rounded-full border border-slate-200 px-2.5 py-1 text-xs"
+        />
+        <input
+          name="confirmPassword"
+          type="password"
+          placeholder="Confirm password"
+          required
+          minLength={8}
+          className="rounded-full border border-slate-200 px-2.5 py-1 text-xs"
+        />
+        <button
+          type="submit"
+          className="rounded-full bg-gradient-to-r from-[#38bdf8] to-[#14b8a6] px-2.5 py-1 text-xs font-medium text-white"
+        >
+          Set password
+        </button>
+      </form>
+    </details>
   );
 }

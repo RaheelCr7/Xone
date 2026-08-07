@@ -6,6 +6,7 @@ import { currentIsoWeek } from "@/lib/isoWeek";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import Avatar from "@/components/ui/Avatar";
+import { avatarUrl } from "@/lib/avatarUrl";
 
 const STATUS_LABEL: Record<string, string> = {
   PENDING: "Pending approval",
@@ -53,7 +54,7 @@ export default async function TeamPage() {
                 <tr key={report.id} className="border-b border-slate-50 last:border-0">
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-2.5">
-                      <Avatar name={report.fullName} size={28} />
+                      <Avatar name={report.fullName} size={28} imageUrl={avatarUrl(report)} />
                       <span className="font-medium text-[#16213e]">{report.fullName}</span>
                     </div>
                   </td>

@@ -28,6 +28,11 @@ enum Rating {
   NOT_MET
 }
 
+enum ConcernStatus {
+  OPEN
+  RESOLVED
+}
+
 model Role {
   id   Int    @id @default(autoincrement())
   name String @unique
@@ -52,6 +57,12 @@ model User {
   isAdmin      Boolean @default(false)
   isActive     Boolean @default(true)
 
+  email       String? @unique
+  phoneNumber String?
+
+  profileImage         Bytes?  @db.LongBlob
+  profileImageMimeType String?
+
   // Nullable: a Super Admin manages the system but isn't part of the
   // scored org hierarchy, so they have no role.
   roleId Int?
@@ -64,14 +75,22 @@ model User {
   reportsTo     User?  @relation("ReportsTo", fields: [reportsToId], references: [id])
   directReports User[] @relation("ReportsTo")
 
-  scoresReceived WeeklyScore[]  @relation("TargetUser")
-  scoresGiven    WeeklyScore[]  @relation("ScorerUser")
-  approvalSteps  ApprovalStep[] @relation("ApproverUser")
-  rejections     WeeklyScore[]  @relation("RejectedByUser")
+  scoresReceived  WeeklyScore[]  @relation("TargetUser")
+  scoresGiven     WeeklyScore[]  @relation("ScorerUser")
+  approvalSteps   ApprovalStep[] @relation("ApproverUser")
+  rejections      WeeklyScore[]  @relation("RejectedByUser")
+  acknowledgments WeeklyScore[]  @relation("AcknowledgedByUser")
 
   posts                 Post[]             @relation("PostAuthor")
   appreciationsReceived Post[]             @relation("PostAppreciationTarget")
   postAppreciations     PostAppreciation[]
+
+  concernsRaised   Concern[] @relation("ConcernRaisedBy")
+  concernsResolved Concern[] @relation("ConcernResolvedBy")
+
+  notifications      Notification[]
+  auditLogsAsActor   AuditLog[]     @relation("AuditLogActor")
+  auditLogsAsTarget  AuditLog[]     @relation("AuditLogTarget")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -128,10 +147,15 @@ model WeeklyScore {
   rejectedBy    User?     @relation("RejectedByUser", fields: [rejectedById], references: [id])
   rejectedAt    DateTime?
 
+  acknowledgedAt     DateTime?
+  acknowledgedById   Int?
+  acknowledgedBy     User?     @relation("AcknowledgedByUser", fields: [acknowledgedById], references: [id])
+
   revision Int @default(1)
 
   scoreItems    ScoreItem[]
   approvalSteps ApprovalStep[]
+  concerns      Concern[]
 
   submittedAt DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -209,4 +233,87 @@ model PostAppreciation {
 
   @@unique([postId, userId])
   @@index([userId])
+}
+
+model Concern {
+  id            Int         @id @default(autoincrement())
+  weeklyScoreId Int
+  weeklyScore   WeeklyScore @relation(fields: [weeklyScoreId], references: [id], onDelete: Cascade)
+
+  raisedById Int
+  raisedBy   User @relation("ConcernRaisedBy", fields: [raisedById], references: [id])
+  note       String @db.Text
+
+  status         ConcernStatus @default(OPEN)
+  resolutionNote String?       @db.Text
+  resolvedById   Int?
+  resolvedBy     User?         @relation("ConcernResolvedBy", fields: [resolvedById], references: [id])
+  resolvedAt     DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([weeklyScoreId])
+  @@index([raisedById])
+  @@index([status])
+}
+
+// Admin-configurable on/off switch per notification event. Absence of a row
+// for a given eventKey means "enabled" (default-on) — see src/lib/email.ts.
+model NotificationSetting {
+  id       Int     @id @default(autoincrement())
+  eventKey String  @unique
+  enabled  Boolean @default(true)
+
+  updatedAt DateTime @updatedAt
+}
+
+// Singleton (id is always 1) — the org-wide danger-zone scoring criteria.
+model ScoringPolicy {
+  id                     Int   @id @default(1)
+  dangerThresholdPercent Float @default(60)
+  dangerConsecutiveWeeks Int   @default(2)
+
+  updatedAt DateTime @updatedAt
+}
+
+// Append-only trail of sensitive admin/scoring actions — who did what to whom.
+model AuditLog {
+  id Int @id @default(autoincrement())
+
+  actorId Int?
+  actor   User? @relation("AuditLogActor", fields: [actorId], references: [id])
+
+  action String // e.g. "USER_CREATED", "PASSWORD_RESET", "SCORE_APPROVED"
+
+  targetUserId Int?
+  targetUser   User? @relation("AuditLogTarget", fields: [targetUserId], references: [id])
+
+  details String? @db.Text
+
+  createdAt DateTime @default(now())
+
+  @@index([actorId])
+  @@index([targetUserId])
+  @@index([action])
+  @@index([createdAt])
+}
+
+// In-app notification center — written alongside every email notify() call
+// so events show up in the bell icon even before/without SMTP configured.
+model Notification {
+  id Int @id @default(autoincrement())
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  eventKey String
+  title    String
+  body     String  @db.Text
+  link     String?
+
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+  @@index([createdAt])
 }

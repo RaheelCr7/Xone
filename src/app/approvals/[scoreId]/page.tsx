@@ -6,6 +6,7 @@ import { approveScoreAction, requestChangesAction } from "./actions";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Avatar from "@/components/ui/Avatar";
+import { avatarUrl } from "@/lib/avatarUrl";
 
 export default async function ApprovalDetailPage({
   params,
@@ -36,7 +37,7 @@ export default async function ApprovalDetailPage({
   return (
     <div className="mx-auto max-w-3xl px-6 py-8">
       <div className="flex items-center gap-3">
-        <Avatar name={score.targetUser.fullName} size={40} />
+        <Avatar name={score.targetUser.fullName} size={40} imageUrl={avatarUrl(score.targetUser)} />
         <div>
           <h1 className="text-2xl font-bold text-[#16213e]">
             {score.targetUser.fullName} — Week {score.isoWeek}

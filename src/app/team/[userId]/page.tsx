@@ -8,6 +8,7 @@ import { submitScoreAction } from "./actions";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Avatar from "@/components/ui/Avatar";
+import { avatarUrl } from "@/lib/avatarUrl";
 
 const RATING_OPTIONS: Rating[] = ["MET", "PARTIAL", "NOT_MET"];
 
@@ -46,7 +47,7 @@ export default async function ScoreTeamMemberPage({
   return (
     <div className="mx-auto max-w-3xl px-6 py-8">
       <div className="flex items-center gap-3">
-        <Avatar name={target.fullName} size={40} />
+        <Avatar name={target.fullName} size={40} imageUrl={avatarUrl(target)} />
         <div>
           <h1 className="text-2xl font-bold text-[#16213e]">{target.fullName}</h1>
           <p className="text-sm text-slate-500">Week {isoWeek}</p>
