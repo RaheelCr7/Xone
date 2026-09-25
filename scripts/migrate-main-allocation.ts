@@ -39,6 +39,7 @@ import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { createProject, updateProject } from "@/lib/resourceProjects";
 import { createAssignment } from "@/lib/resourceAssignments";
+import { evaluateProductionLoadGuard, type DryRunEvidence } from "@/lib/migration/productionLoadGuard";
 
 type MigrationAction =
   | "ASSIGN"
@@ -109,6 +110,8 @@ type ExistingAssignmentRef = {
 const ALLOW = process.env.XONE_ALLOW_MAIN_ALLOCATION_MIGRATION === "true";
 const DRY_RUN = process.env.XONE_MIGRATION_DRY_RUN !== "false";
 const NODE_ENV = process.env.NODE_ENV ?? "development";
+// Supervised production mode (additive only). Every condition is checked by evaluateProductionLoadGuard; see .xone/XONE_V1_PRODUCTION_DATA_LOAD.md.
+const PROD = process.env.XONE_PRODUCTION_DATA_LOAD === "true";
 const effectiveDateRaw = process.env.MIGRATION_EFFECTIVE_DATE;
 
 if (!ALLOW) {
@@ -144,7 +147,9 @@ const sourceFile =
   process.env.XONE_MAIN_ALLOCATION_FILE ??
   path.resolve(process.cwd(), "scripts/data/main_allocation_migration.json");
 
-const source = JSON.parse(fs.readFileSync(sourceFile, "utf8")) as MigrationFile;
+const sourceBytes = fs.readFileSync(sourceFile);
+const sourceSha256 = crypto.createHash("sha256").update(sourceBytes).digest("hex");
+const source = JSON.parse(sourceBytes.toString("utf8")) as MigrationFile;
 
 // XOne User has no employeeId column. An explicit employeeId -> unique username
 // mapping is therefore mandatory; names are never used for identity matching.
@@ -162,7 +167,38 @@ for (const [employeeId, username] of Object.entries(identityMap)) {
   mappedUsernames.add(normalizedUsername);
 }
 
+async function assertProductionPrerequisites(): Promise<void> {
+  const url = new URL(process.env.DATABASE_URL ?? "");
+  const database = url.pathname.slice(1);
+  const env = process.env;
+  const backupFile = env.XONE_BACKUP_FILE;
+  const backupBytes = backupFile && fs.existsSync(backupFile) ? fs.readFileSync(backupFile) : null;
+  const dryRunPath = env.XONE_DRYRUN_REPORT;
+  let dryRun: DryRunEvidence | null = null;
+  if (dryRunPath && fs.existsSync(dryRunPath)) {
+    try { dryRun = JSON.parse(fs.readFileSync(dryRunPath, "utf8")) as DryRunEvidence; } catch { dryRun = null; }
+  }
+  const migrations = await prisma.$queryRaw<Array<{ applied: bigint; failed: bigint }>>`
+    SELECT SUM(CASE WHEN finished_at IS NOT NULL AND rolled_back_at IS NULL THEN 1 ELSE 0 END) AS applied,
+           SUM(CASE WHEN finished_at IS NULL AND rolled_back_at IS NULL THEN 1 ELSE 0 END) AS failed FROM _prisma_migrations`;
+  const expectedMigrations = fs.readdirSync(path.resolve(process.cwd(), "prisma/migrations"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).length;
+  const [topUsers, totalUsers] = await Promise.all([
+    prisma.user.count({ where: { isActive: true, isSuspended: false, role: { isTopOfHierarchy: true } } }),
+    prisma.user.count(),
+  ]);
+  const result = evaluateProductionLoadGuard({
+    env, database, host: url.hostname, effectiveDate: effectiveDateRaw!, sourceSha256,
+    backupSha256: backupBytes && backupBytes.length > 0 ? crypto.createHash("sha256").update(backupBytes).digest("hex") : null,
+    backupModifiedAt: backupFile && backupBytes ? fs.statSync(backupFile).mtime : null,
+    dryRun, now: new Date(), activeTopOfHierarchyUsers: topUsers, totalUsers,
+    migrationsComplete: Number(migrations[0]?.applied ?? 0) === expectedMigrations && Number(migrations[0]?.failed ?? 0) === 0,
+  }, { requireDryRunEvidence: !DRY_RUN });
+  if (!result.ok) throw new Error(`Production data load refused:\n - ${result.failures.join("\n - ")}`);
+  console.log(`Production guard passed for database ${database}${DRY_RUN ? " (dry run)" : " (WRITE)"}.`);
+}
+
 function assertWritePrerequisites(): void {
+  if (PROD) return; // production mode is validated asynchronously by assertProductionPrerequisites()
   if (DRY_RUN) return;
   const url = new URL(process.env.DATABASE_URL ?? "");
   const activeLocal = url.pathname === "/kpi_scorecard" && process.env.XONE_RESET_VERIFIED === "true";
@@ -223,7 +259,9 @@ async function upsertProjectByCode(input: {
     if (existing.status === "CANCELLED" || existing.status === "COMPLETED") {
       throw new Error(`Project ${input.code} is terminal and cannot receive assignments.`);
     }
-    const saved = existing.name === input.name ? existing : await updateProject(existing.id, { name: input.name });
+    // Production mode never renames an existing project; a name difference is reported instead.
+    if (PROD && existing.name !== input.name) console.warn(`Project ${input.code} exists as "${existing.name}" (source says "${input.name}"); name left unchanged.`);
+    const saved = existing.name === input.name || PROD ? existing : await updateProject(existing.id, { name: input.name });
     return { id: saved.id, code: saved.projectCode, name: saved.name };
   }
   const saved = await createProject({ projectCode: input.code, name: input.name });
@@ -408,6 +446,8 @@ function writeReport(results: Result[], writeBlockedReason?: string): string {
     database: new URL(process.env.DATABASE_URL ?? "").pathname.slice(1),
     dummyData: process.env.XONE_DUMMY_DATA === "true",
     mode: DRY_RUN ? "DRY_RUN" : "WRITE",
+    productionMode: PROD,
+    sourceSha256,
     effectiveDate: effectiveDateRaw,
     sourceEmployeeIds: sourceEmployeeIds.size,
     mappedEmployeeIds: Object.keys(identityMap).length,
@@ -435,7 +475,8 @@ function writeReport(results: Result[], writeBlockedReason?: string): string {
 async function main() {
   preflight(source);
   assertWritePrerequisites();
-  if (!DRY_RUN) {
+  if (PROD) await assertProductionPrerequisites();
+  if (!DRY_RUN && !PROD) {
     const migrationRows = await prisma.$queryRaw<Array<{ applied: bigint; failed: bigint }>>`
       SELECT
         SUM(CASE WHEN finished_at IS NOT NULL AND rolled_back_at IS NULL THEN 1 ELSE 0 END) AS applied,
@@ -482,7 +523,7 @@ async function main() {
 
   // Never start project or assignment writes if the exact master identity
   // mapping is incomplete, or if any safe assignee is inactive/suspended.
-  if (!DRY_RUN) {
+  if (!DRY_RUN && !PROD) {
     const missing = 87 - userByEmployeeId.size;
     const inactive = source.resources.filter((row) => row.migrationAction === "ASSIGN" && userByEmployeeId.get(row.employeeId)?.active === false).length;
     if (missing || inactive) {
@@ -657,8 +698,7 @@ async function main() {
   const reportPath = writeReport(results);
 
   const blockers = results.filter((r) =>
-    ["MISSING_USER", "INACTIVE_ASSIGNED_USER", "FAILED"]
-      .includes(r.outcome)
+    (PROD ? ["FAILED"] : ["MISSING_USER", "INACTIVE_ASSIGNED_USER", "FAILED"]).includes(r.outcome)
   );
 
   if (blockers.length > 0) {

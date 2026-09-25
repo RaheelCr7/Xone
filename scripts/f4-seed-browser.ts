@@ -15,7 +15,7 @@ import { createAssignment } from "../src/lib/resourceAssignments";
 import { moveResource } from "../src/lib/resourceTransfers";
 
 const url = process.env.DATABASE_URL ?? "";
-if (!/\/xone_f4_[A-Za-z0-9_]+(\?|$)/.test(url)) throw new Error("Refusing to seed: DATABASE_URL must target a disposable xone_f4_* database.");
+if (!/\/xone_(f4|rc_promotion)_[A-Za-z0-9_]+(\?|$)/.test(url)) throw new Error("Refusing to seed: DATABASE_URL must target a disposable xone_f4_* database.");
 
 const PASSWORD = process.env.XONE_FIXTURE_PASSWORD ?? "";
 if (PASSWORD.length < 12) throw new Error("Set XONE_FIXTURE_PASSWORD (12+ characters) for the fixture accounts; fixture passwords are never committed.");

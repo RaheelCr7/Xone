@@ -14,7 +14,7 @@ import { createTeam } from "../src/lib/resourceTeams";
 import { backfillAssignmentTeamLeadsAs, getProjectReadiness } from "../src/lib/project/readiness";
 
 const url = process.env.DATABASE_URL ?? "";
-if (!/\/xone_f4_[A-Za-z0-9_]+(\?|$)/.test(url)) throw new Error("Refusing to run: DATABASE_URL must target a disposable xone_f4_* database.");
+if (!/\/xone_(f4|rc_promotion)_[A-Za-z0-9_]+(\?|$)/.test(url)) throw new Error("Refusing to run: DATABASE_URL must target a disposable xone_f4_* database.");
 
 const PLAN: Record<string, { dm: string | null; leads: string[]; backfill: boolean }> = {
    ARTEA: { dm: "ali.adil", leads: ["saimahmed", "muhammadraza"], backfill: true },
