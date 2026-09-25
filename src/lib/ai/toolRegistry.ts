@@ -385,7 +385,13 @@ export const AI_TOOLS: AITool[] = [
           const { getAuthorizedPerformanceSummary } = await import("@/lib/performance/public");
           const summary = await getAuthorizedPerformanceSummary(ctx.user, ctx.user.id);
           if (!summary) return { error: "Your Performance data is not available." };
-          return { currentScore: summary.currentScore === null ? "No approved score yet" : `${summary.currentScore}%`, trend: summary.trend, warningStatus: summary.warningStatus };
+          // A recorded score of 0 is a real score. The trend needs two approved scores, so say that instead of "no data".
+          return {
+             currentScore: summary.currentScore === null ? "No approved score yet" : `${summary.currentScore}%`,
+             approvedScoresOnRecord: summary.weeklyTrend.length,
+             trend: summary.trend === "no_data" ? "not enough history for a trend (needs two approved scores)" : summary.trend,
+             warningStatus: summary.warningStatus ?? "none",
+          };
        },
     },
     {
