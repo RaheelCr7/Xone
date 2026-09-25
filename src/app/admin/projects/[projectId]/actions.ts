@@ -1,0 +1,384 @@
+"use server";
+
+import { findApprovedLeaveOverlap } from "@/lib/leave/availability";
+import { formatLeaveRange } from "@/lib/leave/leaveRules";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireUser, requireCapability, hasCapability } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { readAllocationConfirmation } from "@/lib/allocationConfirmation";
+import {
+   ResourceCommandError,
+   createAssignmentWithConfirmation,
+   updateAssignmentWithConfirmation,
+} from "@/lib/resourceAssignments";
+import { cancelScheduledTransfer, changeAssignmentTeamLead, moveResource, type RevisionResult } from "@/lib/resourceTransfers";
+import {
+   scheduleRelease,
+   cancelScheduledRelease,
+   changeReleaseDate,
+   bulkScheduleRelease,
+} from "@/lib/resourceReleases";
+
+function fail(message: string, path: string): never {
+   redirect(`${path}?error=${encodeURIComponent(message)}`);
+}
+
+/** Rule violations become a friendly redirect; anything unexpected still surfaces. */
+async function runOrFail<T>(path: string, command: () => Promise<T>): Promise<T> {
+   try {
+      return await command();
+   } catch (error) {
+      if (error instanceof ResourceCommandError) fail(error.message, path);
+      throw error;
+   }
+}
+
+export async function assignResourceAction(formData: FormData) {
+   const user = await requireCapability("canAssignResources");
+
+   const confirmed = formData.get("confirmed") === "true";
+   const confirmationToken = String(formData.get("confirmationToken") ?? "");
+   const requestedProjectId = Number(formData.get("projectId"));
+   const confirmation = confirmed ? readAllocationConfirmation(confirmationToken) : null;
+   if (confirmed && (!confirmation || confirmation.kind !== "CREATE" || confirmation.actorId !== user.id || confirmation.subjectId !== requestedProjectId)) {
+      fail("Allocation confirmation expired or changed; submit the assignment again.", `/admin/projects/${requestedProjectId}`);
+   }
+   let intent: Record<string, unknown> | null = null;
+   if (confirmation) {
+      try {
+         intent = JSON.parse(confirmation.input) as Record<string, unknown>;
+      } catch {
+         fail("Allocation confirmation is invalid; submit the assignment again.", `/admin/projects/${requestedProjectId}`);
+      }
+   }
+   const projectId = intent ? Number(intent.projectId) : requestedProjectId;
+   const teamLeadUserId = intent ? (intent.teamLeadUserId == null ? null : Number(intent.teamLeadUserId)) : formData.get("teamLeadUserId") ? Number(formData.get("teamLeadUserId")) : null;
+   const plannedReleaseDate = intent
+      ? (intent.plannedReleaseDate ? new Date(String(intent.plannedReleaseDate)) : null)
+      : formData.get("plannedReleaseDate") ? new Date(String(formData.get("plannedReleaseDate"))) : null;
+   const future = formData.get("future") === "1";
+   const userId = intent ? Number(intent.userId) : Number(formData.get("userId"));
+   const projectRole = intent ? String(intent.projectRole ?? "").trim() || null : String(formData.get("projectRole") ?? "").trim() || null;
+   const allocationPercentage = intent ? Number(intent.allocationPercentage) : Number(formData.get("allocationPercentage"));
+   const startDate = intent ? new Date(String(intent.startDate)) : formData.get("startDate") ? new Date(String(formData.get("startDate"))) : new Date();
+   const notes = intent ? String(intent.notes ?? "").trim() || null : String(formData.get("notes") ?? "").trim() || null;
+
+   if (projectId !== requestedProjectId || !projectId || !userId || !allocationPercentage) {
+      fail("Missing required fields.", `/admin/projects/${projectId}`);
+   }
+
+   if (future && startDate.getTime() <= Date.now()) {
+      fail("A future assignment must start after today.", `/admin/projects/${projectId}`);
+   }
+   const result = await runOrFail(`/admin/projects/${projectId}`, () => createAssignmentWithConfirmation({
+      projectId,
+      teamLeadUserId,
+      requireTeamLead: true,
+      future: future || startDate.getTime() > Date.now(),
+      userId,
+      projectRole,
+      allocationPercentage,
+      startDate,
+      plannedReleaseDate,
+      assignedByUserId: user.id,
+      notes,
+      confirmed,
+      confirmationToken: confirmed ? confirmationToken : undefined,
+   }));
+
+   if (result.requiresConfirmation) {
+      redirect(
+         `/admin/projects/${projectId}?confirmAllocation=1&confirmationToken=${encodeURIComponent(result.confirmationToken ?? "")}`,
+      );
+   }
+
+   revalidatePath(`/admin/projects/${projectId}`);
+   revalidatePath("/resources");
+   // F3: approved leave inside the assignment window is surfaced, never blocking and never changing the assignment.
+   const windowEnd = plannedReleaseDate ?? new Date(startDate.getTime() + 90 * 24 * 60 * 60 * 1000);
+   const overlapping = await findApprovedLeaveOverlap(userId, startDate, windowEnd).catch(() => []);
+   const leaveNote = overlapping.length === 0 ? "" : `&leaveNote=${encodeURIComponent(overlapping.map((span) => formatLeaveRange(span)).join("; "))}`;
+   redirect(`/admin/projects/${projectId}?assigned=1${leaveNote}`);
+}
+
+export async function editAssignmentAction(formData: FormData) {
+   const actor = await requireCapability("canEditAssignment");
+
+   const assignmentId = Number(formData.get("assignmentId"));
+   const projectId = Number(formData.get("projectId"));
+   const assignment = await prisma.projectResourceAssignment.findUnique({ where: { id: assignmentId }, select: { projectId: true } });
+   if (!assignment || assignment.projectId !== projectId) fail("Assignment not found in this project.", `/admin/projects/${projectId}`);
+   const confirmed = formData.get("confirmed") === "true";
+   const confirmationToken = String(formData.get("confirmationToken") ?? "");
+   const confirmation = confirmed ? readAllocationConfirmation(confirmationToken) : null;
+   if (confirmed && (!confirmation || confirmation.kind !== "UPDATE" || confirmation.actorId !== actor.id || confirmation.subjectId !== assignmentId)) {
+      fail("Allocation confirmation expired or changed; review the assignment again.", `/admin/projects/${projectId}`);
+   }
+   type EditIntent = { assignmentId: number; changes: { projectRole: string | null; allocationPercentage: number; notes: string | null } };
+   let intent: EditIntent | null = null;
+   if (confirmation) {
+      try {
+         intent = JSON.parse(confirmation.input) as EditIntent;
+      } catch {
+         fail("Allocation confirmation is invalid; review the assignment again.", `/admin/projects/${projectId}`);
+      }
+      if (!intent || intent.assignmentId !== assignmentId || !intent.changes || !Number.isFinite(intent.changes.allocationPercentage)) {
+         fail("Allocation confirmation is invalid; review the assignment again.", `/admin/projects/${projectId}`);
+      }
+   }
+   const changes = intent?.changes ?? {
+      projectRole: String(formData.get("projectRole") ?? "").trim() || null,
+      allocationPercentage: Number(formData.get("allocationPercentage")),
+      notes: String(formData.get("notes") ?? "").trim() || null,
+   };
+
+   const result = await runOrFail(`/admin/projects/${projectId}`, () => updateAssignmentWithConfirmation(assignmentId, changes, confirmed, actor.id, confirmationToken));
+   if (result.requiresConfirmation) {
+      redirect(`/admin/projects/${projectId}?confirmEdit=1&reconfirm=${result.code === "ALLOCATION_CHANGED_RECONFIRM" ? "1" : "0"}&confirmationToken=${encodeURIComponent(result.confirmationToken ?? "")}`);
+   }
+
+   revalidatePath(`/admin/projects/${projectId}`);
+   revalidatePath("/resources");
+   redirect(`/admin/projects/${projectId}?updated=1`);
+}
+
+export async function scheduleReleaseAction(formData: FormData) {
+   const user = await requireUser();
+   const canSchedule = hasCapability(user, "canScheduleRelease");
+   const canManageAll = hasCapability(user, "canManageProjectTeams");
+
+   const assignmentId = Number(formData.get("assignmentId"));
+   const projectId = Number(formData.get("projectId"));
+   const plannedReleaseDate = new Date(String(formData.get("plannedReleaseDate")));
+   const releaseReason = String(formData.get("releaseReason") ?? "").trim() || null;
+
+   if (!canSchedule && !canManageAll) {
+      const assignment = await prisma.projectResourceAssignment.findUnique({
+         where: { id: assignmentId },
+         include: { projectTeam: true },
+      });
+      if (!assignment?.projectTeamId) fail("Not authorized.", `/admin/projects/${projectId}`);
+      const team = await prisma.projectTeam.findUnique({
+         where: { id: assignment.projectTeamId },
+         select: { teamLeadUserId: true },
+      });
+      if (team?.teamLeadUserId !== user.id) fail("Not authorized.", `/admin/projects/${projectId}`);
+   }
+
+   await scheduleRelease(assignmentId, {
+      plannedReleaseDate,
+      releaseReason,
+      scheduledByUserId: user.id,
+   });
+
+   revalidatePath(`/admin/projects/${projectId}`);
+   revalidatePath("/resources");
+   redirect(`/admin/projects/${projectId}?releaseScheduled=1`);
+}
+
+export async function cancelReleaseAction(formData: FormData) {
+   const user = await requireUser();
+   const canSchedule = hasCapability(user, "canScheduleRelease");
+
+   const assignmentId = Number(formData.get("assignmentId"));
+   const projectId = Number(formData.get("projectId"));
+
+   if (!canSchedule) {
+      const assignment = await prisma.projectResourceAssignment.findUnique({
+         where: { id: assignmentId },
+         include: { projectTeam: true },
+      });
+      if (!assignment?.projectTeamId) fail("Not authorized.", `/admin/projects/${projectId}`);
+      const team = await prisma.projectTeam.findUnique({
+         where: { id: assignment.projectTeamId },
+         select: { teamLeadUserId: true },
+      });
+      if (team?.teamLeadUserId !== user.id) fail("Not authorized.", `/admin/projects/${projectId}`);
+   }
+
+   await cancelScheduledRelease(assignmentId, user.id);
+
+   revalidatePath(`/admin/projects/${projectId}`);
+   revalidatePath("/resources");
+   redirect(`/admin/projects/${projectId}?releaseCancelled=1`);
+}
+
+export async function changeReleaseAction(formData: FormData) {
+   const user = await requireUser();
+   const canSchedule = hasCapability(user, "canScheduleRelease");
+
+   const assignmentId = Number(formData.get("assignmentId"));
+   const projectId = Number(formData.get("projectId"));
+   const plannedReleaseDate = new Date(String(formData.get("plannedReleaseDate")));
+   const releaseReason = String(formData.get("releaseReason") ?? "").trim() || null;
+
+   if (!canSchedule) {
+      const assignment = await prisma.projectResourceAssignment.findUnique({
+         where: { id: assignmentId },
+         include: { projectTeam: true },
+      });
+      if (!assignment?.projectTeamId) fail("Not authorized.", `/admin/projects/${projectId}`);
+      const team = await prisma.projectTeam.findUnique({
+         where: { id: assignment.projectTeamId },
+         select: { teamLeadUserId: true },
+      });
+      if (team?.teamLeadUserId !== user.id) fail("Not authorized.", `/admin/projects/${projectId}`);
+   }
+
+   await changeReleaseDate(assignmentId, {
+      plannedReleaseDate,
+      releaseReason,
+      changedByUserId: user.id,
+   });
+
+   revalidatePath(`/admin/projects/${projectId}`);
+   revalidatePath("/resources");
+   redirect(`/admin/projects/${projectId}?releaseChanged=1`);
+}
+
+export async function bulkReleaseAction(formData: FormData) {
+   const user = await requireUser();
+   const canSchedule = hasCapability(user, "canScheduleRelease");
+
+   const teamId = Number(formData.get("teamId"));
+   const projectId = Number(formData.get("projectId"));
+   const plannedReleaseDate = new Date(String(formData.get("plannedReleaseDate")));
+   const releaseReason = String(formData.get("releaseReason") ?? "").trim() || null;
+   const notes = String(formData.get("notes") ?? "").trim() || null;
+
+   if (!canSchedule) {
+      const team = await prisma.projectTeam.findUnique({
+         where: { id: teamId },
+         select: { teamLeadUserId: true },
+      });
+      if (team?.teamLeadUserId !== user.id) fail("Not authorized.", `/admin/projects/${projectId}`);
+   }
+
+   await bulkScheduleRelease(teamId, {
+      plannedReleaseDate,
+      releaseReason,
+      notes,
+      scheduledByUserId: user.id,
+   });
+
+   revalidatePath(`/admin/projects/${projectId}`);
+   revalidatePath("/resources");
+   redirect(`/admin/projects/${projectId}?bulkReleased=1`);
+}
+
+
+// ─── Move / Team Lead change (dated, non-destructive revisions) ───
+
+function dateField(formData: FormData, name: string): Date | null {
+   const raw = String(formData.get(name) ?? "").trim();
+   if (!raw) return null;
+   const date = new Date(raw);
+   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function afterRevision(result: RevisionResult, projectId: number, flag: string): never {
+   if (result.requiresConfirmation) {
+      redirect(`/admin/projects/${projectId}?confirmMove=1&reconfirm=${result.code === "ALLOCATION_CHANGED_RECONFIRM" ? "1" : "0"}&confirmationToken=${encodeURIComponent(result.confirmationToken ?? "")}`);
+   }
+   revalidatePath(`/admin/projects/${projectId}`);
+   if (result.assignment) revalidatePath(`/admin/projects/${result.assignment.projectId}`);
+   revalidatePath("/resources");
+   redirect(`/admin/projects/${projectId}?${flag}=1`);
+}
+
+export async function moveResourceAction(formData: FormData) {
+   const actor = await requireUser();
+   if (!hasCapability(actor, "canAssignResources") || !hasCapability(actor, "canScheduleRelease")) {
+      fail("Moving a resource needs both assign and release permissions.", `/admin/projects/${Number(formData.get("projectId"))}`);
+   }
+   const projectId = Number(formData.get("projectId"));
+   const assignmentId = Number(formData.get("assignmentId"));
+   const effectiveDate = dateField(formData, "effectiveDate");
+   const [targetProjectRaw, targetLeadRaw] = String(formData.get("target") ?? "").split(":");
+   const targetProjectId = Number(targetProjectRaw);
+   const targetTeamLeadUserId = Number(targetLeadRaw);
+   if (!assignmentId || !targetProjectId || !targetTeamLeadUserId || !effectiveDate) {
+      fail("Choose the target project and Team Lead, and an effective date.", `/admin/projects/${projectId}`);
+   }
+   const source = await prisma.projectResourceAssignment.findUnique({ where: { id: assignmentId }, select: { projectId: true } });
+   if (!source || source.projectId !== projectId) fail("Assignment not found in this project.", `/admin/projects/${projectId}`);
+   const allocation = String(formData.get("allocationPercentage") ?? "").trim();
+   const result = await runOrFail(`/admin/projects/${projectId}`, () => moveResource({
+      assignmentId, targetProjectId, targetTeamLeadUserId, effectiveDate,
+      allocationPercentage: allocation ? Number(allocation) : undefined,
+      projectRole: String(formData.get("projectRole") ?? "").trim() || undefined,
+      plannedReleaseDate: dateField(formData, "plannedReleaseDate"),
+      notes: String(formData.get("notes") ?? "").trim() || null,
+      actorId: actor.id,
+   }));
+   afterRevision(result, projectId, "moved");
+}
+
+export async function changeTeamLeadAction(formData: FormData) {
+   const actor = await requireCapability("canEditAssignment");
+   const projectId = Number(formData.get("projectId"));
+   const assignmentId = Number(formData.get("assignmentId"));
+   const effectiveDate = dateField(formData, "effectiveDate");
+   const targetTeamLeadUserId = Number(formData.get("targetTeamLeadUserId"));
+   if (!assignmentId || !targetTeamLeadUserId || !effectiveDate) {
+      fail("Choose the new Team Lead and effective date.", `/admin/projects/${projectId}`);
+   }
+   const source = await prisma.projectResourceAssignment.findUnique({ where: { id: assignmentId }, select: { projectId: true } });
+   if (!source || source.projectId !== projectId) fail("Assignment not found in this project.", `/admin/projects/${projectId}`);
+   const result = await runOrFail(`/admin/projects/${projectId}`, () => changeAssignmentTeamLead({
+      assignmentId, targetTeamLeadUserId, effectiveDate,
+      notes: String(formData.get("notes") ?? "").trim() || null,
+      actorId: actor.id,
+   }));
+   afterRevision(result, projectId, "tlChanged");
+}
+
+export async function confirmRevisionAction(formData: FormData) {
+   const actor = await requireUser();
+   const projectId = Number(formData.get("projectId"));
+   const confirmationToken = String(formData.get("confirmationToken") ?? "");
+   const confirmation = readAllocationConfirmation(confirmationToken);
+   if (!confirmation || confirmation.kind !== "MOVE" || confirmation.actorId !== actor.id) {
+      fail("Confirmation expired or changed; submit the change again.", `/admin/projects/${projectId}`);
+   }
+   let intent: {
+      mode: "MOVE" | "TEAM_LEAD_CHANGE"; assignmentId: number; targetProjectId: number; teamLeadUserId: number;
+      projectRole: string | null; allocationPercentage: number; effectiveDate: string; plannedReleaseDate: string | null; notes: string | null;
+   };
+   try {
+      intent = JSON.parse(confirmation.input);
+   } catch {
+      fail("Confirmation is invalid; submit the change again.", `/admin/projects/${projectId}`);
+   }
+   const needed = intent.mode === "MOVE"
+      ? hasCapability(actor, "canAssignResources") && hasCapability(actor, "canScheduleRelease")
+      : hasCapability(actor, "canEditAssignment");
+   if (!needed) fail("You do not have permission to confirm this change.", `/admin/projects/${projectId}`);
+   const result = await runOrFail(`/admin/projects/${projectId}`, () => (intent.mode === "MOVE" ? moveResource : changeAssignmentTeamLead)({
+      assignmentId: intent.assignmentId,
+      targetProjectId: intent.targetProjectId,
+      targetTeamLeadUserId: intent.teamLeadUserId,
+      effectiveDate: new Date(intent.effectiveDate),
+      projectRole: intent.projectRole,
+      allocationPercentage: intent.allocationPercentage,
+      plannedReleaseDate: intent.plannedReleaseDate ? new Date(intent.plannedReleaseDate) : null,
+      notes: intent.notes,
+      actorId: actor.id,
+      confirmed: true,
+      confirmationToken,
+   }));
+   afterRevision(result, projectId, intent.mode === "MOVE" ? "moved" : "tlChanged");
+}
+
+export async function cancelTransferAction(formData: FormData) {
+   const actor = await requireCapability("canScheduleRelease");
+   const projectId = Number(formData.get("projectId"));
+   const assignmentId = Number(formData.get("assignmentId"));
+   const source = await prisma.projectResourceAssignment.findUnique({ where: { id: assignmentId }, select: { projectId: true } });
+   if (!source || source.projectId !== projectId) fail("Assignment not found in this project.", `/admin/projects/${projectId}`);
+   await runOrFail(`/admin/projects/${projectId}`, () => cancelScheduledTransfer(assignmentId, actor.id));
+   revalidatePath(`/admin/projects/${projectId}`);
+   revalidatePath("/resources");
+   redirect(`/admin/projects/${projectId}?updated=1`);
+}

@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import type { User } from "@/generated/prisma/client";
 import type { UserWithRole } from "@/lib/auth";
+import { isSuperAdmin } from "@/lib/auth";
 
 /**
  * Walks reportsTo upward from the scorer, collecting every manager above
@@ -44,14 +45,17 @@ export async function getDirectReports(userId: number): Promise<User[]> {
 export async function getAllDescendants(userId: number): Promise<User[]> {
   const result: User[] = [];
   let frontier = [userId];
+  const visited = new Set<number>([userId]);
 
   while (frontier.length > 0) {
     const reports = await prisma.user.findMany({
       where: { reportsToId: { in: frontier }, isActive: true },
     });
     if (reports.length === 0) break;
-    result.push(...reports);
-    frontier = reports.map((u) => u.id);
+    const unseen = reports.filter((user) => !visited.has(user.id));
+    unseen.forEach((user) => visited.add(user.id));
+    result.push(...unseen);
+    frontier = unseen.map((u) => u.id);
   }
 
   return result;
@@ -66,7 +70,7 @@ export async function getAllDescendants(userId: number): Promise<User[]> {
  * else only sees themselves.
  */
 export async function getVisibleScopeUserIds(user: UserWithRole): Promise<number[]> {
-  if (user.isAdmin || user.role?.isTopOfHierarchy) {
+  if (isSuperAdmin(user) || user.role?.isTopOfHierarchy) {
     const all = await prisma.user.findMany({ select: { id: true } });
     return all.map((u) => u.id);
   }
@@ -81,8 +85,8 @@ export async function getVisibleScopeUserIds(user: UserWithRole): Promise<number
 
 /** Does this user get a team Dashboard (vs. only their own personal view)? */
 export async function hasTeamDashboard(user: UserWithRole): Promise<boolean> {
-  if (user.isAdmin || user.role?.isTopOfHierarchy) return true;
-  return hasActiveDirectReports(user.id);
+  if (isSuperAdmin(user) || user.role?.isTopOfHierarchy) return true;
+  return (user.adminRole?.canViewPerformanceDetail ?? false) || (user.adminRole?.canManagePerformance ?? false);
 }
 
 /** Would deactivating this user orphan any active direct reports? */

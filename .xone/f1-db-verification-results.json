@@ -1,0 +1,283 @@
+{
+  "database": "mysql://kpi_app:***@localhost:3306/xone_f1_verify",
+  "total": 52,
+  "passed": 52,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "project ARTEA: at most 5 Team Leads",
+      "pass": true,
+      "detail": 2
+    },
+    {
+      "name": "project ARTEA: at most one open Development Manager period",
+      "pass": true,
+      "detail": 1
+    },
+    {
+      "name": "project ARTEA: current DM matches its open period",
+      "pass": true
+    },
+    {
+      "name": "project ARTEA: ACTIVE has a DM and 1..5 Team Leads",
+      "pass": true
+    },
+    {
+      "name": "project CBBANK: at most 5 Team Leads",
+      "pass": true,
+      "detail": 1
+    },
+    {
+      "name": "project CBBANK: at most one open Development Manager period",
+      "pass": true,
+      "detail": 1
+    },
+    {
+      "name": "project CBBANK: current DM matches its open period",
+      "pass": true
+    },
+    {
+      "name": "project CBBANK: ACTIVE has a DM and 1..5 Team Leads",
+      "pass": true
+    },
+    {
+      "name": "project LEGACY: at most 5 Team Leads",
+      "pass": true,
+      "detail": 0
+    },
+    {
+      "name": "project LEGACY: at most one open Development Manager period",
+      "pass": true,
+      "detail": 0
+    },
+    {
+      "name": "project WIFAK-F1: at most 5 Team Leads",
+      "pass": true,
+      "detail": 2
+    },
+    {
+      "name": "project WIFAK-F1: at most one open Development Manager period",
+      "pass": true,
+      "detail": 1
+    },
+    {
+      "name": "project WIFAK-F1: current DM matches its open period",
+      "pass": true
+    },
+    {
+      "name": "project WIFAK-F1: ACTIVE has a DM and 1..5 Team Leads",
+      "pass": true
+    },
+    {
+      "name": "project DRAFT-F1: at most 5 Team Leads",
+      "pass": true,
+      "detail": 5
+    },
+    {
+      "name": "project DRAFT-F1: at most one open Development Manager period",
+      "pass": true,
+      "detail": 1
+    },
+    {
+      "name": "project DRAFT-F1: current DM matches its open period",
+      "pass": true
+    },
+    {
+      "name": "project DRAFT-F1: ACTIVE has a DM and 1..5 Team Leads",
+      "pass": true
+    },
+    {
+      "name": "assignment #1: Team Lead belongs to a team of the SAME project",
+      "pass": true
+    },
+    {
+      "name": "assignment #2: Team Lead belongs to a team of the SAME project",
+      "pass": true
+    },
+    {
+      "name": "assignment #3: Team Lead belongs to a team of the SAME project",
+      "pass": true
+    },
+    {
+      "name": "assignment #4: Team Lead belongs to a team of the SAME project",
+      "pass": true
+    },
+    {
+      "name": "assignment #5: Team Lead belongs to a team of the SAME project",
+      "pass": true
+    },
+    {
+      "name": "assignment #6: Team Lead belongs to a team of the SAME project",
+      "pass": true
+    },
+    {
+      "name": "assignment #7: Team Lead belongs to a team of the SAME project",
+      "pass": true
+    },
+    {
+      "name": "assignment #7: predecessor #1 ends exactly when it starts (no gap, no overlap)",
+      "pass": true
+    },
+    {
+      "name": "assignment #7: predecessor #1 keeps its own Team Lead snapshot",
+      "pass": true
+    },
+    {
+      "name": "assignment #8: Team Lead belongs to a team of the SAME project",
+      "pass": true
+    },
+    {
+      "name": "assignment #8: predecessor #2 ends exactly when it starts (no gap, no overlap)",
+      "pass": true
+    },
+    {
+      "name": "assignment #8: predecessor #2 keeps its own Team Lead snapshot",
+      "pass": true
+    },
+    {
+      "name": "assignment #9: Team Lead belongs to a team of the SAME project",
+      "pass": true
+    },
+    {
+      "name": "assignment #10: Team Lead belongs to a team of the SAME project",
+      "pass": true
+    },
+    {
+      "name": "assignment #11: Team Lead belongs to a team of the SAME project",
+      "pass": true
+    },
+    {
+      "name": "user 8: max allocation 100% is <=100 or explicitly confirmed",
+      "pass": true,
+      "detail": 100
+    },
+    {
+      "name": "user 9: max allocation 100% is <=100 or explicitly confirmed",
+      "pass": true,
+      "detail": 100
+    },
+    {
+      "name": "user 10: max allocation 160% is <=100 or explicitly confirmed",
+      "pass": true,
+      "detail": 160
+    },
+    {
+      "name": "user 11: max allocation 60% is <=100 or explicitly confirmed",
+      "pass": true,
+      "detail": 60
+    },
+    {
+      "name": "F2: Sami today -> Artea under Saim",
+      "pass": true,
+      "detail": [
+        {
+          "userId": 5,
+          "fullName": "Saim TeamLead",
+          "source": "ASSIGNMENT"
+        }
+      ]
+    },
+    {
+      "name": "F2: Sami after the Team Lead change -> same project under Rizwan",
+      "pass": true,
+      "detail": [
+        {
+          "userId": 6,
+          "fullName": "Rizwan TeamLead",
+          "source": "ASSIGNMENT"
+        }
+      ]
+    },
+    {
+      "name": "F2: Rafay 60 days ago -> historical Artea assignment, Saim as lead, Ali as Development Manager",
+      "pass": true,
+      "detail": [
+        {
+          "assignmentId": 11,
+          "projectId": 1,
+          "projectCode": "ARTEA",
+          "projectName": "Artea",
+          "projectRole": "Historical Dev",
+          "allocationPercentage": 100,
+          "startDate": "2026-07-07T18:10:55.601Z",
+          "plannedReleaseDate": "2026-08-16T18:10:49.856Z",
+          "status": "RELEASED",
+          "responsibleTeamLead": {
+            "userId": 5,
+            "fullName": "Saim TeamLead",
+            "source": "ASSIGNMENT"
+          },
+          "developmentManager": {
+            "userId": 3,
+            "fullName": "Ali DevManager"
+          }
+        }
+      ]
+    },
+    {
+      "name": "F2: Rafay after the move -> CB Bank under Farhan",
+      "pass": true,
+      "detail": [
+        "CBBANK"
+      ]
+    },
+    {
+      "name": "F2: Dev Three is Shared across two projects",
+      "pass": true,
+      "detail": {
+        "total": 160
+      }
+    },
+    {
+      "name": "F2: Dev Four today -> Artea only, with the CB Bank assignment listed as future",
+      "pass": true,
+      "detail": {
+        "current": [
+          "ARTEA"
+        ],
+        "future": [
+          "CBBANK"
+        ]
+      }
+    },
+    {
+      "name": "F2: on the hand-over instant Dev Four is on CB Bank only (not shared, no overlap)",
+      "pass": true,
+      "detail": [
+        "CBBANK"
+      ]
+    },
+    {
+      "name": "F2: an unassigned person is Bench (derived, not stored)",
+      "pass": true
+    },
+    {
+      "name": "audit: RESOURCE_ASSIGNED recorded",
+      "pass": true
+    },
+    {
+      "name": "audit: RESOURCE_MOVED recorded",
+      "pass": true
+    },
+    {
+      "name": "audit: RESOURCE_TEAM_LEAD_CHANGED recorded",
+      "pass": true
+    },
+    {
+      "name": "audit: RESOURCE_FUTURE_ASSIGNMENT_SCHEDULED recorded",
+      "pass": true
+    },
+    {
+      "name": "audit: RESOURCE_RELEASE_SCHEDULED recorded",
+      "pass": true
+    },
+    {
+      "name": "audit: PROJECT_DEVELOPMENT_MANAGER_CHANGED recorded",
+      "pass": true
+    },
+    {
+      "name": "audit: PROJECT_TEAM_LEAD_ADDED recorded",
+      "pass": true
+    }
+  ]
+}

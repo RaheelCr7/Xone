@@ -1,0 +1,46 @@
+[
+  {
+    "step": "open roles",
+    "result": "PASS"
+  },
+  {
+    "step": "add KPI",
+    "result": "PASS"
+  },
+  {
+    "step": "set KPI weights to 100%",
+    "result": "PASS"
+  },
+  {
+    "step": "create template draft",
+    "result": "PASS"
+  },
+  {
+    "step": "activate template",
+    "result": "PASS"
+  },
+  {
+    "step": "create WEEKLY period",
+    "result": "PASS",
+    "label": "RC1-2026-W39"
+  },
+  {
+    "step": "create MONTHLY period",
+    "result": "PASS",
+    "label": "RC1-2026-10"
+  },
+  {
+    "step": "create QUARTERLY period",
+    "result": "PASS",
+    "label": "RC1-2026-Q4"
+  },
+  {
+    "step": "create ANNUAL period",
+    "result": "PASS",
+    "label": "RC1-2027"
+  },
+  {
+    "step": "advance weekly period toward scoring",
+    "result": "ATTEMPTED"
+  }
+]

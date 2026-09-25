@@ -1,0 +1,259 @@
+ M .gitignore
+ M next.config.ts
+ M package-lock.json
+ M package.json
+ M prisma/schema.prisma
+ M prisma/seed.ts
+ M src/app/admin/audit-log/page.tsx
+RM src/app/admin/designations/actions.ts -> src/app/admin/departments/actions.ts
+RM src/app/admin/designations/page.tsx -> src/app/admin/departments/page.tsx
+ M src/app/admin/layout.tsx
+ M src/app/admin/roles/actions.ts
+ M src/app/admin/roles/page.tsx
+ M src/app/admin/settings/actions.ts
+ M src/app/admin/settings/page.tsx
+ M src/app/admin/users/actions.ts
+ M src/app/admin/users/page.tsx
+ M src/app/analytics/page.tsx
+ M src/app/api/cron/reminders/route.ts
+ M src/app/approvals/[scoreId]/actions.ts
+ M src/app/approvals/[scoreId]/page.tsx
+ M src/app/approvals/page.tsx
+ M src/app/comments/page.tsx
+ M src/app/concerns/actions.ts
+ M src/app/concerns/page.tsx
+ M src/app/dashboard/[userId]/page.tsx
+ M src/app/dashboard/page.tsx
+ M src/app/globals.css
+ M src/app/layout.tsx
+ M src/app/login/actions.ts
+ M src/app/login/page.tsx
+ M src/app/me/actions.ts
+ M src/app/me/page.tsx
+ M src/app/profile/actions.ts
+ M src/app/profile/page.tsx
+ M src/app/reports/csv/[userId]/route.ts
+ M src/app/reports/csv/route.ts
+ M src/app/reports/page.tsx
+ M src/app/team/[userId]/actions.ts
+ M src/app/team/[userId]/page.tsx
+ M src/app/team/page.tsx
+ D src/components/AdminTabs.tsx
+ M src/components/AnalyticsCharts.tsx
+ M src/components/DashboardClient.tsx
+ M src/components/Nav.tsx
+ D src/components/NavLinks.tsx
+ M src/components/ScoreHistoryList.tsx
+ M src/components/ui/Button.tsx
+ M src/components/ui/Card.tsx
+ M src/components/ui/StatCard.tsx
+ M src/lib/auditLog.ts
+ M src/lib/auth.ts
+ M src/lib/csv.ts
+ M src/lib/dashboard.ts
+ M src/lib/email.ts
+ M src/lib/hierarchy.ts
+ M src/lib/isoWeek.ts
+ M src/lib/notificationEvents.ts
+ M src/lib/prisma.ts
+ M src/lib/reminders.ts
+ M src/lib/scoring.ts
+ M src/lib/session.ts
+ M src/lib/warningTypes.ts
+ M src/lib/warnings.ts
+ M src/proxy.ts
+ M tsconfig.json
+?? .env.example
+?? .vercelignore
+?? .xone/CODEX_AUDIT.md
+?? .xone/CODEX_FINAL_AUDIT.md
+?? .xone/CODEX_FINAL_BLOCKERS_RESULT.md
+?? .xone/CODEX_FINAL_TWO_BLOCKERS_RESULT.md
+?? .xone/CODEX_LAST_TARGETED_AUDIT.md
+?? .xone/CODEX_P0_RESULT.md
+?? .xone/CODEX_P0_VERIFICATION.md
+?? .xone/CODEX_P1_RESULT.md
+?? .xone/CODEX_P2_RESULT.md
+?? .xone/CODEX_P3B_RESULT.md
+?? .xone/CODEX_P3C_RESULT.md
+?? .xone/CODEX_P3_RESULT.md
+?? .xone/CODEX_TARGETED_FINAL_REAUDIT.md
+?? .xone/OPENCODE_RESULT.md
+?? .xone/P0_ROOT_MIGRATION.md
+?? docs/MIGRATION_VERIFICATION.md
+?? docs/XONE_OPERATIONAL_INVENTORIES.md
+?? docs/XONE_V1_CAPABILITIES.md
+?? docs/XONE_V1_FEATURE_INVENTORY.md
+?? docs/ai/XONE_AI_ARCHITECTURE.md
+?? docs/ai/XONE_AI_TOOLS.md
+?? docs/architecture/XONE_ENTITY_OWNERSHIP.md
+?? docs/architecture/XONE_MODULE_BOUNDARIES.md
+?? docs/resource-management/LOCAL_VALIDATION.md
+?? docs/resource-management/R1_ENGINEERING_REPORT.md
+?? docs/resource-management/RM_CODEBASE_ANALYSIS.md
+?? prisma/migrations/20260808090000_department_and_role_kpis/migration.sql
+?? prisma/migrations/20260808120000_kpi_weights_and_suspend/migration.sql
+?? prisma/migrations/20260810120701_add_admin_roles/migration.sql
+?? prisma/migrations/20260810142640_role_notifications_enabled/migration.sql
+?? prisma/migrations/20260811163819_add_audit_log_category/migration.sql
+?? prisma/migrations/20260919141000_resource_management_foundation/migration.sql
+?? prisma/migrations/20260919143244_resource_management_r2_requests/migration.sql
+?? prisma/migrations/20260919144901_resource_management_r3_skills/migration.sql
+?? prisma/migrations/20260919151436_resource_management_r4_forecast/migration.sql
+?? prisma/migrations/20260919153849_resource_management_r5_ai/migration.sql
+?? prisma/migrations/20260919155916_resource_management_r6_ai_hardening/migration.sql
+?? prisma/migrations/20260919164037_resource_management_final/migration.sql
+?? prisma/migrations/20260919174219_performance_m6_maturation/migration.sql
+?? prisma/migrations/20260920120000_explicit_authorization_domains/migration.sql
+?? prisma/migrations/20260920150000_p1_integrity/migration.sql
+?? prisma/migrations/20260923130000_p3_operational_hardening/migration.sql
+?? prisma/migrations/20260923150000_p3c_retention_guards/migration.sql
+?? prisma/migrations/20260923170000_p3c_pending_review_index/migration.sql
+?? prisma/migrations/20260923190000_review_period_identity/migration.sql
+?? prisma/migrations/20260923193000_candidate_capacity_confirmation/migration.sql
+?? prisma/seed-resource-management.ts
+?? prisma/verificationDatabase.ts
+?? public/fonts/geist-latin.woff2
+?? public/fonts/geist-mono-latin.woff2
+?? scripts/verify-migrations.sh
+?? src/app/admin/admin-roles/actions.ts
+?? src/app/admin/admin-roles/page.tsx
+?? src/app/admin/error.tsx
+?? src/app/admin/import/actions.ts
+?? src/app/admin/management-360/page.tsx
+?? src/app/admin/projects/[projectId]/actions.ts
+?? src/app/admin/projects/[projectId]/page.tsx
+?? src/app/admin/projects/actions.ts
+?? src/app/admin/projects/new/page.tsx
+?? src/app/admin/projects/page.tsx
+?? src/app/admin/resource-demand/[requestId]/page.tsx
+?? src/app/admin/resource-demand/analytics/page.tsx
+?? src/app/admin/resource-demand/page.tsx
+?? src/app/admin/resource-forecast/page.tsx
+?? src/app/admin/resource-management/page.tsx
+?? src/app/admin/roles/loading.tsx
+?? src/app/admin/skills/actions.ts
+?? src/app/admin/skills/matrix/page.tsx
+?? src/app/admin/skills/page.tsx
+?? src/app/admin/users/loading.tsx
+?? src/app/analytics/error.tsx
+?? src/app/analytics/loading.tsx
+?? src/app/analytics/workforce-performance/page.tsx
+?? src/app/api/ai/chat/route.ts
+?? src/app/api/cron/process-releases/route.ts
+?? src/app/attention/page.tsx
+?? src/app/dashboard/loading.tsx
+?? src/app/error.tsx
+?? src/app/me/loading.tsx
+?? src/app/performance/360/[userId]/page.tsx
+?? src/app/performance/calibration/page.tsx
+?? src/app/performance/error.tsx
+?? src/app/resources/[userId]/page.tsx
+?? src/app/resources/bench/page.tsx
+?? src/app/resources/error.tsx
+?? src/app/resources/page.tsx
+?? src/app/resources/requests/[requestId]/page.tsx
+?? src/app/resources/requests/actions.ts
+?? src/app/resources/requests/new/page.tsx
+?? src/app/resources/requests/page.tsx
+?? src/app/resources/upcoming-releases/page.tsx
+?? src/app/team/360/page.tsx
+?? src/app/team/error.tsx
+?? src/components/AskXOne.tsx
+?? src/components/DomainError.tsx
+?? src/components/DonutChart.tsx
+?? src/components/NavIcon.tsx
+?? src/components/RankedBarList.tsx
+?? src/components/RoleKpiChipEditor.tsx
+?? src/components/SidebarShell.tsx
+?? src/components/UsersListClient.tsx
+?? src/components/ui/CancelButton.tsx
+?? src/components/ui/SearchableSelect.tsx
+?? src/components/ui/Skeleton.tsx
+?? src/components/ui/Toggle.tsx
+?? src/lib/__tests__/finalRegression.test.ts
+?? src/lib/__tests__/publicContracts.test.ts
+?? src/lib/adminNav.ts
+?? src/lib/ai/__tests__/aiAvailability.test.ts
+?? src/lib/ai/__tests__/aiRegistry.test.ts
+?? src/lib/ai/__tests__/aiSecurity.test.ts
+?? src/lib/ai/__tests__/aiTools.test.ts
+?? src/lib/ai/__tests__/crossModuleAI.test.ts
+?? src/lib/ai/__tests__/setup.ts
+?? src/lib/ai/provider.ts
+?? src/lib/ai/rateLimit.ts
+?? src/lib/ai/toolRegistry.ts
+?? src/lib/allocationConfirmation.ts
+?? src/lib/authorization.ts
+?? src/lib/capabilities.ts
+?? src/lib/emailTemplate.ts
+?? src/lib/finalBlockerAI.test.ts
+?? src/lib/finalBlockerAccess.test.ts
+?? src/lib/finalBlockerCapacityPaths.test.ts
+?? src/lib/finalBlockerCore.test.ts
+?? src/lib/finalBlockerHistory.test.ts
+?? src/lib/finalBlockerWorkflow.test.ts
+?? src/lib/finalTwoBlockers.test.ts
+?? src/lib/insights/__tests__/composition.test.ts
+?? src/lib/insights/__tests__/crossModule.test.ts
+?? src/lib/insights/__tests__/crossModuleAvailability.test.ts
+?? src/lib/insights/__tests__/management360.behavior.test.ts
+?? src/lib/insights/__tests__/teamLead360.behavior.test.ts
+?? src/lib/insights/attentionCentre.ts
+?? src/lib/insights/availability.ts
+?? src/lib/insights/crossModuleAnalytics.ts
+?? src/lib/insights/management360.ts
+?? src/lib/insights/teamLead360.ts
+?? src/lib/isoWeek.test.ts
+?? src/lib/loginThrottle.ts
+?? src/lib/p0AttentionAuthorization.test.ts
+?? src/lib/p0Authorization.test.ts
+?? src/lib/p1Integrity.test.ts
+?? src/lib/p2Operational.test.ts
+?? src/lib/p3Hardening.test.ts
+?? src/lib/p3cAuditAtomicity.test.ts
+?? src/lib/p3cEmailIndependence.test.ts
+?? src/lib/p3cNotificationEvents.test.ts
+?? src/lib/p3cPersonaNavigation.test.ts
+?? src/lib/p3cReminderPersistence.test.ts
+?? src/lib/p3cReminders.test.ts
+?? src/lib/p3cUploadBehavior.test.ts
+?? src/lib/p3cWarningBatch.test.ts
+?? src/lib/performance/__tests__/historicalIntegrity.test.ts
+?? src/lib/performance/public.ts
+?? src/lib/project/public.ts
+?? src/lib/requestVisibility.ts
+?? src/lib/resource/public.ts
+?? src/lib/resourceAllocation.test.ts
+?? src/lib/resourceAllocation.ts
+?? src/lib/resourceAllocationMath.test.ts
+?? src/lib/resourceAllocationMath.ts
+?? src/lib/resourceAssignments.ts
+?? src/lib/resourceBench.ts
+?? src/lib/resourceBoard.ts
+?? src/lib/resourceBulk.ts
+?? src/lib/resourceCandidateScoring.ts
+?? src/lib/resourceCandidates.ts
+?? src/lib/resourceCapacity.test.ts
+?? src/lib/resourceCapacity.ts
+?? src/lib/resourceExport.ts
+?? src/lib/resourceForecast.test.ts
+?? src/lib/resourceForecast.ts
+?? src/lib/resourceForecastServer.ts
+?? src/lib/resourceImport.ts
+?? src/lib/resourceNotes.ts
+?? src/lib/resourceProjects.ts
+?? src/lib/resourceReleases.ts
+?? src/lib/resourceRequests.ts
+?? src/lib/resourceSkillMatch.test.ts
+?? src/lib/resourceSkillMatch.ts
+?? src/lib/resourceSkills.ts
+?? src/lib/resourceTeams.ts
+?? src/lib/reviewPeriodDisplay.ts
+?? src/lib/scoreMath.test.ts
+?? src/lib/scoreMath.ts
+?? src/lib/skill/public.ts
+?? src/lib/warningTypes.test.ts
+?? tsconfig.test.json
+?? vercel.json
+?? vitest.config.mts

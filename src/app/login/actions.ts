@@ -3,6 +3,9 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { establishSession, hashPassword, verifyPassword } from "@/lib/auth";
+import { clearLoginFailures, consumeLoginAttempt } from "@/lib/loginThrottle";
+
+function loginKey(username: string) { return `${username.toLowerCase()}:${process.env.X_FORWARDED_FOR ?? "local"}`; }
 
 function fail(mode: "login" | "setup", message: string): never {
   const param = mode === "setup" ? "setup=1&error" : "error";
@@ -16,6 +19,9 @@ export async function loginAction(formData: FormData) {
   if (!username || !password) {
     fail("login", "Enter your username and password.");
   }
+  const throttleKey = loginKey(username);
+  const attempt = await consumeLoginAttempt(throttleKey);
+  if (!attempt.allowed) fail("login", "Too many failed attempts. Try again later.");
 
   const user = await prisma.user.findUnique({ where: { username } });
   if (!user || !user.isActive) {
@@ -27,15 +33,17 @@ export async function loginAction(formData: FormData) {
     fail("login", "Invalid username or password.");
   }
 
+  if (user.isSuspended) {
+    fail("login", "Your account is temporarily suspended. Contact your admin.");
+  }
+
+  await clearLoginFailures(throttleKey);
+
   await establishSession(user.id);
-  redirect("/");
+  redirect("/home");
 }
 
 export async function setupFirstAdminAction(formData: FormData) {
-  const existingCount = await prisma.user.count();
-  if (existingCount > 0) {
-    redirect("/login");
-  }
 
   const fullName = String(formData.get("fullName") ?? "").trim();
   const username = String(formData.get("username") ?? "").trim();
@@ -56,21 +64,25 @@ export async function setupFirstAdminAction(formData: FormData) {
 
   let userId: number;
   try {
-    const user = await prisma.user.create({
-      data: {
+    const user = await prisma.$transaction(async (tx) => {
+      if (await tx.user.count() > 0) throw new Error("BOOTSTRAP_ALREADY_COMPLETE");
+      return tx.user.create({ data: {
         fullName,
         username,
         passwordHash,
         // Super Admin: manages the system but isn't part of the scored org
-        // hierarchy — no role, no designation, no manager.
+        // hierarchy — no role, no department, no manager.
         roleId: null,
-        designationId: null,
+        departmentId: null,
         reportsToId: null,
         isAdmin: true,
-      },
-    });
+        isSuperAdmin: true,
+        bootstrapKey: "PRIMARY",
+      } });
+    }, { isolationLevel: "Serializable" });
     userId = user.id;
   } catch (error: unknown) {
+    if (error instanceof Error && error.message === "BOOTSTRAP_ALREADY_COMPLETE") redirect("/login");
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
       fail("setup", "That username is already taken.");
     }
@@ -78,5 +90,5 @@ export async function setupFirstAdminAction(formData: FormData) {
   }
 
   await establishSession(userId);
-  redirect("/");
+  redirect("/home");
 }

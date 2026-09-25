@@ -1,7 +1,9 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { notify } from "@/lib/email";
-import { currentIsoWeek } from "@/lib/isoWeek";
+import { scorePeriodLabel } from "@/lib/reviewPeriodDisplay";
+import { findCurrentReviewPeriod } from "@/lib/scoring";
+import { getUnscoredWorkByOwner } from "@/lib/performance/scoringQueue";
 
 const STALE_APPROVAL_DAYS = 3;
 const STALE_CONCERN_DAYS = 3;
@@ -13,53 +15,34 @@ export interface ReminderSummary {
 }
 
 /**
- * Runs all three reminder sweeps once. Safe to call repeatedly — it's
- * idempotent in effect (re-notifies anyone still in a stale state, no
- * dedup bookkeeping needed since the underlying condition just keeps being
- * true until someone acts). Called either manually from /admin/settings or
- * from an external scheduler hitting /api/cron/reminders.
+ * Runs all three reminder sweeps once. Stable notification keys prevent
+ * duplicate in-app rows when a scheduler retries the same period.
  */
 export async function sendReminders(): Promise<ReminderSummary> {
-  const isoWeek = currentIsoWeek();
-
-  const managers = await prisma.user.findMany({
-    where: { isActive: true, directReports: { some: { isActive: true } } },
-    select: {
-      id: true,
-      email: true,
-      directReports: { where: { isActive: true }, select: { id: true, fullName: true } },
-    },
-  });
+  const now = new Date();
+  const reviewPeriod = await findCurrentReviewPeriod(now);
 
   let unscoredTeamReminders = 0;
-  for (const manager of managers) {
-    const reportIds = manager.directReports.map((r) => r.id);
-    const scoresThisWeek = await prisma.weeklyScore.findMany({
-      where: { targetUserId: { in: reportIds }, isoWeek },
-      select: { targetUserId: true, status: true },
-    });
-    const coveredIds = new Set(
-      scoresThisWeek.filter((s) => s.status !== "REJECTED").map((s) => s.targetUserId),
-    );
-    const missing = manager.directReports.filter((r) => !coveredIds.has(r.id));
-    if (missing.length === 0) continue;
-
-    await notify("REMINDER_UNSCORED_TEAM", {
-      userId: manager.id,
-      to: manager.email,
-      subject: `Reminder: ${missing.length} team member${missing.length > 1 ? "s" : ""} not yet scored this week`,
-      text: `These direct reports still need a week ${isoWeek} score: ${missing
-        .map((m) => m.fullName)
-        .join(", ")}.`,
-      link: "/team",
-    });
-    unscoredTeamReminders++;
+  if (reviewPeriod && (reviewPeriod.status === "OPEN" || reviewPeriod.status === "SCORING") && (!reviewPeriod.scoringDeadline || now >= reviewPeriod.scoringDeadline)) {
+    // F2: the reminder goes to the dynamic scoring owner (Team Lead for one project, Head of Delivery for a
+    // shared resource, or the stored owner of a review sent back), never to a generic manager.
+    for (const owner of await getUnscoredWorkByOwner(reviewPeriod)) {
+      await notify("REMINDER_UNSCORED_TEAM", {
+        userId: owner.ownerId,
+        to: owner.email,
+        subject: `Reminder: ${owner.fullNames.length} ${owner.fullNames.length > 1 ? "people" : "person"} not yet scored for ${reviewPeriod.label}`,
+        text: `You own the ${reviewPeriod.label} score for: ${owner.fullNames.join(", ")}.`,
+        link: "/team",
+        idempotencyKey: `reminder:unscored:${reviewPeriod.id}:${owner.ownerId}:${reviewPeriod.scoringDeadline?.toISOString().slice(0, 10) ?? "open"}`,
+      });
+      unscoredTeamReminders++;
+    }
   }
 
   const staleApprovalCutoff = new Date(Date.now() - STALE_APPROVAL_DAYS * 24 * 60 * 60 * 1000);
   const staleScores = await prisma.weeklyScore.findMany({
     where: { status: "PENDING", submittedAt: { lt: staleApprovalCutoff }, currentApproverId: { not: null } },
-    include: { targetUser: true },
+    include: { targetUser: true, reviewPeriod: true },
   });
 
   let staleApprovalReminders = 0;
@@ -75,8 +58,9 @@ export async function sendReminders(): Promise<ReminderSummary> {
       userId: approver.id,
       to: approver.email,
       subject: `Reminder: ${score.targetUser.fullName}'s score is awaiting your approval`,
-      text: `${score.targetUser.fullName}'s week ${score.isoWeek} score has been pending your approval for a few days.`,
+      text: `${score.targetUser.fullName}'s ${scorePeriodLabel(score)} score has been pending your approval for a few days.`,
       link: "/approvals",
+      idempotencyKey: `reminder:approval:${score.id}:${approver.id}:${score.reviewPeriod?.approvalDeadline?.toISOString().slice(0, 10) ?? "none"}`,
     });
     staleApprovalReminders++;
   }
@@ -110,9 +94,10 @@ export async function sendReminders(): Promise<ReminderSummary> {
       await notify("REMINDER_STALE_CONCERN", {
         userId: recipientId,
         to: email,
-        subject: `Reminder: concern from ${concern.raisedBy.fullName} still open`,
-        text: `A concern raised by ${concern.raisedBy.fullName} on ${concern.createdAt.toLocaleDateString()} is still open and awaiting a response.`,
+        subject: `Reminder: request from ${concern.raisedBy.fullName} still open`,
+        text: `A request raised by ${concern.raisedBy.fullName} on ${concern.createdAt.toLocaleDateString()} is still open and awaiting a response.`,
         link: "/concerns",
+        idempotencyKey: `reminder:concern:${concern.id}:${recipientId}:${staleConcernCutoff.toISOString().slice(0, 10)}`,
       });
       staleConcernReminders++;
     }

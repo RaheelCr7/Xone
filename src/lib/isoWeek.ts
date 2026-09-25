@@ -51,3 +51,9 @@ export function adjacentMonthKey(monthKey: string, delta: number): string {
   const date = addMonths(new Date(`${monthKey}-01T00:00:00`), delta);
   return format(date, "yyyy-MM");
 }
+
+/** Human-friendly label for user-facing text (emails, in-app copy) — "2026-W33" -> "August 2026 - W33". */
+export function isoWeekLabel(isoWeek: string): string {
+  const [, weekStr] = isoWeek.split("-W");
+  return `${monthKeyLabel(isoWeekMonthKey(isoWeek))} - W${weekStr}`;
+}

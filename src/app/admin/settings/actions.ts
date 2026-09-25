@@ -3,16 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth";
+import { requireCapability } from "@/lib/auth";
 import { NOTIFICATION_EVENTS } from "@/lib/notificationEvents";
 import { sendReminders } from "@/lib/reminders";
+import { writeOperationalAudit } from "@/lib/auditLog";
 
 function fail(message: string): never {
   redirect(`/admin/settings?error=${encodeURIComponent(message)}`);
 }
 
 export async function updateScoringPolicyAction(formData: FormData) {
-  await requireAdmin();
+  const actor = await requireCapability("canManageSettings");
 
   const dangerThresholdPercent = Number(formData.get("dangerThresholdPercent"));
   const dangerConsecutiveWeeks = Number(formData.get("dangerConsecutiveWeeks"));
@@ -24,10 +25,13 @@ export async function updateScoringPolicyAction(formData: FormData) {
     fail("Consecutive weeks must be a whole number of at least 1.");
   }
 
-  await prisma.scoringPolicy.upsert({
-    where: { id: 1 },
-    create: { id: 1, dangerThresholdPercent, dangerConsecutiveWeeks },
-    update: { dangerThresholdPercent, dangerConsecutiveWeeks },
+  await prisma.$transaction(async (tx) => {
+    await tx.scoringPolicy.upsert({
+      where: { id: 1 },
+      create: { id: 1, dangerThresholdPercent, dangerConsecutiveWeeks },
+      update: { dangerThresholdPercent, dangerConsecutiveWeeks },
+    });
+    await writeOperationalAudit(tx, { category: "ADMIN", actorId: actor.id, action: "WARNING_POLICY_UPDATED", details: `Warning threshold ${dangerThresholdPercent}%, ${dangerConsecutiveWeeks} periods.` });
   });
 
   revalidatePath("/admin/settings");
@@ -35,7 +39,7 @@ export async function updateScoringPolicyAction(formData: FormData) {
 }
 
 export async function runRemindersAction() {
-  await requireAdmin();
+  await requireCapability("canManageSettings");
 
   const summary = await sendReminders();
   const total =
@@ -48,18 +52,19 @@ export async function runRemindersAction() {
 }
 
 export async function updateNotificationSettingsAction(formData: FormData) {
-  await requireAdmin();
+  const actor = await requireCapability("canManageSettings");
 
-  await Promise.all(
-    NOTIFICATION_EVENTS.map((event) => {
+  await prisma.$transaction(async (tx) => {
+    await Promise.all(NOTIFICATION_EVENTS.map((event) => {
       const enabled = formData.get(event.key) === "on";
-      return prisma.notificationSetting.upsert({
+      return tx.notificationSetting.upsert({
         where: { eventKey: event.key },
         create: { eventKey: event.key, enabled },
         update: { enabled },
       });
-    }),
-  );
+    }));
+    await writeOperationalAudit(tx, { category: "ADMIN", actorId: actor.id, action: "NOTIFICATION_SETTINGS_UPDATED", details: "Updated notification event settings." });
+  });
 
   revalidatePath("/admin/settings");
   redirect("/admin/settings?saved=1");

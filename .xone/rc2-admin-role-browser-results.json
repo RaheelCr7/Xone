@@ -1,0 +1,20 @@
+{
+  "steps": [
+    {
+      "step": "assign admin role",
+      "status": "FAIL"
+    },
+    {
+      "step": "grant changes authorization",
+      "status": "PASS"
+    },
+    {
+      "step": "revoke removes authorization",
+      "status": "FAIL"
+    },
+    {
+      "step": "manager changed for PM approval fixture",
+      "status": "FAIL"
+    }
+  ]
+}

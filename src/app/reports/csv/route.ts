@@ -1,23 +1,27 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireUser } from "@/lib/auth";
-import { getVisibleScopeUserIds } from "@/lib/hierarchy";
+import { requireUser, hasCapability, isSuperAdmin } from "@/lib/auth";
+import { getPerformanceScope } from "@/lib/authorization";
 import { toCsv } from "@/lib/csv";
+import { scorePeriodLabel } from "@/lib/reviewPeriodDisplay";
 
 export async function GET() {
   const user = await requireUser();
-  const scopeIds = await getVisibleScopeUserIds(user);
+  if (!isSuperAdmin(user) && !hasCapability(user, "canExportPerformance")) {
+    return new NextResponse("Forbidden", { status: 403 });
+  }
+  const scopeIds = await getPerformanceScope(user);
 
   const scores = await prisma.weeklyScore.findMany({
     where: { targetUserId: { in: scopeIds } },
-    orderBy: [{ targetUserId: "asc" }, { isoWeek: "asc" }],
-    include: { targetUser: true, scorer: true },
+    orderBy: [{ targetUserId: "asc" }, { reviewPeriod: { startDate: "asc" } }, { submittedAt: "asc" }],
+    include: { targetUser: true, scorer: true, reviewPeriod: { select: { label: true } } },
   });
 
   const rows = scores.map((score) => [
     score.targetUser.fullName,
     score.targetUser.username,
-    score.isoWeek,
+    scorePeriodLabel(score),
     score.status,
     Math.round(score.averagePercent),
     score.scorer.fullName,
@@ -25,7 +29,7 @@ export async function GET() {
   ]);
 
   const csv = toCsv(
-    ["Name", "Username", "ISO Week", "Status", "Average %", "Scored By", "Comment"],
+    ["Name", "Username", "Review Period", "Status", "Average %", "Scored By", "Comment"],
     rows,
   );
 

@@ -1,14 +1,15 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import type { WarningStatus } from "@/lib/warningTypes";
+import { deriveWarningStatus, type WarningStatus } from "@/lib/warningTypes";
 import { getScoringPolicy, type ScoringPolicyValues } from "@/lib/scoringPolicy";
+import { Prisma } from "@/generated/prisma/client";
 
 export type { WarningStatus } from "@/lib/warningTypes";
 export { WARNING_LABEL } from "@/lib/warningTypes";
 
 /**
- * Reads the `dangerConsecutiveWeeks` most recent *approved* weekly scores
- * (by isoWeek, not necessarily calendar-adjacent — pending/rejected weeks
+ * Reads the `dangerConsecutiveWeeks` most recent *approved* reviews
+ * (by ReviewPeriod.startDate, not necessarily calendar-adjacent — pending/rejected periods
  * don't count and don't break the streak) to decide on-track / caution /
  * review-triggered. Only applies to roles with warningPolicyApplies set.
  * The threshold and consecutive-weeks count are admin-configurable via
@@ -26,29 +27,40 @@ export async function computeWarningStatus(
 
   const recentApproved = await prisma.weeklyScore.findMany({
     where: { targetUserId: userId, status: "APPROVED" },
-    orderBy: { isoWeek: "desc" },
+    orderBy: [{ reviewPeriod: { startDate: "desc" } }, { submittedAt: "desc" }],
     take: dangerConsecutiveWeeks,
     select: { averagePercent: true },
   });
 
-  if (recentApproved.length === 0) return "NO_DATA";
-
-  const [latest] = recentApproved;
-  if (latest.averagePercent >= dangerThresholdPercent) return "ON_TRACK";
-
-  const allBelowThreshold =
-    recentApproved.length === dangerConsecutiveWeeks &&
-    recentApproved.every((s) => s.averagePercent < dangerThresholdPercent);
-
-  return allBelowThreshold ? "REVIEW_TRIGGERED" : "CAUTION";
+  return deriveWarningStatus(
+    recentApproved.map((s) => s.averagePercent),
+    dangerThresholdPercent,
+    dangerConsecutiveWeeks,
+  );
 }
 
 export async function computeWarningStatuses(
   users: { id: number; warningPolicyApplies: boolean }[],
 ): Promise<Map<number, WarningStatus | null>> {
+  const result = new Map<number, WarningStatus | null>(users.map((user) => [user.id, null]));
+  const eligibleIds = [...new Set(users.filter((user) => user.warningPolicyApplies).map((user) => user.id))];
+  if (eligibleIds.length === 0) return result;
   const policy = await getScoringPolicy();
-  const entries = await Promise.all(
-    users.map(async (u) => [u.id, await computeWarningStatus(u.id, u.warningPolicyApplies, policy)] as const),
-  );
-  return new Map(entries);
+  const recent = await prisma.$queryRaw<{ targetUserId: number; averagePercent: number; periodStart: Date }[]>(Prisma.sql`
+    SELECT targetUserId, averagePercent, periodStart FROM (
+      SELECT ws.targetUserId, ws.averagePercent, COALESCE(rp.startDate, ws.submittedAt) AS periodStart,
+             ROW_NUMBER() OVER (PARTITION BY ws.targetUserId ORDER BY COALESCE(rp.startDate, ws.submittedAt) DESC, ws.id DESC) AS score_rank
+      FROM WeeklyScore ws LEFT JOIN ReviewPeriod rp ON rp.id = ws.reviewPeriodId
+      WHERE ws.status = 'APPROVED' AND ws.targetUserId IN (${Prisma.join(eligibleIds)})
+    ) ranked WHERE score_rank <= ${policy.dangerConsecutiveWeeks}
+    ORDER BY targetUserId, periodStart DESC
+  `);
+  const scoresByUser = new Map<number, number[]>();
+  for (const score of recent) {
+    const scores = scoresByUser.get(score.targetUserId) ?? [];
+    scores.push(score.averagePercent);
+    scoresByUser.set(score.targetUserId, scores);
+  }
+  for (const id of eligibleIds) result.set(id, deriveWarningStatus(scoresByUser.get(id) ?? [], policy.dangerThresholdPercent, policy.dangerConsecutiveWeeks));
+  return result;
 }

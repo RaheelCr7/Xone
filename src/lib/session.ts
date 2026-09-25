@@ -36,17 +36,18 @@ async function getKey(): Promise<CryptoKey> {
 interface SessionPayload {
   userId: number;
   issuedAt: number;
+  sessionVersion: number;
 }
 
-export async function createSessionToken(userId: number): Promise<string> {
-  const payload: SessionPayload = { userId, issuedAt: Date.now() };
+export async function createSessionToken(userId: number, sessionVersion: number = 0): Promise<string> {
+  const payload: SessionPayload = { userId, issuedAt: Date.now(), sessionVersion };
   const payloadBytes = new TextEncoder().encode(JSON.stringify(payload));
   const key = await getKey();
   const signature = await crypto.subtle.sign("HMAC", key, payloadBytes);
   return `${base64UrlEncode(payloadBytes)}.${base64UrlEncode(new Uint8Array(signature))}`;
 }
 
-export async function verifySessionToken(token: string | undefined): Promise<{ userId: number } | null> {
+export async function verifySessionToken(token: string | undefined): Promise<{ userId: number; sessionVersion: number } | null> {
   if (!token) return null;
   const [payloadPart, signaturePart] = token.split(".");
   if (!payloadPart || !signaturePart) return null;
@@ -66,7 +67,8 @@ export async function verifySessionToken(token: string | undefined): Promise<{ u
     const ageSeconds = (Date.now() - payload.issuedAt) / 1000;
     if (ageSeconds > SESSION_MAX_AGE_SECONDS || ageSeconds < 0) return null;
 
-    return { userId: payload.userId };
+    if (!Number.isInteger(payload.userId) || !Number.isInteger(payload.sessionVersion)) return null;
+    return { userId: payload.userId, sessionVersion: payload.sessionVersion };
   } catch {
     return null;
   }

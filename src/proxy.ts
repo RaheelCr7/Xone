@@ -16,5 +16,9 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!login|_next/static|_next/image|favicon.ico).*)"],
+  // Excludes /api/** too — API routes (e.g. /api/cron/reminders) handle their
+  // own auth and are hit by server-to-server callers with no session cookie
+  // (Vercel Cron, external schedulers) — redirecting them to the /login page
+  // would silently break them instead of ever reaching that auth check.
+  matcher: ["/((?!login|api|_next/static|_next/image|favicon.ico).*)"],
 };

@@ -1,3 +1,4 @@
+import dynamic from "next/dynamic";
 import { requireUser } from "@/lib/auth";
 import { computeWarningStatus } from "@/lib/warnings";
 import { currentMonthKey } from "@/lib/isoWeek";
@@ -5,10 +6,14 @@ import { getPersonalPerformance } from "@/lib/dashboard";
 import ScoreHistoryList from "@/components/ScoreHistoryList";
 import WarningBadge from "@/components/WarningBadge";
 import MonthPicker from "@/components/MonthPicker";
-import TrendChart from "@/components/TrendChart";
 import ImprovementAreas from "@/components/ImprovementAreas";
 import Card from "@/components/ui/Card";
 import StatCard from "@/components/ui/StatCard";
+import Skeleton from "@/components/ui/Skeleton";
+
+const TrendChart = dynamic(() => import("@/components/TrendChart"), {
+  loading: () => <Skeleton className="h-48 w-full" />,
+});
 
 export default async function MyScorecardPage({
   searchParams,
@@ -21,7 +26,7 @@ export default async function MyScorecardPage({
 
   if (!user.role || user.role.isTopOfHierarchy) {
     return (
-      <div className="mx-auto max-w-3xl px-6 py-8">
+      <div className="mx-auto max-w-6xl px-6 py-8">
         <h1 className="text-3xl font-bold text-[#16213e]">My scorecard</h1>
         <Card className="mt-4">
           <p className="text-sm text-slate-500">
@@ -42,7 +47,7 @@ export default async function MyScorecardPage({
   const delta = latest && previous ? Math.round(latest.percent - previous.percent) : null;
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-8">
       <h1 className="text-3xl font-bold text-[#16213e]">My scorecard</h1>
       <p className="mt-1 text-sm text-slate-500">{user.fullName}</p>
 

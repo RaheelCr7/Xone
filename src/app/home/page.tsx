@@ -1,0 +1,130 @@
+import Link from "next/link";
+import { requireUser } from "@/lib/auth";
+import Card from "@/components/ui/Card";
+import Badge from "@/components/ui/Badge";
+import { getEmployeeHome } from "@/lib/insights/employeeHome";
+import { formatLeaveRange } from "@/lib/leave/leaveRules";
+import { AvailabilityBadge } from "@/app/leave/LeaveBits";
+
+const STATE_LABEL = { SINGLE: "On a project", SHARED: "Shared across projects", BENCH: "On the bench" } as const;
+const unavailable = (reason: string) => <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{reason}</p>;
+
+export default async function HomePage() {
+   const user = await requireUser();
+   const home = await getEmployeeHome(user);
+
+   return (
+      <div className="mx-auto max-w-6xl px-6 py-8">
+         <h1 className="text-3xl font-bold text-[#16213e]">Welcome, {user.fullName.split(" ")[0]}</h1>
+         <p className="mt-1 text-sm text-slate-500">Your work, availability and what needs you today. Details live in the linked pages.</p>
+
+         <div className="mt-6 grid gap-6 lg:grid-cols-3">
+            <Card className="lg:col-span-2">
+               <div data-testid="home-work">
+                  <div className="flex items-center justify-between">
+                     <h2 className="text-lg font-semibold text-[#16213e]">My work</h2>
+                     <Link href="/resources/my-projects" className="text-sm font-medium text-sky-700 hover:text-sky-900">My projects</Link>
+                  </div>
+                  {home.work.status === "UNAVAILABLE" ? unavailable(home.work.reason) : (
+                     <>
+                        <p className="mt-2"><Badge variant={home.work.data.state === "BENCH" ? "neutral" : home.work.data.state === "SHARED" ? "warning" : "success"} className="">{STATE_LABEL[home.work.data.state]}</Badge></p>
+                        {home.work.data.assignments.length === 0 ? (
+                           <p className="mt-3 text-sm text-slate-500" data-testid="home-no-assignments">You are not assigned to a project right now. Your Resource Manager will schedule your next assignment.</p>
+                        ) : (
+                           <ul className="mt-3 divide-y divide-slate-100">
+                              {home.work.data.assignments.map((assignment) => (
+                                 <li key={assignment.assignmentId} className="py-3 text-sm" data-testid="home-assignment">
+                                    <Link href={`/resources/my-projects/${assignment.projectId}`} className="font-semibold text-sky-700 hover:text-sky-900">{assignment.projectName}</Link>
+                                    <span className="text-slate-500"> &middot; {assignment.allocationPercentage}%{assignment.projectRole ? ` · ${assignment.projectRole}` : ""}</span>
+                                    <p className="text-slate-500">Team Lead: <strong className="text-[#16213e]" data-testid="home-team-lead">{assignment.responsibleTeamLead?.fullName ?? "not assigned yet"}</strong> &middot; Development Manager: <strong className="text-[#16213e]">{assignment.developmentManager?.fullName ?? "not set"}</strong></p>
+                                 </li>
+                              ))}
+                           </ul>
+                        )}
+                        {home.work.data.upcoming.length > 0 && (
+                           <p className="mt-3 text-xs text-slate-500" data-testid="home-upcoming">Upcoming: {home.work.data.upcoming.map((a) => `${a.projectName} from ${a.startDate.toLocaleDateString()}`).join("; ")}</p>
+                        )}
+                     </>
+                  )}
+               </div>
+            </Card>
+
+            <Card>
+               <div data-testid="home-availability">
+                  <div className="flex items-center justify-between">
+                     <h2 className="text-lg font-semibold text-[#16213e]">Availability</h2>
+                     <Link href="/leave" className="text-sm font-medium text-sky-700 hover:text-sky-900">My Leave</Link>
+                  </div>
+                  {home.availability.status === "UNAVAILABLE" ? unavailable(home.availability.reason) : (
+                     <>
+                        <p className="mt-2"><AvailabilityBadge status={home.availability.data.status} /></p>
+                        <p className="mt-3 text-sm text-slate-500" data-testid="home-next-leave">
+                           {home.availability.data.nextApprovedLeave
+                              ? `Next approved leave: ${formatLeaveRange({ startDate: home.availability.data.nextApprovedLeave.startDate, endDate: home.availability.data.nextApprovedLeave.endDate, startPortion: home.availability.data.nextApprovedLeave.startPortion, endPortion: "FULL_DAY" })}`
+                              : "No upcoming approved leave."}
+                        </p>
+                     </>
+                  )}
+               </div>
+            </Card>
+         </div>
+
+         <div className="mt-6 grid gap-6 lg:grid-cols-3">
+            <Card>
+               <div data-testid="home-performance">
+                  <div className="flex items-center justify-between">
+                     <h2 className="text-lg font-semibold text-[#16213e]">Performance</h2>
+                     <Link href="/me" className="text-sm font-medium text-sky-700 hover:text-sky-900">My scorecard</Link>
+                  </div>
+                  {home.performance.status === "UNAVAILABLE" ? unavailable(home.performance.reason) : (
+                     <ul className="mt-3 space-y-1 text-sm text-slate-600">
+                        <li>Current period: <strong className="text-[#16213e]">{home.performance.data.periodLabel ?? "none open"}</strong></li>
+                        <li>My review this period: <strong className="text-[#16213e]">{home.performance.data.myReviewStatus ? home.performance.data.myReviewStatus.toLowerCase() : "not scored yet"}</strong></li>
+                        <li>Latest approved score: <strong className="text-[#16213e]">{home.performance.data.latestScorePercent === null ? "—" : `${home.performance.data.latestScorePercent}%`}</strong></li>
+                     </ul>
+                  )}
+               </div>
+            </Card>
+
+            <Card className="lg:col-span-2">
+               <div data-testid="home-attention">
+                  <div className="flex items-center justify-between">
+                     <h2 className="text-lg font-semibold text-[#16213e]">Needs your attention</h2>
+                     <Link href="/attention" className="text-sm font-medium text-sky-700 hover:text-sky-900">Attention Centre</Link>
+                  </div>
+                  {home.attention.status === "UNAVAILABLE" ? unavailable(home.attention.reason) : home.attention.data.items.length === 0 ? (
+                     <p className="mt-3 text-sm text-slate-500" data-testid="home-attention-empty">Nothing needs your attention right now.</p>
+                  ) : (
+                     <ul className="mt-3 space-y-2">
+                        {home.attention.data.items.map((item) => (
+                           <li key={item.id} className="text-sm">
+                              <Badge variant={item.severity === "CRITICAL" ? "danger" : item.severity === "WARNING" ? "warning" : "neutral"} className="">{item.severity}</Badge>{" "}
+                              {item.actionUrl ? <Link href={item.actionUrl} className="font-medium text-sky-700 hover:text-sky-900">{item.title}</Link> : <span className="font-medium text-[#16213e]">{item.title}</span>}
+                           </li>
+                        ))}
+                        {home.attention.data.total > home.attention.data.items.length && <li className="text-xs text-slate-400">and {home.attention.data.total - home.attention.data.items.length} more in the Attention Centre</li>}
+                     </ul>
+                  )}
+               </div>
+            </Card>
+         </div>
+
+         {home.responsibilities.status === "AVAILABLE" && (home.responsibilities.data.scoringDue !== null || home.responsibilities.data.leaveApprovalsWaiting > 0 || home.responsibilities.data.performanceApprovalsWaiting > 0 || home.responsibilities.data.managedProjects.length > 0) && (
+            <Card className="mt-6">
+               <div data-testid="home-responsibilities">
+                  <h2 className="text-lg font-semibold text-[#16213e]">My responsibilities</h2>
+                  <ul className="mt-3 space-y-2 text-sm text-slate-600">
+                     {home.responsibilities.data.scoringDue !== null && <li>Reviews to score: <Link href="/team" className="font-semibold text-sky-700">{home.responsibilities.data.scoringDue}</Link></li>}
+                     {home.responsibilities.data.performanceApprovalsWaiting > 0 && <li>Reviews awaiting my approval: <Link href="/approvals" className="font-semibold text-sky-700">{home.responsibilities.data.performanceApprovalsWaiting}</Link></li>}
+                     {home.responsibilities.data.leaveApprovalsWaiting > 0 && <li>Leave requests awaiting my decision: <Link href="/leave/approvals" className="font-semibold text-sky-700">{home.responsibilities.data.leaveApprovalsWaiting}</Link></li>}
+                     {home.responsibilities.data.managedProjects.map((project) => (
+                        <li key={project.projectId}>Project <Link href={`/resources/my-projects/${project.projectId}`} className="font-semibold text-sky-700">{project.name}</Link>: <Badge variant={project.state === "READY" ? "success" : "danger"} className="">{project.state}</Badge>{project.blockers.length > 0 && <span className="text-slate-500"> {project.blockers.join(" ")}</span>}</li>
+                     ))}
+                  </ul>
+               </div>
+            </Card>
+         )}
+         {home.responsibilities.status === "UNAVAILABLE" && <div className="mt-6">{unavailable(home.responsibilities.reason)}</div>}
+      </div>
+   );
+}

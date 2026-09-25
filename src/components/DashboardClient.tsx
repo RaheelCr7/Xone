@@ -2,14 +2,27 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import TrendChart from "@/components/TrendChart";
-import PerformersChart from "@/components/PerformersChart";
-import GaugeChart from "@/components/GaugeChart";
+import dynamic from "next/dynamic";
 import Card from "@/components/ui/Card";
 import StatCard from "@/components/ui/StatCard";
 import Avatar from "@/components/ui/Avatar";
 import WarningBadge from "@/components/WarningBadge";
+import SearchableSelect from "@/components/ui/SearchableSelect";
+import Skeleton from "@/components/ui/Skeleton";
 import type { DashboardPerson, DashboardScoreRow } from "@/lib/dashboard";
+
+const TrendChart = dynamic(() => import("@/components/TrendChart"), {
+  ssr: false,
+  loading: () => <Skeleton className="h-48 w-full" />,
+});
+const PerformersChart = dynamic(() => import("@/components/PerformersChart"), {
+  ssr: false,
+  loading: () => <Skeleton className="h-48 w-full" />,
+});
+const GaugeChart = dynamic(() => import("@/components/GaugeChart"), {
+  ssr: false,
+  loading: () => <Skeleton className="h-32 w-32 rounded-full" />,
+});
 
 const TREND_WEEK_LIMIT = 12;
 
@@ -68,16 +81,16 @@ export default function DashboardClient({
   );
 
   const weeklyTrend = useMemo(() => {
-    const byWeek = new Map<string, { sum: number; count: number }>();
+    const byWeek = new Map<string, { sum: number; count: number; label: string; start: Date }>();
     for (const s of filteredScores) {
-      const bucket = byWeek.get(s.isoWeek) ?? { sum: 0, count: 0 };
+      const bucket = byWeek.get(s.periodKey) ?? { sum: 0, count: 0, label: s.isoWeek, start: s.periodStart };
       bucket.sum += s.averagePercent;
       bucket.count += 1;
-      byWeek.set(s.isoWeek, bucket);
+      byWeek.set(s.periodKey, bucket);
     }
     return Array.from(byWeek.entries())
-      .map(([isoWeek, { sum, count }]) => ({ isoWeek, percent: sum / count }))
-      .sort((a, b) => (a.isoWeek < b.isoWeek ? -1 : 1))
+      .map(([, { sum, count, label, start }]) => ({ isoWeek: label, percent: sum / count, start }))
+      .sort((a, b) => a.start.getTime() - b.start.getTime())
       .slice(-TREND_WEEK_LIMIT);
   }, [filteredScores]);
 
@@ -85,7 +98,7 @@ export default function DashboardClient({
     const latest = new Map<number, DashboardScoreRow>();
     for (const s of filteredScores) {
       const current = latest.get(s.targetUserId);
-      if (!current || s.isoWeek > current.isoWeek) latest.set(s.targetUserId, s);
+      if (!current || s.periodStart > current.periodStart) latest.set(s.targetUserId, s);
     }
     return latest;
   }, [filteredScores]);
@@ -123,19 +136,18 @@ export default function DashboardClient({
       {managers.length > 0 && (
         <div className="flex items-center gap-2">
           <label className="text-sm font-medium text-slate-500">Team:</label>
-          <select
+          <SearchableSelect
             value={managerFilter}
-            onChange={(e) => setManagerFilter(e.target.value)}
-            className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-[#16213e] shadow-[0_2px_10px_rgba(15,23,42,0.04)]"
-          >
-            <option value="all">Everyone in my scope</option>
-            {managers.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.fullName}
-                {m.id === currentUserId ? " (me)" : ""}
-              </option>
-            ))}
-          </select>
+            onChange={setManagerFilter}
+            className="w-56"
+            options={[
+              { value: "all", label: "Everyone in my scope" },
+              ...managers.map((m) => ({
+                value: String(m.id),
+                label: `${m.fullName}${m.id === currentUserId ? " (me)" : ""}`,
+              })),
+            ]}
+          />
         </div>
       )}
 
@@ -190,8 +202,8 @@ export default function DashboardClient({
           <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">
             <tr>
               <th className="px-5 py-3">Name</th>
-              <th className="px-5 py-3">Role</th>
-              <th className="px-5 py-3">Designation</th>
+              <th className="px-5 py-3">Staff role</th>
+              <th className="px-5 py-3">Department</th>
               <th className="px-5 py-3">Latest week</th>
               <th className="px-5 py-3">Status</th>
               <th className="px-5 py-3"></th>
@@ -201,7 +213,10 @@ export default function DashboardClient({
             {filteredPeople.map((person) => {
               const latest = latestByPerson.get(person.id);
               return (
-                <tr key={person.id} className="border-b border-slate-50 last:border-0">
+                <tr
+                  key={person.id}
+                  className="border-b border-slate-50 transition-colors last:border-0 hover:bg-slate-50"
+                >
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-2.5">
                       <Avatar name={person.fullName} size={28} imageUrl={person.imageUrl} />
@@ -214,7 +229,7 @@ export default function DashboardClient({
                     </div>
                   </td>
                   <td className="px-5 py-3 text-slate-500">{person.roleName ?? "—"}</td>
-                  <td className="px-5 py-3 text-slate-500">{person.designationName ?? "—"}</td>
+                  <td className="px-5 py-3 text-slate-500">{person.departmentName ?? "—"}</td>
                   <td className="px-5 py-3 text-slate-500">
                     {latest ? `${latest.isoWeek} (${Math.round(latest.averagePercent)}%)` : "—"}
                   </td>

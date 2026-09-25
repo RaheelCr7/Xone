@@ -1,10 +1,11 @@
-import { requireAdmin } from "@/lib/auth";
+import { requireCapability } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getScoringPolicy } from "@/lib/scoringPolicy";
 import { NOTIFICATION_EVENTS } from "@/lib/notificationEvents";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
+import Toggle from "@/components/ui/Toggle";
 import { runRemindersAction, updateNotificationSettingsAction, updateScoringPolicyAction } from "./actions";
 
 export default async function AdminSettingsPage({
@@ -19,7 +20,7 @@ export default async function AdminSettingsPage({
     staleConcerns?: string;
   }>;
 }) {
-  await requireAdmin();
+  await requireCapability("canManageSettings");
   const { error, saved, remindersSent, unscored, staleApprovals, staleConcerns } = await searchParams;
 
   const [policy, notificationSettings] = await Promise.all([
@@ -33,7 +34,7 @@ export default async function AdminSettingsPage({
   );
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-8">
       <h1 className="text-3xl font-bold text-[#16213e]">Settings</h1>
       <p className="mt-1 text-sm text-slate-500">
         Scoring policy and email notification preferences for the whole organization.
@@ -50,7 +51,7 @@ export default async function AdminSettingsPage({
       {remindersSent && (
         <div className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
           Sent {remindersSent} reminder{remindersSent === "1" ? "" : "s"} — {unscored} unscored-team,{" "}
-          {staleApprovals} stale-approval, {staleConcerns} stale-concern.
+          {staleApprovals} stale-approval, {staleConcerns} stale-request.
         </div>
       )}
 
@@ -109,18 +110,17 @@ export default async function AdminSettingsPage({
         <Card className="mt-3">
           <form action={updateNotificationSettingsAction} className="space-y-3">
             {NOTIFICATION_EVENTS.map((event) => (
-              <label key={event.key} className="flex items-start gap-3">
-                <input
-                  type="checkbox"
-                  name={event.key}
-                  defaultChecked={enabledByKey.get(event.key) ?? true}
-                  className="mt-1"
-                />
-                <span>
-                  <span className="block text-sm font-medium text-[#16213e]">{event.label}</span>
-                  <span className="block text-xs text-slate-400">{event.description}</span>
-                </span>
-              </label>
+              <Toggle
+                key={event.key}
+                name={event.key}
+                defaultChecked={enabledByKey.get(event.key) ?? true}
+                label={
+                  <span>
+                    <span className="block text-sm font-medium text-[#16213e]">{event.label}</span>
+                    <span className="block text-xs text-slate-400">{event.description}</span>
+                  </span>
+                }
+              />
             ))}
             <Button type="submit" className="mt-2">
               Save
@@ -133,11 +133,12 @@ export default async function AdminSettingsPage({
         <h2 className="text-sm font-semibold text-[#16213e]">Reminders</h2>
         <p className="mt-1 text-xs text-slate-400">
           Nudges managers with unscored team members, approvers sitting on a pending score for 3+
-          days, and managers/leadership with a concern open for 3+ days. This app has no built-in
-          scheduler — trigger manually here, or point an external cron at{" "}
-          <code className="rounded bg-slate-100 px-1 py-0.5">POST /api/cron/reminders</code> (needs
-          <code className="rounded bg-slate-100 px-1 py-0.5">CRON_SECRET</code> set in .env, sent as
-          an <code className="rounded bg-slate-100 px-1 py-0.5">x-cron-secret</code> header).
+          days, and managers/leadership with a request open for 3+ days. Runs automatically once a
+          day via Vercel Cron (see <code className="rounded bg-slate-100 px-1 py-0.5">crons</code>{" "}
+          in vercel.json) — or trigger it manually here any time. An external scheduler can also hit{" "}
+          <code className="rounded bg-slate-100 px-1 py-0.5">POST /api/cron/reminders</code> with an{" "}
+          <code className="rounded bg-slate-100 px-1 py-0.5">x-cron-secret</code> header set to{" "}
+          <code className="rounded bg-slate-100 px-1 py-0.5">CRON_SECRET</code>.
         </p>
         <Card className="mt-3">
           <form action={runRemindersAction}>

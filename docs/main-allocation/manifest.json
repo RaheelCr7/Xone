@@ -1,0 +1,30 @@
+{
+  "main_allocation_resources.csv": {
+    "sha256": "96ed2d9248cabf4682705826d31ca580fd533f7a48b1e92bb306bb98e1cd7048",
+    "bytes": 6822
+  },
+  "main_allocation_migration.json": {
+    "sha256": "747eec23a7d2035affbdbdeb1207a83c739d91a600fda4ee69d94cbd044ecc11",
+    "bytes": 35815
+  },
+  "unresolved_new_resources.csv": {
+    "sha256": "31d94aa2227ec49070d5d166d752850689be95801edf57755fc40f25feb71964",
+    "bytes": 1126
+  },
+  "demand_placeholders.csv": {
+    "sha256": "466d52ed3d18d1453fcfee06cd2a51e284c3f3005bc4791e413f514bb29e2c90",
+    "bytes": 185
+  },
+  "migrate-main-allocation.ts": {
+    "sha256": "643394926aad13f9d016d96689fa6e7bdb069535c9f42307c832cf80f78c9295",
+    "bytes": 15964
+  },
+  "MIGRATION_RECONCILIATION.md": {
+    "sha256": "90d15876864926650875c0b954bcfe78f4c2779736953e0335bebfd058f47ddf",
+    "bytes": 2814
+  },
+  "README.md": {
+    "sha256": "5253a23c034beb5745c105a8080e90bfa9dde651b5e7cd5d807fb5d6f3ab8a83",
+    "bytes": 2156
+  }
+}

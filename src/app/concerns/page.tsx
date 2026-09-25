@@ -6,6 +6,7 @@ import Avatar from "@/components/ui/Avatar";
 import Button from "@/components/ui/Button";
 import { avatarUrl } from "@/lib/avatarUrl";
 import { resolveConcernAction } from "./actions";
+import { scorePeriodLabel } from "@/lib/reviewPeriodDisplay";
 
 export default async function ConcernsPage({
   searchParams,
@@ -20,26 +21,26 @@ export default async function ConcernsPage({
   const [received, ownRaised] = await Promise.all([
     isTopOfHierarchy
       ? prisma.concern.findMany({
-          include: { raisedBy: true, weeklyScore: true },
+          include: { raisedBy: true, weeklyScore: { include: { reviewPeriod: { select: { label: true } } } } },
           orderBy: [{ status: "asc" }, { createdAt: "desc" }],
         })
       : prisma.concern.findMany({
           where: { raisedBy: { reportsToId: user.id } },
-          include: { raisedBy: true, weeklyScore: true },
+          include: { raisedBy: true, weeklyScore: { include: { reviewPeriod: { select: { label: true } } } } },
           orderBy: [{ status: "asc" }, { createdAt: "desc" }],
         }),
     prisma.concern.findMany({
       where: { raisedById: user.id },
-      include: { resolvedBy: true, weeklyScore: true },
+      include: { resolvedBy: true, weeklyScore: { include: { reviewPeriod: { select: { label: true } } } } },
       orderBy: { createdAt: "desc" },
     }),
   ]);
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-8">
-      <h1 className="text-3xl font-bold text-[#16213e]">Concerns</h1>
+    <div className="mx-auto max-w-6xl px-6 py-8">
+      <h1 className="text-3xl font-bold text-[#16213e]">Requests</h1>
       <p className="mt-1 text-sm text-slate-500">
-        Raise a concern about your own score from your scorecard history, or review concerns raised
+        Raise a request about your own score from your scorecard history, or review requests raised
         by your reports here.
       </p>
 
@@ -48,12 +49,12 @@ export default async function ConcernsPage({
       )}
       {raised && (
         <div className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-          Concern raised — your manager and leadership have been notified.
+          Request raised — your manager and leadership have been notified.
         </div>
       )}
       {resolved && (
         <div className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-          Concern resolved.
+          Request resolved.
         </div>
       )}
 
@@ -69,7 +70,7 @@ export default async function ConcernsPage({
                     <div>
                       <p className="text-sm font-semibold text-[#16213e]">{concern.raisedBy.fullName}</p>
                       <p className="text-xs text-slate-400">
-                        Week {concern.weeklyScore.isoWeek} — {Math.round(concern.weeklyScore.averagePercent)}%
+                        {scorePeriodLabel(concern.weeklyScore)} — {Math.round(concern.weeklyScore.averagePercent)}%
                       </p>
                     </div>
                   </div>
@@ -120,13 +121,13 @@ export default async function ConcernsPage({
       )}
 
       <section className="mt-8">
-        <h2 className="text-sm font-semibold text-[#16213e]">Concerns you&apos;ve raised</h2>
+        <h2 className="text-sm font-semibold text-[#16213e]">Requests you&apos;ve raised</h2>
         <div className="mt-3 space-y-3">
           {ownRaised.map((concern) => (
             <Card key={concern.id}>
               <div className="flex items-center justify-between">
                 <p className="text-sm font-semibold text-[#16213e]">
-                  Week {concern.weeklyScore.isoWeek} — {Math.round(concern.weeklyScore.averagePercent)}%
+                  {scorePeriodLabel(concern.weeklyScore)} — {Math.round(concern.weeklyScore.averagePercent)}%
                 </p>
                 <Badge variant={concern.status === "OPEN" ? "warning" : "success"}>
                   {concern.status === "OPEN" ? "Open" : "Resolved"}
@@ -144,7 +145,7 @@ export default async function ConcernsPage({
           {ownRaised.length === 0 && (
             <Card>
               <p className="text-sm text-slate-400">
-                You haven&apos;t raised any concerns. You can raise one from your scorecard history.
+                You haven&apos;t raised any requests. You can raise one from your scorecard history.
               </p>
             </Card>
           )}

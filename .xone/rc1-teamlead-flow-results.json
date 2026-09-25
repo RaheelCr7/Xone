@@ -1,0 +1,42 @@
+{
+  "database": "xone_verify_main_allocation_preflight",
+  "persona": "demo_a1166",
+  "steps": [
+    {
+      "step": "login",
+      "status": "PASS"
+    },
+    {
+      "step": "team list",
+      "status": "PASS",
+      "url": "http://127.0.0.1:3002/team"
+    },
+    {
+      "step": "score direct report",
+      "status": "PASS",
+      "url": "http://127.0.0.1:3002/team/51"
+    },
+    {
+      "step": "submit review",
+      "status": "PASS",
+      "url": "http://127.0.0.1:3002/team/51",
+      "error": []
+    },
+    {
+      "step": "create resource request",
+      "status": "ATTEMPTED",
+      "url": "http://127.0.0.1:3002/resources/requests/new",
+      "error": []
+    },
+    {
+      "step": "request detail navigation",
+      "status": "FAIL",
+      "url": "http://127.0.0.1:3002/resources/requests",
+      "heading": "My Resource Requests"
+    },
+    {
+      "step": "logout",
+      "status": "PASS"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "steps": [
+    {
+      "step": "existing nonweekly period labels rendered in PM UI",
+      "status": "PASS"
+    },
+    {
+      "step": "create KPI template v2 in PM UI",
+      "status": "PASS",
+      "id": 2
+    },
+    {
+      "step": "retire KPI template v1 in PM UI",
+      "status": "PASS"
+    },
+    {
+      "step": "activate KPI template v2 in PM UI",
+      "status": "PASS"
+    },
+    {
+      "step": "advance weekly period to APPROVAL",
+      "status": "PASS"
+    },
+    {
+      "step": "advance weekly period to CLOSED",
+      "status": "PASS"
+    },
+    {
+      "step": "create current MONTHLY period in PM UI",
+      "status": "PASS",
+      "id": 5
+    },
+    {
+      "step": "advance MONTHLY to OPEN",
+      "status": "PASS"
+    },
+    {
+      "step": "advance MONTHLY to SCORING",
+      "status": "PASS"
+    }
+  ]
+}

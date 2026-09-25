@@ -1,0 +1,63 @@
+{
+  "employee": {
+    "isSuspended": false,
+    "adminRoleId": null
+  },
+  "lead": {
+    "reportsToId": 69
+  },
+  "actions": [
+    {
+      "action": "USER_UPDATED",
+      "targetUserId": 49,
+      "createdAt": "2026-09-25T07:59:09.260Z"
+    },
+    {
+      "action": "USER_ADMIN_ROLE_CHANGED",
+      "targetUserId": 51,
+      "createdAt": "2026-09-25T07:59:07.183Z"
+    },
+    {
+      "action": "USER_ADMIN_ROLE_CHANGED",
+      "targetUserId": 51,
+      "createdAt": "2026-09-25T07:59:04.684Z"
+    },
+    {
+      "action": "USER_UNSUSPENDED",
+      "targetUserId": 51,
+      "createdAt": "2026-09-25T07:58:03.044Z"
+    },
+    {
+      "action": "USER_SUSPENDED",
+      "targetUserId": 51,
+      "createdAt": "2026-09-25T07:58:02.937Z"
+    },
+    {
+      "action": "USER_UNSUSPENDED",
+      "targetUserId": 51,
+      "createdAt": "2026-09-25T07:56:21.593Z"
+    },
+    {
+      "action": "USER_SUSPENDED",
+      "targetUserId": 51,
+      "createdAt": "2026-09-25T07:56:21.493Z"
+    },
+    {
+      "action": "USER_UNSUSPENDED",
+      "targetUserId": 51,
+      "createdAt": "2026-09-25T07:55:12.032Z"
+    },
+    {
+      "action": "USER_SUSPENDED",
+      "targetUserId": 51,
+      "createdAt": "2026-09-25T07:55:11.913Z"
+    }
+  ],
+  "checks": {
+    "suspend": true,
+    "unsuspend": true,
+    "roleChanges": true,
+    "employeeRestored": true,
+    "leadManagerChanged": true
+  }
+}

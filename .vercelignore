@@ -1,0 +1,13 @@
+# Upload only application and build inputs. Local migration data, reports,
+# backups, credentials, and development files are not deployment artifacts.
+/*
+!src
+!public
+!prisma
+!package.json
+!package-lock.json
+!next.config.ts
+!postcss.config.mjs
+!prisma.config.ts
+!tsconfig.json
+!vercel.json

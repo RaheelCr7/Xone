@@ -1,0 +1,53 @@
+{
+  "dbValues": {
+    "activeUsers": 127,
+    "bench": 53,
+    "overallocated": 0,
+    "avgAllocation": 58,
+    "openRequests": 0,
+    "criticalRequests": 0,
+    "user51Allocation": 100
+  },
+  "checks": [
+    {
+      "step": "Management 360 total resources",
+      "status": "PASS"
+    },
+    {
+      "step": "Management 360 bench",
+      "status": "PASS"
+    },
+    {
+      "step": "Management 360 overallocated",
+      "status": "PASS"
+    },
+    {
+      "step": "Management 360 open requests",
+      "status": "PASS"
+    },
+    {
+      "step": "Management 360 critical requests",
+      "status": "PASS"
+    },
+    {
+      "step": "Cross-module matching count",
+      "status": "PASS"
+    },
+    {
+      "step": "Cross-module bench",
+      "status": "PASS"
+    },
+    {
+      "step": "Cross-module average allocation",
+      "status": "PASS"
+    },
+    {
+      "step": "Attention has no open demand warning",
+      "status": "PASS"
+    },
+    {
+      "step": "Attention critical count zero",
+      "status": "PASS"
+    }
+  ]
+}

@@ -2,11 +2,31 @@ import "dotenv/config";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import { PrismaClient } from "../src/generated/prisma/client";
 
-const adapter = new PrismaMariaDb(process.env.DATABASE_URL as string);
+function buildAdapter(): PrismaMariaDb {
+  const databaseUrl = process.env.DATABASE_URL as string;
+
+  if (process.env.DATABASE_SSL !== "true") {
+    return new PrismaMariaDb(databaseUrl);
+  }
+
+  const url = new URL(databaseUrl);
+  return new PrismaMariaDb({
+    host: url.hostname,
+    port: url.port ? Number(url.port) : 4000,
+    user: decodeURIComponent(url.username),
+    password: decodeURIComponent(url.password),
+    database: url.pathname.replace(/^\//, ""),
+    ssl: { minVersion: "TLSv1.2" },
+    connectionLimit: 3,
+    connectTimeout: 15000,
+  });
+}
+
+const adapter = buildAdapter();
 const prisma = new PrismaClient({ adapter });
 
-const DESIGNATIONS: Record<string, string[]> = {
-  "Backend Developer": [
+const ROLE_KPIS: Record<string, string[]> = {
+  Developer: [
     "Business rules & acceptance criteria fully implemented",
     "Unit testing complete (happy, negative, edge, regression)",
     "All API response states handled (success, error, empty, null, timeout, invalid)",
@@ -18,23 +38,6 @@ const DESIGNATIONS: Record<string, string[]> = {
     "Coding standards followed, no dead/debug code",
     "Function comments include author & description",
     "Performance considered (queries/APIs optimized)",
-    "Delivered within sprint commitment",
-  ],
-  "Frontend Developer": [
-    "UI fully implements acceptance criteria & business rules",
-    "Unit testing complete (happy, negative, edge, regression)",
-    "All API response states handled in UI",
-    "Error handling / try-catch in every applicable function",
-    "Loading indicator shown and dismissed correctly",
-    "Missing values handled gracefully (N/A default)",
-    "No hardcoded UI text — all strings via i18n (English & Lithuanian)",
-    "UI verified: alignment, icons, loaders, spacing, messages",
-    "Responsive across supported breakpoints/devices",
-    "Reusable components used, no duplicate implementations",
-    "No hardcoded indexes; nesting depth within limit",
-    "Coding standards followed, no dead/debug code",
-    "Function comments include author & description",
-    "Console clean — no JS errors/warnings (web & mobile)",
     "Delivered within sprint commitment",
   ],
   "Team Lead": [
@@ -76,8 +79,9 @@ const ROLES: {
 ];
 
 async function main() {
+  const roleRecords = new Map<string, { id: number }>();
   for (const role of ROLES) {
-    await prisma.role.upsert({
+    const record = await prisma.role.upsert({
       where: { name: role.name },
       update: {
         isTopOfHierarchy: role.isTopOfHierarchy,
@@ -85,20 +89,18 @@ async function main() {
       },
       create: role,
     });
+    roleRecords.set(role.name, record);
   }
 
-  for (const [name, kpis] of Object.entries(DESIGNATIONS)) {
-    const designation = await prisma.designation.upsert({
-      where: { name },
-      update: {},
-      create: { name },
-    });
+  for (const [roleName, kpis] of Object.entries(ROLE_KPIS)) {
+    const role = roleRecords.get(roleName);
+    if (!role || kpis.length === 0) continue;
 
-    const existing = await prisma.kpi.count({ where: { designationId: designation.id } });
-    if (existing === 0 && kpis.length > 0) {
+    const existing = await prisma.kpi.count({ where: { roleId: role.id } });
+    if (existing === 0) {
       await prisma.kpi.createMany({
         data: kpis.map((text, index) => ({
-          designationId: designation.id,
+          roleId: role.id,
           text,
           order: index,
         })),
@@ -106,7 +108,7 @@ async function main() {
     }
   }
 
-  console.log("Seed complete: roles, designations, and KPIs are in place.");
+  console.log("Seed complete: roles and role KPIs are in place.");
 }
 
 main()

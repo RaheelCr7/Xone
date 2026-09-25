@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -47,3 +48,18 @@ next-env.d.ts
 /.agents/skills
 /.windsurf/skills
 skills-lock.json
+
+# one-off data-import scripts (contain real employee PII / temp passwords)
+/scripts/import-users.ts
+
+# Local database backups and master exports contain credentials/PII.
+/.xone/backups/
+/scripts/data/main_allocation_identity_map.json
+
+# Real employee names/IDs and performance ratings used by the allocation import; supplied out-of-band (see the data migration runbook).
+/scripts/data/
+/.xone/main-allocation-*.json
+/.xone/pre-reset-backup-manifest.json
+# Browser-validation scratch output
+/.xone/*-browser-validation-results.json
+/.xone/rc2-management-browser-probe.json

@@ -1,0 +1,127 @@
+{
+  "steps": [
+    {
+      "step": "Team Lead submits MONTHLY review with template v2",
+      "status": "PASS",
+      "scoreId": 2
+    },
+    {
+      "step": "performanceManager approves MONTHLY review",
+      "status": "PASS"
+    },
+    {
+      "step": "management approves MONTHLY review",
+      "status": "PASS"
+    },
+    {
+      "step": "MONTHLY approval chain complete",
+      "status": "PASS"
+    },
+    {
+      "step": "advance period 5 to APPROVAL",
+      "status": "PASS"
+    },
+    {
+      "step": "advance period 5 to CLOSED",
+      "status": "PASS"
+    },
+    {
+      "step": "create QUARTERLY period through UI",
+      "status": "PASS",
+      "id": 6
+    },
+    {
+      "step": "advance period 6 to OPEN",
+      "status": "PASS"
+    },
+    {
+      "step": "advance period 6 to SCORING",
+      "status": "PASS"
+    },
+    {
+      "step": "Team Lead submits QUARTERLY review with template v2",
+      "status": "PASS",
+      "scoreId": 3
+    },
+    {
+      "step": "performanceManager approves QUARTERLY review",
+      "status": "PASS"
+    },
+    {
+      "step": "management approves QUARTERLY review",
+      "status": "PASS"
+    },
+    {
+      "step": "QUARTERLY approval chain complete",
+      "status": "PASS"
+    },
+    {
+      "step": "advance period 6 to APPROVAL",
+      "status": "PASS"
+    },
+    {
+      "step": "advance period 6 to CLOSED",
+      "status": "PASS"
+    },
+    {
+      "step": "create ANNUAL period through UI",
+      "status": "PASS",
+      "id": 7
+    },
+    {
+      "step": "advance period 7 to OPEN",
+      "status": "PASS"
+    },
+    {
+      "step": "advance period 7 to SCORING",
+      "status": "PASS"
+    },
+    {
+      "step": "Team Lead submits ANNUAL review with template v2",
+      "status": "PASS",
+      "scoreId": 4
+    },
+    {
+      "step": "performanceManager approves ANNUAL review",
+      "status": "PASS"
+    },
+    {
+      "step": "management approves ANNUAL review",
+      "status": "PASS"
+    },
+    {
+      "step": "ANNUAL approval chain complete",
+      "status": "PASS"
+    },
+    {
+      "step": "Employee browser shows weekly, monthly, quarterly and annual review history",
+      "status": "PASS",
+      "labels": [
+        {
+          "label": "RC1-2026-W39",
+          "visible": true
+        },
+        {
+          "label": "RC2-2026-09",
+          "visible": true
+        },
+        {
+          "label": "RC2-2026-Q3",
+          "visible": true
+        },
+        {
+          "label": "RC2-2026",
+          "visible": true
+        }
+      ]
+    },
+    {
+      "step": "Employee review history empty state",
+      "status": "PASS"
+    },
+    {
+      "step": "Employee opens historical review detail",
+      "status": "PASS"
+    }
+  ]
+}

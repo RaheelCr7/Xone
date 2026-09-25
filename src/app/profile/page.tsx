@@ -23,7 +23,7 @@ export default async function ProfilePage({
   const imageUrl = user.profileImageMimeType ? `/profile/image/${user.id}` : undefined;
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-8">
       <h1 className="text-2xl font-bold text-[#16213e]">Personal details</h1>
       <p className="mt-1 text-sm text-slate-500">
         Manage your profile picture and contact details. Role and reporting line are set by your
@@ -58,7 +58,7 @@ export default async function ProfilePage({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <ReadOnlyField label="Username" value={user.username} />
             <ReadOnlyField
-              label="Role"
+              label="Staff role"
               value={<Badge variant="neutral">{user.role?.name ?? "Super Admin"}</Badge>}
             />
             <EditField label="Full name" name="fullName" defaultValue={user.fullName} required />

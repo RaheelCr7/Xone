@@ -5,6 +5,8 @@ import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Avatar from "@/components/ui/Avatar";
 import ConfirmSubmitButton from "@/components/ConfirmSubmitButton";
+import SearchableSelect from "@/components/ui/SearchableSelect";
+import Toggle from "@/components/ui/Toggle";
 import { avatarUrl } from "@/lib/avatarUrl";
 
 const PAGE_SIZE = 10;
@@ -36,8 +38,8 @@ export default async function CommentsPage({
   const posts = fetchedPosts.slice(0, take);
 
   return (
-    <div className="mx-auto max-w-2xl px-6 py-8">
-      <h1 className="text-3xl font-bold text-[#16213e]">All comments</h1>
+    <div className="mx-auto max-w-6xl px-6 py-8">
+      <h1 className="text-3xl font-bold text-[#16213e]">Announcements</h1>
       <p className="mt-1 text-sm text-slate-500">
         The org-wide wall — post updates, photos, or call out a colleague for appreciation.
       </p>
@@ -56,18 +58,13 @@ export default async function CommentsPage({
             className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
           />
           <div className="flex flex-wrap items-center gap-3">
-            <select
+            <SearchableSelect
               name="appreciationForUserId"
               defaultValue=""
-              className="rounded-full border border-slate-200 px-3 py-1.5 text-sm text-slate-600"
-            >
-              <option value="">Not an appreciation post</option>
-              {people.map((p) => (
-                <option key={p.id} value={p.id}>
-                  🎉 Appreciate {p.fullName}
-                </option>
-              ))}
-            </select>
+              className="w-60"
+              emptyOptionLabel="Not an appreciation post"
+              options={people.map((p) => ({ value: String(p.id), label: `🎉 Appreciate ${p.fullName}` }))}
+            />
             <input
               type="file"
               name="image"
@@ -150,10 +147,7 @@ export default async function CommentsPage({
                             className="text-xs text-slate-500"
                           />
                           {post.imageMimeType && (
-                            <label className="flex items-center gap-1.5 text-xs text-slate-500">
-                              <input type="checkbox" name="removeImage" />
-                              Remove current image
-                            </label>
+                            <Toggle name="removeImage" label="Remove current image" />
                           )}
                         </div>
                         <Button type="submit" variant="secondary" className="text-xs">

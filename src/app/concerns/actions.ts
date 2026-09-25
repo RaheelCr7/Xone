@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { notify } from "@/lib/email";
 import { logAudit } from "@/lib/auditLog";
+import { scorePeriodLabel } from "@/lib/reviewPeriodDisplay";
 
 function fail(message: string): never {
   redirect(`/concerns?error=${encodeURIComponent(message)}`);
@@ -18,15 +19,15 @@ export async function raiseConcernAction(formData: FormData) {
   const note = String(formData.get("note") ?? "").trim();
   if (!note) fail("Explain what you'd like reviewed before submitting.");
 
-  const score = await prisma.weeklyScore.findUnique({ where: { id: weeklyScoreId } });
+  const score = await prisma.weeklyScore.findUnique({ where: { id: weeklyScoreId }, include: { reviewPeriod: { select: { label: true } } } });
   if (!score || score.targetUserId !== user.id) {
-    fail("You can only raise a concern about your own score.");
+    fail("You can only raise a request about your own score.");
   }
 
   const existingOpen = await prisma.concern.findFirst({
     where: { weeklyScoreId, raisedById: user.id, status: "OPEN" },
   });
-  if (existingOpen) fail("You already have an open concern for this score.");
+  if (existingOpen) fail("You already have an open request for this score.");
 
   await prisma.concern.create({
     data: { weeklyScoreId, raisedById: user.id, note },
@@ -42,16 +43,16 @@ export async function raiseConcernAction(formData: FormData) {
     }),
   ]);
 
-  const recipients = new Map<number, string>();
-  if (manager?.email) recipients.set(manager.id, manager.email);
+  const recipients = new Map<number, string | null>();
+  if (manager) recipients.set(manager.id, manager.email);
   for (const u of topOfHierarchyUsers) {
-    if (u.email) recipients.set(u.id, u.email);
+    recipients.set(u.id, u.email);
   }
 
-  const subject = `Concern raised about ${user.fullName}'s week ${score.isoWeek} score`;
-  const text = `${user.fullName} raised a concern about their week ${score.isoWeek} score (${Math.round(
+  const subject = `Request raised about ${user.fullName}'s ${scorePeriodLabel(score)} score`;
+  const text = `${user.fullName} raised a request about their ${scorePeriodLabel(score)} score (${Math.round(
     score.averagePercent,
-  )}%):\n\n"${note}"\n\nReview it under Concerns in KPI Scorecard.`;
+  )}%):\n\n"${note}"\n\nReview it under Requests in XOne.`;
 
   await Promise.all(
     Array.from(recipients.entries()).map(([recipientId, to]) =>
@@ -60,10 +61,11 @@ export async function raiseConcernAction(formData: FormData) {
   );
 
   await logAudit({
+    category: "USER",
     actorId: user.id,
     action: "CONCERN_RAISED",
     targetUserId: user.id,
-    details: `Raised a concern about the week ${score.isoWeek} score: "${note}"`,
+    details: `Raised a concern about the ${scorePeriodLabel(score)} score: "${note}"`,
   });
 
   revalidatePath("/concerns");
@@ -80,11 +82,11 @@ export async function resolveConcernAction(formData: FormData) {
     where: { id: concernId },
     include: { raisedBy: true },
   });
-  if (!concern) fail("Concern not found.");
-  if (concern.status !== "OPEN") fail("This concern has already been resolved.");
+  if (!concern) fail("Request not found.");
+  if (concern.status !== "OPEN") fail("This request has already been resolved.");
 
   const authorized = user.role?.isTopOfHierarchy || concern.raisedBy.reportsToId === user.id;
-  if (!authorized) fail("You're not authorized to resolve this concern.");
+  if (!authorized) fail("You're not authorized to resolve this request.");
 
   await prisma.concern.update({
     where: { id: concernId },
@@ -99,14 +101,15 @@ export async function resolveConcernAction(formData: FormData) {
   await notify("CONCERN_RESOLVED", {
     userId: concern.raisedById,
     to: concern.raisedBy.email,
-    subject: "Your concern has been resolved",
-    text: `${user.fullName} resolved the concern you raised.${
+    subject: "Your request has been resolved",
+    text: `${user.fullName} resolved the request you raised.${
       resolutionNote ? `\n\nResponse: "${resolutionNote}"` : ""
     }`,
     link: "/concerns",
   });
 
   await logAudit({
+    category: "USER",
     actorId: user.id,
     action: "CONCERN_RESOLVED",
     targetUserId: concern.raisedById,

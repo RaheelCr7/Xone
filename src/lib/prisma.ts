@@ -5,7 +5,36 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-const adapter = new PrismaMariaDb(process.env.DATABASE_URL as string);
+function buildAdapter(): PrismaMariaDb {
+  const databaseUrl = process.env.DATABASE_URL as string;
+
+  // Hosted MySQL (TiDB Serverless, Aiven, etc.) requires TLS. Local dev against
+  // a plain Homebrew MySQL instance does not, so this only activates when the
+  // deployment target explicitly opts in via DATABASE_SSL.
+  if (process.env.DATABASE_SSL !== "true") {
+    return new PrismaMariaDb(databaseUrl);
+  }
+
+  const url = new URL(databaseUrl);
+  return new PrismaMariaDb({
+    host: url.hostname,
+    port: url.port ? Number(url.port) : 4000,
+    user: decodeURIComponent(url.username),
+    password: decodeURIComponent(url.password),
+    database: url.pathname.replace(/^\//, ""),
+    ssl: { minVersion: "TLSv1.2" },
+    // Serverless functions can spin up many concurrent instances, each with
+    // its own pool — keep pools small so we don't exhaust the DB's max
+    // connection count under load.
+    connectionLimit: 3,
+    // The driver's default connect timeout (~1s) isn't enough for a TLS
+    // handshake to a remote gateway (e.g. TiDB Serverless) — without this,
+    // the pool fails to even initialize and every query times out.
+    connectTimeout: 15000,
+  });
+}
+
+const adapter = buildAdapter();
 
 export const prisma = globalForPrisma.prisma ?? new PrismaClient({ adapter });
 

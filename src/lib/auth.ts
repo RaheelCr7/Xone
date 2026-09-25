@@ -9,9 +9,12 @@ import {
   SESSION_COOKIE_NAME,
   SESSION_MAX_AGE_SECONDS,
 } from "@/lib/session";
-import type { User, Role } from "@/generated/prisma/client";
+import type { User, Role, AdminRole } from "@/generated/prisma/client";
 
-export type UserWithRole = User & { role: Role | null };
+export type UserWithRole = User & { role: Role | null; adminRole: AdminRole | null };
+
+import { CAPABILITY_KEYS, type AdminCapability } from "@/lib/capabilities";
+export type { AdminCapability } from "@/lib/capabilities";
 
 const BCRYPT_ROUNDS = 12;
 
@@ -24,7 +27,8 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 }
 
 export async function establishSession(userId: number): Promise<void> {
-  const token = await createSessionToken(userId);
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { sessionVersion: true } });
+  const token = await createSessionToken(userId, user.sessionVersion);
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
@@ -47,9 +51,9 @@ export async function getCurrentUser(): Promise<UserWithRole | null> {
 
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
-    include: { role: true },
+    include: { role: true, adminRole: true },
   });
-  if (!user || !user.isActive) return null;
+  if (!user || !user.isActive || user.isSuspended || session.sessionVersion !== user.sessionVersion) return null;
 
   return user;
 }
@@ -62,6 +66,30 @@ export async function requireUser(): Promise<UserWithRole> {
 
 export async function requireAdmin(): Promise<UserWithRole> {
   const user = await requireUser();
-  if (!user.isAdmin) redirect("/");
+  if (!CAPABILITY_KEYS.some((capability) => hasCapability(user, capability))) redirect("/");
+  return user;
+}
+
+/** Explicit root privilege; organizational role changes never affect it. */
+export function isSuperAdmin(user: UserWithRole): boolean {
+  return user.isSuperAdmin === true;
+}
+
+export function hasCapability(user: UserWithRole, capability: AdminCapability): boolean {
+  if (isSuperAdmin(user)) return true;
+  return user.adminRole?.[capability] ?? false;
+}
+
+/** Gate for a specific admin action/page — redirects home if the user lacks this capability. */
+export async function requireCapability(capability: AdminCapability): Promise<UserWithRole> {
+  const user = await requireUser();
+  if (!hasCapability(user, capability)) redirect("/");
+  return user;
+}
+
+/** Page-level gate where any one of several capabilities is enough to reach the page. */
+export async function requireAnyCapability(capabilities: AdminCapability[]): Promise<UserWithRole> {
+  const user = await requireUser();
+  if (!capabilities.some((c) => hasCapability(user, c))) redirect("/");
   return user;
 }

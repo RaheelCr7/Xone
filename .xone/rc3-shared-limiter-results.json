@@ -1,0 +1,39 @@
+{
+  "database": "xone_verify_main_allocation_preflight",
+  "checks": [
+    {
+      "name": "two process login threshold",
+      "pass": true,
+      "accepted": 5,
+      "blocked": [
+        {
+          "allowed": false,
+          "retryAfter": 900
+        },
+        {
+          "allowed": false,
+          "retryAfter": 900
+        }
+      ]
+    },
+    {
+      "name": "cross process clear/reset",
+      "pass": true
+    },
+    {
+      "name": "expiry starts a new window",
+      "pass": true
+    },
+    {
+      "name": "concurrent increments across two processes",
+      "pass": true,
+      "accepted": 10,
+      "denied": 10
+    },
+    {
+      "name": "authoritative count and hashed key",
+      "pass": true,
+      "count": 10
+    }
+  ]
+}

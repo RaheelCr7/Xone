@@ -1,6 +1,7 @@
 import "server-only";
 import nodemailer from "nodemailer";
 import { prisma } from "@/lib/prisma";
+import { renderEmailHtml } from "@/lib/emailTemplate";
 import type { NotificationEventKey } from "@/lib/notificationEvents";
 
 let cachedTransport: ReturnType<typeof nodemailer.createTransport> | null | undefined;
@@ -29,6 +30,13 @@ async function isEventEnabled(eventKey: NotificationEventKey): Promise<boolean> 
   return setting?.enabled ?? true;
 }
 
+/** All-or-nothing per Staff Role. Roleless (Super Admin) or role-less lookups fail open. */
+async function isRoleNotificationsEnabled(userId: number | null | undefined): Promise<boolean> {
+  if (!userId) return true;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: { select: { notificationsEnabled: true } } } });
+  return user?.role?.notificationsEnabled ?? true;
+}
+
 /**
  * Fire-and-forget notification. Never throws — a misconfigured or down mail
  * server (or a DB hiccup writing the in-app notification) should never
@@ -39,10 +47,11 @@ async function isEventEnabled(eventKey: NotificationEventKey): Promise<boolean> 
  *   given, regardless of the admin email toggle. It's a different channel
  *   with no spam cost, so it isn't gated the same way email is.
  * - Email — only sent when `to` is given AND the event's admin toggle is
- *   on. When SMTP isn't configured yet, this just logs what it would have
- *   sent, so every call site already works today and starts actually
- *   emailing the moment SMTP_HOST/PORT/USER/PASSWORD (+ optional
- *   SMTP_FROM) are set in .env.
+ *   on AND the recipient's Staff Role has notifications enabled (roleless
+ *   users, e.g. Super Admin, always pass this check). When SMTP isn't
+ *   configured yet, this just logs what it would have sent, so every call
+ *   site already works today and starts actually emailing the moment
+ *   SMTP_HOST/PORT/USER/PASSWORD (+ optional SMTP_FROM) are set in .env.
  */
 export async function notify(
   eventKey: NotificationEventKey,
@@ -52,18 +61,22 @@ export async function notify(
     subject: string;
     text: string;
     link?: string;
+    idempotencyKey?: string;
   },
 ): Promise<void> {
   if (params.userId) {
     try {
-      await prisma.notification.create({
-        data: {
+      await prisma.notification.upsert({
+        where: { idempotencyKey: params.idempotencyKey ?? `one-off:${crypto.randomUUID()}` },
+        create: {
           userId: params.userId,
           eventKey,
           title: params.subject,
           body: params.text,
           link: params.link,
+          idempotencyKey: params.idempotencyKey ?? null,
         },
+        update: {},
       });
     } catch (error) {
       console.error(`[notification:${eventKey}] failed to create in-app notification`, error);
@@ -73,14 +86,18 @@ export async function notify(
   if (!params.to) return;
 
   try {
-    if (!(await isEventEnabled(eventKey))) return;
+    const [eventEnabled, roleEnabled] = await Promise.all([
+      isEventEnabled(eventKey),
+      isRoleNotificationsEnabled(params.userId),
+    ]);
+    if (!eventEnabled || !roleEnabled) return;
   } catch (error) {
     console.error(`[email:${eventKey}] failed to check notification setting`, error);
     return;
   }
 
   const transport = getTransport();
-  const from = process.env.SMTP_FROM || "KPI Scorecard <no-reply@example.com>";
+  const from = process.env.SMTP_FROM || "XOne <no-reply@example.com>";
 
   if (!transport) {
     console.log(`[email:${eventKey}] SMTP not configured — would send to ${params.to}: "${params.subject}"`);
@@ -88,7 +105,8 @@ export async function notify(
   }
 
   try {
-    await transport.sendMail({ from, to: params.to, subject: params.subject, text: params.text });
+    const html = renderEmailHtml(eventKey, { subject: params.subject, text: params.text, link: params.link });
+    await transport.sendMail({ from, to: params.to, subject: params.subject, text: params.text, html });
   } catch (error) {
     console.error(`[email:${eventKey}] failed to send to ${params.to}`, error);
   }

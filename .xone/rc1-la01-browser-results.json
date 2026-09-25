@@ -1,0 +1,52 @@
+{
+  "database": "xone_verify_main_allocation_preflight",
+  "persona": "demo_a1144",
+  "assignmentId": 75,
+  "steps": [
+    {
+      "step": "resource manager login",
+      "status": "PASS"
+    },
+    {
+      "step": "110% edit needs confirmation without writing",
+      "status": "PASS",
+      "url": "http://127.0.0.1:3002/admin/projects/9?confirmEdit=1&reconfirm=0&",
+      "allocation": 60
+    },
+    {
+      "step": "concurrent 10% capacity change",
+      "status": "PASS",
+      "imported": 1,
+      "errors": []
+    },
+    {
+      "step": "stale 110% confirmation requires 120% reconfirmation",
+      "status": "PASS",
+      "allocation": 60
+    },
+    {
+      "step": "confirmed edit saved once",
+      "status": "PASS",
+      "assignments": [
+        {
+          "allocationPercentage": 10,
+          "project": {
+            "projectCode": "ARTEA"
+          }
+        },
+        {
+          "allocationPercentage": 30,
+          "project": {
+            "projectCode": "WIFAK"
+          }
+        },
+        {
+          "allocationPercentage": 80,
+          "project": {
+            "projectCode": "DIB"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+"use client";
+
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 const VARIANTS = {
@@ -17,7 +19,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export default function Button({ variant = "primary", className = "", children, ...props }: ButtonProps) {
   return (
     <button
-      className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-all duration-150 ease-out active:scale-95 disabled:pointer-events-none disabled:opacity-50 disabled:active:scale-100 ${VARIANTS[variant]} ${className}`}
       {...props}
     >
       {children}

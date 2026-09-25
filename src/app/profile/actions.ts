@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import { writeOperationalAudit } from "@/lib/auditLog";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
@@ -48,7 +49,10 @@ export async function updateProfileAction(formData: FormData) {
   }
 
   try {
-    await prisma.user.update({ where: { id: user.id }, data });
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: user.id }, data });
+      await writeOperationalAudit(tx, { category: "USER", actorId: user.id, targetUserId: user.id, action: "PROFILE_UPDATED", details: "Updated personal profile." });
+    });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
       fail("That email address is already in use.");

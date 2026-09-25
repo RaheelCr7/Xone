@@ -1,0 +1,15 @@
+{
+  "steps": [
+    {
+      "step": "weekly browser reject and resubmit evidence",
+      "status": "PASS",
+      "revision": 6,
+      "rejectedHistoryPresent": true
+    },
+    {
+      "step": "management approves resubmission",
+      "status": "PASS",
+      "scoreStatus": "APPROVED"
+    }
+  ]
+}

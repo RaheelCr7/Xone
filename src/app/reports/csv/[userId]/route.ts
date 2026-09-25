@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireUser } from "@/lib/auth";
-import { getVisibleScopeUserIds } from "@/lib/hierarchy";
+import { requireUser, hasCapability, isSuperAdmin } from "@/lib/auth";
+import { getPerformanceScope } from "@/lib/authorization";
 import { RATING_LABEL } from "@/lib/scoring";
 import { toCsv } from "@/lib/csv";
+import { scorePeriodLabel } from "@/lib/reviewPeriodDisplay";
 
 export async function GET(
   _request: Request,
@@ -13,8 +14,12 @@ export async function GET(
   const { userId: userIdParam } = await params;
   const targetUserId = Number(userIdParam);
 
+  if (targetUserId !== user.id && !isSuperAdmin(user) && !hasCapability(user, "canExportPerformance")) {
+    return new NextResponse("Not found", { status: 404 });
+  }
+
   if (targetUserId !== user.id) {
-    const scopeIds = await getVisibleScopeUserIds(user);
+    const scopeIds = await getPerformanceScope(user);
     if (!scopeIds.includes(targetUserId)) {
       return new NextResponse("Not found", { status: 404 });
     }
@@ -25,15 +30,15 @@ export async function GET(
 
   const scores = await prisma.weeklyScore.findMany({
     where: { targetUserId },
-    orderBy: { isoWeek: "asc" },
-    include: { scoreItems: { orderBy: { order: "asc" } }, scorer: true },
+    orderBy: [{ reviewPeriod: { startDate: "asc" } }, { submittedAt: "asc" }],
+    include: { scoreItems: { orderBy: { order: "asc" } }, scorer: true, reviewPeriod: { select: { label: true } } },
   });
 
   const rows: (string | number)[][] = [];
   for (const score of scores) {
     for (const item of score.scoreItems) {
       rows.push([
-        score.isoWeek,
+        scorePeriodLabel(score),
         score.status,
         Math.round(score.averagePercent),
         score.scorer.fullName,
@@ -43,12 +48,12 @@ export async function GET(
       ]);
     }
     if (score.scoreItems.length === 0) {
-      rows.push([score.isoWeek, score.status, Math.round(score.averagePercent), score.scorer.fullName, "", "", score.comment ?? ""]);
+      rows.push([scorePeriodLabel(score), score.status, Math.round(score.averagePercent), score.scorer.fullName, "", "", score.comment ?? ""]);
     }
   }
 
   const csv = toCsv(
-    ["ISO Week", "Status", "Average %", "Scored By", "KPI", "Rating", "Comment"],
+    ["Review Period", "Status", "Average %", "Scored By", "KPI", "Rating", "Comment"],
     rows,
   );
 

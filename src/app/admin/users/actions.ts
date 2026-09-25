@@ -3,10 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin, hashPassword } from "@/lib/auth";
+import { requireCapability, hashPassword, isSuperAdmin } from "@/lib/auth";
 import { hasActiveDirectReports, isSelfOrDescendant } from "@/lib/hierarchy";
 import { notify } from "@/lib/email";
-import { logAudit } from "@/lib/auditLog";
+import { writeOperationalAudit } from "@/lib/auditLog";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
@@ -16,24 +16,31 @@ function fail(message: string): never {
   redirect(`/admin/users?error=${encodeURIComponent(message)}`);
 }
 
+function assertRootTargetAllowed(admin: Parameters<typeof isSuperAdmin>[0], target: { isSuperAdmin: boolean; isAdmin: boolean; roleId: number | null }) {
+  if ((target.isSuperAdmin || (target.isAdmin && target.roleId === null)) && !isSuperAdmin(admin)) {
+    fail("Only a Super Admin can change a Super Admin account.");
+  }
+}
+
 export async function createUserAction(formData: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireCapability("canManageUsers");
 
   const fullName = String(formData.get("fullName") ?? "").trim();
   const username = String(formData.get("username") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim() || null;
   const password = String(formData.get("password") ?? "");
   const roleId = Number(formData.get("roleId"));
-  const designationId = Number(formData.get("designationId"));
+  const departmentIdRaw = formData.get("departmentId");
+  const departmentId = departmentIdRaw ? Number(departmentIdRaw) : null;
   const reportsToIdRaw = formData.get("reportsToId");
   const reportsToId = reportsToIdRaw ? Number(reportsToIdRaw) : null;
 
   if (!fullName || !username || !password) fail("All fields are required.");
   if (password.length < 8) fail("Password must be at least 8 characters.");
-  if (!designationId) fail("Choose a designation.");
+  if (!roleId) fail("Choose a staff role.");
 
   const role = await prisma.role.findUnique({ where: { id: roleId } });
-  if (!role) fail("Invalid role.");
+  if (!role) fail("Invalid staff role.");
 
   if (role.isTopOfHierarchy) {
     if (reportsToId) fail("A top-of-hierarchy role can't have a manager.");
@@ -47,17 +54,24 @@ export async function createUserAction(formData: FormData) {
 
   let newUserId: number;
   try {
-    const created = await prisma.user.create({
+    const created = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
       data: {
         fullName,
         username,
         email,
         passwordHash,
         roleId: role.id,
-        designationId,
+        departmentId,
         reportsToId: role.isTopOfHierarchy ? null : reportsToId,
         isAdmin: false,
       },
+      });
+      await writeOperationalAudit(tx, {
+        category: "ADMIN", actorId: admin.id, action: "USER_CREATED", targetUserId: user.id,
+        details: `Created ${fullName} (${username}), staff role "${role.name}".`,
+      });
+      return user;
     });
     newUserId = created.id;
   } catch (error: unknown) {
@@ -70,16 +84,9 @@ export async function createUserAction(formData: FormData) {
   await notify("USER_CREATED", {
     userId: newUserId,
     to: email,
-    subject: "Welcome to KPI Scorecard",
-    text: `Hi ${fullName},\n\nAn account has been created for you in KPI Scorecard. Your username is "${username}" — ask your admin for your password.\n\nLog in at your organization's KPI Scorecard URL to get started.`,
-    link: "/me",
-  });
-
-  await logAudit({
-    actorId: admin.id,
-    action: "USER_CREATED",
-    targetUserId: newUserId,
-    details: `Created ${fullName} (${username}), role "${role.name}".`,
+    subject: "Welcome to XOne",
+    text: `Hi ${fullName},\n\nAn account has been created for you in XOne. Your username is "${username}" — ask your admin for your password.\n\nLog in at your organization's XOne URL to get started.`,
+    link: "/home",
   });
 
   revalidatePath("/admin/users");
@@ -87,21 +94,21 @@ export async function createUserAction(formData: FormData) {
 }
 
 export async function updateUserAction(formData: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireCapability("canManageUsers");
 
   const userId = Number(formData.get("userId"));
   const roleId = Number(formData.get("roleId"));
-  const designationId = Number(formData.get("designationId"));
+  const departmentIdRaw = formData.get("departmentId");
+  const departmentId = departmentIdRaw ? Number(departmentIdRaw) : null;
   const reportsToIdRaw = formData.get("reportsToId");
   const reportsToId = reportsToIdRaw ? Number(reportsToIdRaw) : null;
-  const isAdminFlag = formData.get("isAdmin") === "on";
 
   const target = await prisma.user.findUnique({ where: { id: userId } });
   if (!target) fail("User not found.");
+  if ((target.isSuperAdmin || (target.isAdmin && target.roleId === null)) && !isSuperAdmin(admin)) fail("Only a Super Admin can change a Super Admin account.");
 
   const role = await prisma.role.findUnique({ where: { id: roleId } });
-  if (!role) fail("Invalid role.");
-  if (!designationId) fail("Choose a designation.");
+  if (!role) fail("Invalid staff role.");
 
   if (role.isTopOfHierarchy) {
     if (reportsToId) fail("A top-of-hierarchy role can't have a manager.");
@@ -116,45 +123,84 @@ export async function updateUserAction(formData: FormData) {
     if (!manager || !manager.isActive) fail("Selected manager is not valid.");
   }
 
-  await prisma.user.update({
-    where: { id: userId },
-    data: {
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: userId },
+      data: {
       roleId: role.id,
-      designationId,
+      departmentId,
       reportsToId: role.isTopOfHierarchy ? null : reportsToId,
-      isAdmin: isAdminFlag,
-    },
-  });
-
-  await logAudit({
-    actorId: admin.id,
-    action: "USER_UPDATED",
-    targetUserId: userId,
-    details: `Set role "${role.name}", designation, and manager for ${target.fullName}.`,
+      },
+    });
+    await writeOperationalAudit(tx, {
+      category: "ADMIN", actorId: admin.id, action: "USER_UPDATED", targetUserId: userId,
+      details: `Set staff role "${role.name}", department, and manager for ${target.fullName}.`,
+    });
   });
 
   revalidatePath("/admin/users");
   redirect("/admin/users");
 }
 
-/** For roleless Super Admin accounts: the only thing editable is admin access. */
-export async function updateSuperAdminAction(formData: FormData) {
-  const admin = await requireAdmin();
+/**
+ * Admin access is intentionally its own action, independent of role/department/manager
+ * updates — those carry org-hierarchy validation (e.g. "choose a manager") that has
+ * nothing to do with admin permissions and shouldn't be able to block granting them.
+ *
+ * For roleless Super Admin accounts: toggles unrestricted root access on/off.
+ */
+export async function updateSuperAdminAccessAction(formData: FormData) {
+  const admin = await requireCapability("canManageAdminRoles");
+  if (!isSuperAdmin(admin)) fail("Only a Super Admin can grant or revoke Super Admin access.");
 
   const userId = Number(formData.get("userId"));
   const isAdminFlag = formData.get("isAdmin") === "on";
+  if (userId === admin.id && !isAdminFlag) fail("A Super Admin cannot revoke their own last root access.");
 
   const target = await prisma.user.findUnique({ where: { id: userId } });
   if (!target) fail("User not found.");
-  if (target.roleId !== null) fail("This user has a role — use the role editor instead.");
+  if (target.roleId !== null) fail("This user has a staff role — use the Admin Role picker instead.");
 
-  await prisma.user.update({ where: { id: userId }, data: { isAdmin: isAdminFlag } });
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data: { isAdmin: isAdminFlag, isSuperAdmin: isAdminFlag } });
+    await writeOperationalAudit(tx, {
+      category: "ADMIN", actorId: admin.id, action: "USER_ADMIN_FLAG_CHANGED", targetUserId: userId,
+      details: `Set Super Admin access to ${isAdminFlag ? "on" : "off"} for ${target.fullName}.`,
+    });
+  });
 
-  await logAudit({
-    actorId: admin.id,
-    action: "USER_ADMIN_FLAG_CHANGED",
-    targetUserId: userId,
-    details: `Set admin access to ${isAdminFlag ? "on" : "off"} for ${target.fullName}.`,
+  revalidatePath("/admin/users");
+  redirect("/admin/users");
+}
+
+/** For staff (roled) users: assign or clear which configurable Admin Role they hold. */
+export async function updateUserAdminRoleAction(formData: FormData) {
+  const admin = await requireCapability("canManageAdminRoles");
+
+  const userId = Number(formData.get("userId"));
+  const adminRoleIdRaw = String(formData.get("adminRoleId") ?? "");
+  const adminRoleId = adminRoleIdRaw ? Number(adminRoleIdRaw) : null;
+
+  const target = await prisma.user.findUnique({ where: { id: userId } });
+  if (!target) fail("User not found.");
+  if (target.roleId === null) fail("Super Admin accounts don't use Admin Roles.");
+
+  let adminRoleName = "none";
+  if (adminRoleId !== null) {
+    const adminRole = await prisma.adminRole.findUnique({ where: { id: adminRoleId } });
+    if (!adminRole) fail("Invalid Admin Role.");
+    adminRoleName = adminRole.name;
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: userId },
+      data: { adminRoleId, isAdmin: adminRoleId !== null },
+    });
+    await writeOperationalAudit(tx, {
+      category: "ADMIN", actorId: admin.id, action: "USER_ADMIN_ROLE_CHANGED", targetUserId: userId,
+      details: `Set Admin Role to "${adminRoleName}" for ${target.fullName}.`,
+    });
   });
 
   revalidatePath("/admin/users");
@@ -162,7 +208,7 @@ export async function updateSuperAdminAction(formData: FormData) {
 }
 
 export async function updateUserProfileAction(formData: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireCapability("canManageUsers");
 
   const userId = Number(formData.get("userId"));
   const target = await prisma.user.findUnique({ where: { id: userId } });
@@ -200,7 +246,13 @@ export async function updateUserProfileAction(formData: FormData) {
   }
 
   try {
-    await prisma.user.update({ where: { id: userId }, data });
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: userId }, data });
+      await writeOperationalAudit(tx, {
+        category: "ADMIN", actorId: admin.id, action: "PROFILE_UPDATED", targetUserId: userId,
+        details: `Updated contact details for ${target.fullName}.`,
+      });
+    });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
       fail("That email address is already in use.");
@@ -212,15 +264,8 @@ export async function updateUserProfileAction(formData: FormData) {
     userId,
     to: email,
     subject: "Your profile was updated",
-    text: `Hi ${target.fullName},\n\nYour contact details in KPI Scorecard were just updated by an admin. If you weren't expecting this, contact your admin.`,
+    text: `Hi ${target.fullName},\n\nYour contact details in XOne were just updated by an admin. If you weren't expecting this, contact your admin.`,
     link: "/profile",
-  });
-
-  await logAudit({
-    actorId: admin.id,
-    action: "PROFILE_UPDATED",
-    targetUserId: userId,
-    details: `Updated contact details for ${target.fullName}.`,
   });
 
   revalidatePath("/admin/users");
@@ -228,7 +273,7 @@ export async function updateUserProfileAction(formData: FormData) {
 }
 
 export async function resetPasswordAction(formData: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireCapability("canResetPasswords");
 
   const userId = Number(formData.get("userId"));
   const password = String(formData.get("password") ?? "");
@@ -236,25 +281,27 @@ export async function resetPasswordAction(formData: FormData) {
 
   const target = await prisma.user.findUnique({ where: { id: userId } });
   if (!target) fail("User not found.");
+  const targetIsRoot = target.isSuperAdmin || (target.isAdmin && target.roleId === null);
+  if (targetIsRoot && !isSuperAdmin(admin)) fail("Super Admin credentials can only be changed by another Super Admin.");
+  if (!isSuperAdmin(admin) && target.isAdmin && target.id !== admin.id) fail("You cannot reset a higher-privilege administrator.");
 
   if (password.length < 8) fail("Password must be at least 8 characters.");
   if (password !== confirmPassword) fail("Passwords do not match.");
 
   const passwordHash = await hashPassword(password);
-  await prisma.user.update({ where: { id: userId }, data: { passwordHash } });
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data: { passwordHash, sessionVersion: { increment: 1 } } });
+    await writeOperationalAudit(tx, {
+      category: "ADMIN", actorId: admin.id, action: "PASSWORD_RESET", targetUserId: userId,
+      details: `Reset password for ${target.fullName}.`,
+    });
+  });
 
   await notify("PASSWORD_RESET", {
     userId,
     to: target.email,
     subject: "Your password was reset",
-    text: `Hi ${target.fullName},\n\nYour KPI Scorecard password was just reset by an admin. If you weren't expecting this, contact your admin.`,
-  });
-
-  await logAudit({
-    actorId: admin.id,
-    action: "PASSWORD_RESET",
-    targetUserId: userId,
-    details: `Reset password for ${target.fullName}.`,
+    text: `Hi ${target.fullName},\n\nYour XOne password was just reset by an admin. If you weren't expecting this, contact your admin.`,
   });
 
   revalidatePath("/admin/users");
@@ -262,25 +309,25 @@ export async function resetPasswordAction(formData: FormData) {
 }
 
 export async function deactivateUserAction(formData: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireCapability("canManageUsers");
   const userId = Number(formData.get("userId"));
 
   if (userId === admin.id) fail("You can't remove your own account.");
 
   const target = await prisma.user.findUnique({ where: { id: userId } });
   if (!target) fail("User not found.");
+  assertRootTargetAllowed(admin, target);
 
   if (await hasActiveDirectReports(userId)) {
     fail("Reassign this person's direct reports to another manager before removing them.");
   }
 
-  await prisma.user.update({ where: { id: userId }, data: { isActive: false } });
-
-  await logAudit({
-    actorId: admin.id,
-    action: "USER_DEACTIVATED",
-    targetUserId: userId,
-    details: `Removed ${target.fullName} (${target.username}).`,
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data: { isActive: false } });
+    await writeOperationalAudit(tx, {
+      category: "ADMIN", actorId: admin.id, action: "USER_DEACTIVATED", targetUserId: userId,
+      details: `Removed ${target.fullName} (${target.username}).`,
+    });
   });
 
   revalidatePath("/admin/users");
@@ -288,18 +335,75 @@ export async function deactivateUserAction(formData: FormData) {
 }
 
 export async function reactivateUserAction(formData: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireCapability("canManageUsers");
   const userId = Number(formData.get("userId"));
 
   const target = await prisma.user.findUnique({ where: { id: userId } });
+  if (!target) fail("User not found.");
+  assertRootTargetAllowed(admin, target);
 
-  await prisma.user.update({ where: { id: userId }, data: { isActive: true } });
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data: { isActive: true } });
+    await writeOperationalAudit(tx, {
+      category: "ADMIN", actorId: admin.id, action: "USER_REACTIVATED", targetUserId: userId,
+      details: target ? `Reactivated ${target.fullName} (${target.username}).` : undefined,
+    });
+  });
 
-  await logAudit({
-    actorId: admin.id,
-    action: "USER_REACTIVATED",
-    targetUserId: userId,
-    details: target ? `Reactivated ${target.fullName} (${target.username}).` : undefined,
+  revalidatePath("/admin/users");
+  redirect("/admin/users");
+}
+
+export async function suspendUserAction(formData: FormData) {
+  const admin = await requireCapability("canSuspendUsers");
+  const userId = Number(formData.get("userId"));
+
+  if (userId === admin.id) fail("You can't suspend your own account.");
+
+  const target = await prisma.user.findUnique({ where: { id: userId } });
+  if (!target) fail("User not found.");
+  assertRootTargetAllowed(admin, target);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data: { isSuspended: true } });
+    await writeOperationalAudit(tx, {
+      category: "ADMIN", actorId: admin.id, action: "USER_SUSPENDED", targetUserId: userId,
+      details: `Suspended ${target.fullName} (${target.username}).`,
+    });
+  });
+
+  await notify("ACCOUNT_SUSPENDED", {
+    userId,
+    to: target.email,
+    subject: "Your account has been temporarily suspended",
+    text: `Hi ${target.fullName},\n\nYour XOne account has been temporarily suspended by an admin. You won't be able to log in until it's lifted. Contact your admin with any questions.`,
+  });
+
+  revalidatePath("/admin/users");
+  redirect("/admin/users");
+}
+
+export async function unsuspendUserAction(formData: FormData) {
+  const admin = await requireCapability("canSuspendUsers");
+  const userId = Number(formData.get("userId"));
+
+  const target = await prisma.user.findUnique({ where: { id: userId } });
+  if (!target) fail("User not found.");
+  assertRootTargetAllowed(admin, target);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data: { isSuspended: false } });
+    await writeOperationalAudit(tx, {
+      category: "ADMIN", actorId: admin.id, action: "USER_UNSUSPENDED", targetUserId: userId,
+      details: `Lifted suspension for ${target.fullName} (${target.username}).`,
+    });
+  });
+
+  await notify("ACCOUNT_SUSPENDED", {
+    userId,
+    to: target.email,
+    subject: "Your account suspension has been lifted",
+    text: `Hi ${target.fullName},\n\nYour XOne account is no longer suspended — you can log in again.`,
   });
 
   revalidatePath("/admin/users");

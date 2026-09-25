@@ -7,6 +7,8 @@ import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Avatar from "@/components/ui/Avatar";
 import { avatarUrl } from "@/lib/avatarUrl";
+import { scorePeriodLabel } from "@/lib/reviewPeriodDisplay";
+import { describeOwnership } from "@/lib/performance/scoringOwnershipCore";
 
 export default async function ApprovalDetailPage({
   params,
@@ -25,6 +27,7 @@ export default async function ApprovalDetailPage({
     include: {
       targetUser: true,
       scorer: true,
+      reviewPeriod: { select: { label: true } },
       scoreItems: { orderBy: { order: "asc" } },
     },
   });
@@ -35,15 +38,15 @@ export default async function ApprovalDetailPage({
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-8">
       <div className="flex items-center gap-3">
         <Avatar name={score.targetUser.fullName} size={40} imageUrl={avatarUrl(score.targetUser)} />
         <div>
           <h1 className="text-2xl font-bold text-[#16213e]">
-            {score.targetUser.fullName} — Week {score.isoWeek}
+            {score.targetUser.fullName} — {scorePeriodLabel(score)}
           </h1>
           <p className="text-sm text-slate-500">
-            Scored by {score.scorer.fullName} · Average {Math.round(score.averagePercent)}%
+            Scored by {score.scorer.fullName} ({describeOwnership({ ownerType: score.scoringOwnerType, resourceState: score.scoringResourceState, projectName: score.scoringProjectName, projectCount: score.scoringProjectCount })}) · Average {Math.round(score.averagePercent)}%
           </p>
         </div>
       </div>

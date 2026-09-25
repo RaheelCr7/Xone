@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { hasTeamDashboard, getVisibleScopeUserIds } from "@/lib/hierarchy";
+import { hasTeamDashboard } from "@/lib/hierarchy";
+import { getPerformanceScope } from "@/lib/authorization";
 import { getTeamDashboardData } from "@/lib/dashboard";
 import DashboardClient from "@/components/DashboardClient";
 
@@ -8,10 +9,10 @@ export default async function DashboardPage() {
   const user = await requireUser();
 
   if (!(await hasTeamDashboard(user))) {
-    redirect("/me");
+    redirect("/home");
   }
 
-  const scopeIds = await getVisibleScopeUserIds(user);
+  const scopeIds = await getPerformanceScope(user);
   const { people, scores } = await getTeamDashboardData(scopeIds);
 
   return (

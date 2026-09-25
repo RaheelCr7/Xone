@@ -1,0 +1,56 @@
+{
+  "database": "xone_verify_main_allocation_preflight",
+  "actor": "demo_a1204",
+  "target": "demo_admin",
+  "attempts": [
+    {
+      "kind": "suspend",
+      "status": "DENIED",
+      "rootUnchanged": true,
+      "actionHttpStatus": 200,
+      "url": "/admin/users"
+    },
+    {
+      "kind": "unsuspend",
+      "status": "DENIED",
+      "rootUnchanged": true,
+      "actionHttpStatus": 200,
+      "url": "/admin/users"
+    },
+    {
+      "kind": "deactivate",
+      "status": "DENIED",
+      "rootUnchanged": true,
+      "actionHttpStatus": 200,
+      "url": "/admin/users"
+    },
+    {
+      "kind": "reactivate",
+      "status": "DENIED",
+      "rootUnchanged": true,
+      "actionHttpStatus": 200,
+      "url": "/admin/users"
+    },
+    {
+      "kind": "reset",
+      "status": "DENIED",
+      "rootUnchanged": true,
+      "actionHttpStatus": 200,
+      "url": "/admin/users"
+    },
+    {
+      "kind": "revoke",
+      "status": "DENIED",
+      "rootUnchanged": true,
+      "actionHttpStatus": 200,
+      "url": "/admin/users"
+    },
+    {
+      "kind": "grant",
+      "status": "DENIED",
+      "rootUnchanged": true,
+      "actionHttpStatus": 200,
+      "url": "/admin/users"
+    }
+  ]
+}

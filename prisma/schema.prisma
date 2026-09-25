@@ -10,6 +10,18 @@ datasource db {
   provider = "mysql"
 }
 
+model RateLimitBucket {
+  scope     String   @db.VarChar(16)
+  keyHash   String   @db.Char(64)
+  count     Int      @default(0)
+  expiresAt DateTime @db.DateTime(3)
+  createdAt DateTime @default(now()) @db.DateTime(3)
+  updatedAt DateTime @updatedAt @db.DateTime(3)
+
+  @@id([scope, keyHash])
+  @@index([expiresAt])
+}
+
 enum ScoreStatus {
   PENDING
   APPROVED
@@ -33,6 +45,79 @@ enum ConcernStatus {
   RESOLVED
 }
 
+enum ProjectStatus {
+  PLANNED
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum AssignmentStatus {
+  PLANNED
+  ACTIVE
+  RELEASE_SCHEDULED
+  RELEASED
+  CANCELLED
+}
+
+enum UtilizationStatus {
+   BENCH
+   PARTIALLY_AVAILABLE
+   FULLY_ALLOCATED
+   OVERALLOCATED
+}
+
+enum RequestPriority {
+   LOW
+   MEDIUM
+   HIGH
+   CRITICAL
+}
+
+enum RequestStatus {
+   REQUESTED
+   UNDER_REVIEW
+   PARTIALLY_FULFILLED
+   FULFILLED
+   REJECTED
+   CANCELLED
+}
+
+enum CandidateStatus {
+   PROPOSED
+   SELECTED
+   REJECTED
+   ALLOCATED
+   WITHDRAWN
+}
+
+enum SkillCategory {
+   PROGRAMMING_LANGUAGE
+   FRAMEWORK
+   DATABASE
+   CLOUD
+   PRODUCT
+   DOMAIN
+   METHODOLOGY
+   TOOL
+   FUNCTIONAL
+   MANAGEMENT
+   OTHER
+}
+
+enum ProficiencyLevel {
+   BEGINNER
+   INTERMEDIATE
+   ADVANCED
+   EXPERT
+}
+
+enum SkillRequirementType {
+   REQUIRED
+   PREFERRED
+}
+
 model Role {
   id   Int    @id @default(autoincrement())
   name String @unique
@@ -42,20 +127,101 @@ model Role {
   isTopOfHierarchy     Boolean @default(false)
   // On-track/caution/review-triggered warning policy applies to this role.
   warningPolicyApplies Boolean @default(false)
+  // All-or-nothing: whether people with this role receive any notifications
+  // (in-app + email) at all. Independent of the org-wide per-event toggles
+  // in NotificationSetting — both must be on for a given event to actually go out.
+  notificationsEnabled Boolean @default(true)
 
-  users User[]
+   users User[]
+   kpis  Kpi[]
+   kpiTemplates KpiTemplate[]
+   resourceRequests ResourceRequest[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Configurable set of admin-panel capabilities, assignable to staff users.
+// Distinct from explicit User.isSuperAdmin, which
+// always has unrestricted access regardless of AdminRole assignment.
+model AdminRole {
+  canViewPerformanceSummary Boolean @default(false)
+  canViewPerformanceDetail Boolean @default(false)
+  canViewPerformanceHistory Boolean @default(false)
+  canExportPerformance Boolean @default(false)
+  canManagePerformance Boolean @default(false)
+  canUseAIPerformanceQuery Boolean @default(false)
+
+  id   Int    @id @default(autoincrement())
+  name String @unique
+
+  canManageUsers      Boolean @default(false) // add/edit/remove/reactivate users, edit profiles
+  canSuspendUsers     Boolean @default(false)
+  canResetPasswords   Boolean @default(false)
+  // Sensitive: create/edit Admin Roles, and assign/revoke them on other users.
+  // Kept separate from canManageUsers so a regular admin can't mint new admins.
+  canManageAdminRoles Boolean @default(false)
+  canManageStaffRoles Boolean @default(false) // Roles & KPIs
+  canManageDepartments Boolean @default(false)
+  canManageSettings   Boolean @default(false) // scoring policy, notifications, reminders
+   canViewAuditLog     Boolean @default(false)
+   // Resource Management capabilities
+   canViewProjects     Boolean @default(false) // view projects list and detail
+   canCreateProjects   Boolean @default(false) // create new projects
+   canEditProjects     Boolean @default(false) // edit project details
+   canManageProjectTeams Boolean @default(false) // create/edit project teams, assign team leads
+   canViewResources    Boolean @default(false) // view the allocation board
+   canViewAllResources Boolean @default(false) // view all users' allocations (vs. own team only)
+   canAssignResources  Boolean @default(false) // create/edit resource assignments
+   canEditAssignment   Boolean @default(false) // edit existing assignments
+   canScheduleRelease  Boolean @default(false) // schedule/cancel resource releases
+   canViewBench        Boolean @default(false) // view the bench page
+   // Resource request capabilities
+   canCreateRequest     Boolean @default(false) // submit resource requests for own team
+   canViewAllRequests   Boolean @default(false) // view all requests across org
+   canManageRequests    Boolean @default(false) // review, approve, reject requests
+   canProposeCandidates Boolean @default(false) // propose resources against requests
+   // Skills capabilities
+   canManageSkills     Boolean @default(false) // create/edit/deactivate skill catalog
+   canManageResourceSkills Boolean @default(false) // add/remove/edit user skills
+   canViewSkillsMatrix Boolean @default(false) // view skills matrix
+   // Forecasting capabilities
+   canViewForecast     Boolean @default(false) // view resource forecast dashboard
+   canViewCapacity     Boolean @default(false) // view capacity metrics
+   canViewDemandAnalytics Boolean @default(false) // view demand analytics
+   canViewUtilization  Boolean @default(false) // view utilization reports
+   // Leave & Availability (F3)
+   canViewAllLeave     Boolean @default(false) // organization-wide leave/availability (never the private reason)
+   canManageLeaveTypes Boolean @default(false) // configure leave types
+   // AI capabilities
+   canUseAI            Boolean @default(false) // access XOne AI chat
+   canUseAIResourceQuery Boolean @default(false) // AI resource queries
+   canUseAIProjectQuery Boolean @default(false) // AI project queries
+   canUseAIDemandQuery  Boolean @default(false) // AI demand queries
+   canUseAIForecastQuery Boolean @default(false) // AI forecast queries
+
+   users User[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
 model User {
+  isSuperAdmin Boolean @default(false)
+  // Written only by first-admin setup. Its unique value makes bootstrap
+  // creation race-safe without constraining future non-bootstrap users.
+  bootstrapKey String? @unique
+  sessionVersion Int @default(0)
   id           Int     @id @default(autoincrement())
   fullName     String
   username     String  @unique
   passwordHash String
   isAdmin      Boolean @default(false)
   isActive     Boolean @default(true)
+  // Temporary lockout — distinct from isActive (which means "removed from
+  // the org"). A suspended user keeps their place in the hierarchy/reports
+  // but can't log in until an admin lifts the suspension.
+  isSuspended  Boolean @default(false)
 
   email       String? @unique
   phoneNumber String?
@@ -68,8 +234,13 @@ model User {
   roleId Int?
   role   Role? @relation(fields: [roleId], references: [id])
 
-  designationId Int?
-  designation   Designation? @relation(fields: [designationId], references: [id])
+  // Which admin capabilities this user has, if any. Not used by the roleless
+  // Super Admin, who bypasses AdminRole checks entirely (see requireCapability).
+  adminRoleId Int?
+  adminRole   AdminRole? @relation(fields: [adminRoleId], references: [id])
+
+  departmentId Int?
+  department   Department? @relation(fields: [departmentId], references: [id])
 
   reportsToId   Int?
   reportsTo     User?  @relation("ReportsTo", fields: [reportsToId], references: [id])
@@ -80,6 +251,12 @@ model User {
   approvalSteps   ApprovalStep[] @relation("ApproverUser")
   rejections      WeeklyScore[]  @relation("RejectedByUser")
   acknowledgments WeeklyScore[]  @relation("AcknowledgedByUser")
+  scoresOwned      WeeklyScore[]  @relation("ScoringOwner")
+  scoresOverridden WeeklyScore[]  @relation("OverriddenBy")
+  leaveRequests        LeaveRequest[] @relation("LeaveRequester")
+  leaveToApprove       LeaveRequest[] @relation("LeaveApprover")
+  leaveDecided         LeaveRequest[] @relation("LeaveDecidedBy")
+  leaveCancelled       LeaveRequest[] @relation("LeaveCancelledBy")
 
   posts                 Post[]             @relation("PostAuthor")
   appreciationsReceived Post[]             @relation("PostAppreciationTarget")
@@ -88,23 +265,44 @@ model User {
   concernsRaised   Concern[] @relation("ConcernRaisedBy")
   concernsResolved Concern[] @relation("ConcernResolvedBy")
 
-  notifications      Notification[]
-  auditLogsAsActor   AuditLog[]     @relation("AuditLogActor")
-  auditLogsAsTarget  AuditLog[]     @relation("AuditLogTarget")
+   notifications      Notification[]
+   auditLogsAsActor   AuditLog[]     @relation("AuditLogActor")
+   auditLogsAsTarget  AuditLog[]     @relation("AuditLogTarget")
 
-  createdAt DateTime @default(now())
+   // Resource Management relations
+   projectAssignments ProjectResourceAssignment[] @relation("AssignmentUser")
+   projectsLed        Project[]                  @relation("ProjectManager")
+   projectsDelivered  Project[]                  @relation("DeliveryManager")
+   teamsLed           ProjectTeam[]              @relation("TeamLead")
+   projectsAsDevelopmentManager Project[]           @relation("DevelopmentManager")
+   developmentManagerPeriods ProjectDevelopmentManagerPeriod[] @relation("DevelopmentManagerPeriodUser")
+   developmentManagerChanges ProjectDevelopmentManagerPeriod[] @relation("DevelopmentManagerPeriodChangedBy")
+   assignmentsAsTeamLead ProjectResourceAssignment[] @relation("AssignmentTeamLead")
+   assignmentsCreated ProjectResourceAssignment[] @relation("AssignedBy")
+   releasesScheduled  ProjectResourceAssignment[] @relation("ReleaseScheduledBy")
+   releasesPerformed  ProjectResourceAssignment[] @relation("ReleasedBy")
+   resourceRequestsCreated  ResourceRequest[]    @relation("RequestedBy")
+   resourceRequestsReviewed  ResourceRequest[]    @relation("ReviewedBy")
+    candidates         ResourceRequestCandidate[]  @relation("CandidateUser")
+   candidatesProposed ResourceRequestCandidate[]  @relation("ProposedBy")
+   skills             UserSkill[]                 @relation("UserSkillUser")
+   aiInteractions     AIInteraction[]             @relation("AIActor")
+   resourceNotes      ResourceNote[]              @relation("ResourceNoteUser")
+   notesWritten       ResourceNote[]              @relation("ResourceNoteAuthor")
+
+   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([reportsToId])
-  @@index([designationId])
+  @@index([departmentId])
   @@index([roleId])
+  @@index([adminRoleId])
 }
 
-model Designation {
+model Department {
   id   Int    @id @default(autoincrement())
   name String @unique
 
-  kpis  Kpi[]
   users User[]
 
   createdAt DateTime @default(now())
@@ -112,58 +310,228 @@ model Designation {
 }
 
 model Kpi {
-  id            Int         @id @default(autoincrement())
-  designationId Int
-  designation   Designation @relation(fields: [designationId], references: [id], onDelete: Cascade)
-  text          String
-  order         Int
+   id     Int   @id @default(autoincrement())
+   roleId Int
+   role   Role  @relation(fields: [roleId], references: [id], onDelete: Cascade)
+   text   String
+   // Percentage weight this KPI contributes toward the role's overall score.
+   // A role's KPI weights are expected to sum to 100, though the scoring math
+   // normalizes by the actual sum so a slightly-off total never breaks scoring.
+   weight Float @default(0)
+   order  Int
+   // KPI type: MANUAL (manager scores), HYBRID (system provides context, manager scores), SYSTEM (auto-calculated)
+   type   KpiType @default(MANUAL)
 
-  scoreItems ScoreItem[]
+   scoreItems ScoreItem[]
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+   createdAt DateTime @default(now())
+   updatedAt DateTime @updatedAt
 
-  @@index([designationId])
+   @@index([roleId])
+}
+
+enum KpiType {
+   MANUAL
+   HYBRID
+   SYSTEM
+}
+
+model ReviewPeriod {
+   id           Int      @id @default(autoincrement())
+   type         ReviewFrequency @default(WEEKLY)
+   label        String   // e.g. "2026-W38" or "Q3 2026"
+   startDate    DateTime
+   endDate      DateTime
+   status       ReviewPeriodStatus @default(UPCOMING)
+   scoringDeadline DateTime?
+   approvalDeadline DateTime?
+
+   scores WeeklyScore[]
+
+   createdAt DateTime @default(now())
+   updatedAt DateTime @updatedAt
+
+   @@index([status])
+   @@index([startDate])
+}
+
+// F2: where a review's scoring owner came from. LEGACY = recorded before dynamic ownership.
+enum ScoringOwnerType {
+   TEAM_LEAD
+   HOD
+   MANAGER_FALLBACK
+   LEGACY
+}
+
+enum ScoringResourceState {
+   SINGLE
+   SHARED
+   BENCH
+}
+
+enum ReviewFrequency {
+   WEEKLY
+   MONTHLY
+   QUARTERLY
+   ANNUAL
+}
+
+enum ReviewPeriodStatus {
+   UPCOMING
+   OPEN
+   SCORING
+   APPROVAL
+   CLOSED
+}
+
+model KpiTemplate {
+   id          Int      @id @default(autoincrement())
+   roleId      Int
+   role        Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+   version     Int      @default(1)
+   status      TemplateStatus @default(DRAFT)
+   effectiveFrom DateTime?
+   effectiveUntil DateTime?
+
+   items KpiTemplateItem[]
+   scores WeeklyScore[]
+
+   createdAt DateTime @default(now())
+   updatedAt DateTime @updatedAt
+
+   @@unique([roleId, version])
+   @@index([roleId])
+   @@index([status])
+}
+
+enum TemplateStatus {
+   DRAFT
+   ACTIVE
+   RETIRED
+}
+
+model KpiTemplateItem {
+   id            Int       @id @default(autoincrement())
+   templateId    Int
+   template      KpiTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+   text          String
+   weight        Float     @default(0)
+   type          KpiType   @default(MANUAL)
+   order         Int
+
+   createdAt DateTime @default(now())
+   updatedAt DateTime @updatedAt
+
+   scoreItems ScoreItem[]
+
+   @@index([templateId])
+}
+
+model PerformanceEvidence {
+   id            Int       @id @default(autoincrement())
+   scoreItemId   Int
+   scoreItem     ScoreItem @relation(fields: [scoreItemId], references: [id], onDelete: Cascade)
+
+   sourceModule  String    // e.g. "RESOURCE", "PROJECT"
+   entityType    String    // e.g. "ASSIGNMENT", "PROJECT"
+   entityId      Int?
+   label         String
+   content       String?   @db.Text
+
+   createdBy     Int?
+   createdAt     DateTime  @default(now())
+
+   @@index([scoreItemId])
 }
 
 model WeeklyScore {
-  id      Int    @id @default(autoincrement())
-  isoWeek String // e.g. "2026-W32"
+   id      Int    @id @default(autoincrement())
+   isoWeek String // Legacy ISO-week projection of period start; never a review identity or display label.
 
-  targetUserId Int
-  targetUser   User @relation("TargetUser", fields: [targetUserId], references: [id])
+   targetUserId Int
+   targetUser   User @relation("TargetUser", fields: [targetUserId], references: [id])
 
-  scorerId Int
-  scorer   User @relation("ScorerUser", fields: [scorerId], references: [id])
+   scorerId Int
+   scorer   User @relation("ScorerUser", fields: [scorerId], references: [id])
 
-  status         ScoreStatus @default(PENDING)
-  averagePercent Float
-  comment        String?     @db.Text
+   status         ScoreStatus @default(PENDING)
+   averagePercent Float
+   comment        String?     @db.Text
 
-  currentApproverId Int?
+   // Structured review comments
+   whatWentWell   String?     @db.Text
+   improvementAreas String?   @db.Text
+   nextPeriodFocus String?    @db.Text
+   employeeComment String?    @db.Text
 
-  rejectionNote String?   @db.Text
-  rejectedById  Int?
-  rejectedBy    User?     @relation("RejectedByUser", fields: [rejectedById], references: [id])
-  rejectedAt    DateTime?
+   // Review period reference
+   reviewPeriodId Int?
+   reviewPeriod   ReviewPeriod? @relation(fields: [reviewPeriodId], references: [id], onDelete: Restrict)
 
-  acknowledgedAt     DateTime?
-  acknowledgedById   Int?
-  acknowledgedBy     User?     @relation("AcknowledgedByUser", fields: [acknowledgedById], references: [id])
+   // Template version snapshot
+   templateId Int?
+   template KpiTemplate? @relation(fields: [templateId], references: [id], onDelete: Restrict)
+   templateVersion Int?
 
-  revision Int @default(1)
+   // Immutable organizational context captured when the review is created.
+   staffRoleIdAtTime Int?
+   staffRoleNameAtTime String?
+   departmentIdAtTime Int?
+   departmentNameAtTime String?
+   managerIdAtTime Int?
 
-  scoreItems    ScoreItem[]
-  approvalSteps ApprovalStep[]
-  concerns      Concern[]
+   // F2: immutable scoring-ownership snapshot, written once when the review is first created
+   // and never rewritten (resubmission keeps it). Pre-F2 rows are backfilled as LEGACY.
+   scoringOwnerId         Int?
+   scoringOwner           User? @relation("ScoringOwner", fields: [scoringOwnerId], references: [id])
+   scoringOwnerType       ScoringOwnerType?
+   scoringResourceState   ScoringResourceState?
+   scoringOwnershipDate   DateTime?
+   scoringProjectId       Int?
+   scoringProjectName     String?
+   scoringProjectCount    Int?
+   scoringTeamLeadId      Int?
+   scoringDevelopmentManagerId Int?
 
-  submittedAt DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+   // F2: latest Management override (full before/after lives in revisionHistory + audit).
+   lastOverriddenById Int?
+   lastOverriddenBy   User? @relation("OverriddenBy", fields: [lastOverriddenById], references: [id])
+   lastOverriddenAt   DateTime?
+   lastOverrideReason String? @db.Text
 
-  @@unique([targetUserId, isoWeek])
-  @@index([scorerId])
-  @@index([status])
-  @@index([currentApproverId])
+   currentApproverId Int?
+
+   rejectionNote String?   @db.Text
+   rejectedById  Int?
+   rejectedBy    User?     @relation("RejectedByUser", fields: [rejectedById], references: [id])
+   rejectedAt    DateTime?
+
+   acknowledgedAt     DateTime?
+   acknowledgedById   Int?
+   acknowledgedBy     User?     @relation("AcknowledgedByUser", fields: [acknowledgedById], references: [id])
+
+   revision Int @default(1)
+   // JSON-encoded immutable snapshots captured before an allowed resubmission.
+   revisionHistory String? @db.LongText
+
+   scoreItems    ScoreItem[]
+   approvalSteps ApprovalStep[]
+   concerns      Concern[]
+
+   submittedAt DateTime @default(now())
+   updatedAt   DateTime @updatedAt
+
+   @@unique([targetUserId, reviewPeriodId])
+   @@index([targetUserId, isoWeek])
+   @@index([scorerId])
+   @@index([scoringOwnerId, status])
+   @@index([lastOverriddenById])
+   @@index([status])
+   @@index([currentApproverId])
+   @@index([currentApproverId, status])
+   @@index([targetUserId, status, submittedAt])
+   @@index([reviewPeriodId])
+   @@index([templateId])
 }
 
 model ScoreItem {
@@ -173,12 +541,19 @@ model ScoreItem {
 
   kpiId   Int?
   kpi     Kpi?   @relation(fields: [kpiId], references: [id], onDelete: SetNull)
-  kpiText String // snapshot of KPI text at scoring time
+  templateItemId Int?
+  templateItem KpiTemplateItem? @relation(fields: [templateItemId], references: [id], onDelete: SetNull)
+   kpiText String // snapshot of KPI text at scoring time
+   weight  Float  @default(0) // snapshot of KPI weight at scoring time
+   kpiType KpiType @default(MANUAL)
 
-  rating Rating
-  order  Int
+   rating Rating
+   order  Int
 
-  @@index([weeklyScoreId])
+   evidence PerformanceEvidence[]
+
+   @@index([weeklyScoreId])
+   @@index([templateItemId])
 }
 
 model ApprovalStep {
@@ -276,9 +651,16 @@ model ScoringPolicy {
   updatedAt DateTime @updatedAt
 }
 
+enum AuditCategory {
+  ADMIN
+  USER
+}
+
 // Append-only trail of sensitive admin/scoring actions — who did what to whom.
 model AuditLog {
   id Int @id @default(autoincrement())
+
+  category AuditCategory
 
   actorId Int?
   actor   User? @relation("AuditLogActor", fields: [actorId], references: [id])
@@ -296,24 +678,433 @@ model AuditLog {
   @@index([targetUserId])
   @@index([action])
   @@index([createdAt])
+  @@index([category])
 }
 
 // In-app notification center — written alongside every email notify() call
 // so events show up in the bell icon even before/without SMTP configured.
 model Notification {
-  id Int @id @default(autoincrement())
+   id Int @id @default(autoincrement())
 
-  userId Int
-  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+   userId Int
+   user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  eventKey String
-  title    String
-  body     String  @db.Text
-  link     String?
+   eventKey String
+   title    String
+   body     String  @db.Text
+   link     String?
+   // Deterministic reminder/event identity. Nullable for ordinary one-off
+   // notifications, unique when a caller requires delivery idempotency.
+   idempotencyKey String? @unique
 
-  readAt    DateTime?
-  createdAt DateTime  @default(now())
+   readAt    DateTime?
+   createdAt DateTime  @default(now())
 
-  @@index([userId, readAt])
-  @@index([createdAt])
+   @@index([userId, readAt])
+   @@index([createdAt])
+}
+
+model Project {
+   id              Int     @id @default(autoincrement())
+   projectCode     String  @unique
+   name            String
+   clientName      String?
+   description     String? @db.Text
+
+   projectManagerUserId   Int?
+   projectManager         User? @relation("ProjectManager", fields: [projectManagerUserId], references: [id])
+   deliveryManagerUserId  Int?
+   deliveryManager        User? @relation("DeliveryManager", fields: [deliveryManagerUserId], references: [id])
+   // F1: the single accountable Development Manager. Distinct from the
+   // Project/Delivery Manager fields above; history lives in
+   // ProjectDevelopmentManagerPeriod so past assignments keep their context.
+   developmentManagerUserId Int?
+   developmentManager       User? @relation("DevelopmentManager", fields: [developmentManagerUserId], references: [id])
+
+   startDate       DateTime?
+   expectedEndDate DateTime?
+   actualEndDate   DateTime?
+
+   status ProjectStatus @default(ACTIVE)
+
+   teams       ProjectTeam[]
+   assignments ProjectResourceAssignment[]
+   requests    ResourceRequest[]
+   developmentManagerPeriods ProjectDevelopmentManagerPeriod[]
+
+   createdBy Int?
+   updatedBy Int?
+
+   createdAt DateTime @default(now())
+   updatedAt DateTime @updatedAt
+
+   @@index([projectManagerUserId])
+   @@index([deliveryManagerUserId])
+   @@index([developmentManagerUserId])
+   @@index([status])
+}
+
+// Effective-dated Development Manager history. At most one open period
+// (effectiveTo IS NULL) per project, enforced by projectLeadership.ts.
+model ProjectDevelopmentManagerPeriod {
+   id Int @id @default(autoincrement())
+
+   projectId Int
+   project   Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+   userId    Int
+   user      User    @relation("DevelopmentManagerPeriodUser", fields: [userId], references: [id])
+
+   effectiveFrom DateTime
+   effectiveTo   DateTime?
+
+   changedByUserId Int?
+   changedBy       User? @relation("DevelopmentManagerPeriodChangedBy", fields: [changedByUserId], references: [id])
+
+   createdAt DateTime @default(now())
+
+   @@index([projectId, effectiveFrom])
+   @@index([userId])
+}
+
+model ProjectTeam {
+   id          Int     @id @default(autoincrement())
+   projectId   Int
+   project     Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+   name        String
+   teamLeadUserId Int?
+   teamLead    User?   @relation("TeamLead", fields: [teamLeadUserId], references: [id])
+   description String? @db.Text
+   active      Boolean @default(true)
+
+   assignments ProjectResourceAssignment[]
+   requests    ResourceRequest[]
+
+   createdAt DateTime @default(now())
+   updatedAt DateTime @updatedAt
+
+   @@unique([projectId, name])
+   @@index([projectId])
+   @@index([teamLeadUserId])
+}
+
+model ProjectResourceAssignment {
+   id Int @id @default(autoincrement())
+
+   projectId     Int
+   project       Project     @relation(fields: [projectId], references: [id], onDelete: Restrict)
+   projectTeamId Int?
+   projectTeam   ProjectTeam? @relation(fields: [projectTeamId], references: [id], onDelete: SetNull)
+
+   userId Int
+   user   User @relation("AssignmentUser", fields: [userId], references: [id])
+
+   // F1: the Team Lead responsible for this resource during THIS assignment.
+   // Snapshot of the project team's lead at creation; never rewritten when
+   // project leadership changes later (history stays correct). A Team Lead
+   // change is a new successor assignment, linked via predecessorAssignmentId.
+   teamLeadUserId Int?
+   teamLead       User? @relation("AssignmentTeamLead", fields: [teamLeadUserId], references: [id])
+   predecessorAssignmentId Int?
+   predecessorAssignment   ProjectResourceAssignment?  @relation("AssignmentSuccession", fields: [predecessorAssignmentId], references: [id], onDelete: SetNull)
+   successorAssignments    ProjectResourceAssignment[] @relation("AssignmentSuccession")
+
+   projectRole          String?
+   allocationPercentage Int      @default(0)
+
+   startDate           DateTime  @default(now())
+   plannedReleaseDate  DateTime?
+   actualReleaseDate   DateTime?
+
+   status AssignmentStatus @default(ACTIVE)
+
+   // Traceability: which request led to this assignment (nullable for direct assignments)
+   resourceRequestId Int?
+   resourceRequest   ResourceRequest? @relation(fields: [resourceRequestId], references: [id], onDelete: SetNull)
+
+   assignedByUserId       Int?
+   assignedBy             User? @relation("AssignedBy", fields: [assignedByUserId], references: [id])
+   releaseScheduledByUserId Int?
+   releaseScheduledBy     User? @relation("ReleaseScheduledBy", fields: [releaseScheduledByUserId], references: [id])
+   releasedByUserId       Int?
+   releasedBy             User? @relation("ReleasedBy", fields: [releasedByUserId], references: [id])
+
+   releaseReason String? @db.Text
+   notes         String? @db.Text
+
+   createdAt DateTime @default(now())
+   updatedAt DateTime @updatedAt
+
+   @@index([projectId])
+   @@index([projectTeamId])
+   @@index([teamLeadUserId])
+   @@index([predecessorAssignmentId])
+   @@index([userId])
+   @@index([status])
+   @@index([startDate])
+   @@index([plannedReleaseDate])
+   @@index([actualReleaseDate])
+   @@index([resourceRequestId])
+   @@unique([resourceRequestId, userId])
+}
+
+model ResourceRequest {
+   id Int @id @default(autoincrement())
+
+   projectId     Int
+   project       Project     @relation(fields: [projectId], references: [id], onDelete: Restrict)
+   projectTeamId Int?
+   projectTeam   ProjectTeam? @relation(fields: [projectTeamId], references: [id], onDelete: SetNull)
+
+   requestedByUserId Int
+   requestedBy       User @relation("RequestedBy", fields: [requestedByUserId], references: [id])
+
+   requiredStaffRoleId Int?
+   requiredStaffRole   Role? @relation(fields: [requiredStaffRoleId], references: [id], onDelete: SetNull)
+   requestedProjectRole String?
+
+   numberOfResources    Int      @default(1)
+   allocationPercentage Int      @default(100)
+
+   requiredFromDate  DateTime
+   requiredUntilDate DateTime
+
+   priority RequestPriority @default(MEDIUM)
+
+   reason   String? @db.Text
+   comments String? @db.Text
+
+   status RequestStatus @default(REQUESTED)
+
+   reviewedByUserId Int?
+   reviewedBy       User? @relation("ReviewedBy", fields: [reviewedByUserId], references: [id])
+   reviewedAt       DateTime?
+
+   rejectionReason String? @db.Text
+
+    assignments ProjectResourceAssignment[]
+    candidates  ResourceRequestCandidate[]
+    requiredSkills ResourceRequestSkill[]
+
+   createdAt DateTime @default(now())
+   updatedAt DateTime @updatedAt
+
+   @@index([projectId])
+   @@index([projectTeamId])
+   @@index([requestedByUserId])
+   @@index([requiredStaffRoleId])
+   @@index([status])
+   @@index([priority])
+   @@index([requiredFromDate])
+}
+
+model ResourceRequestCandidate {
+   id Int @id @default(autoincrement())
+
+   resourceRequestId Int
+   resourceRequest   ResourceRequest @relation(fields: [resourceRequestId], references: [id], onDelete: Restrict)
+   userId            Int
+   user              User @relation("CandidateUser", fields: [userId], references: [id])
+
+   proposedAllocationPercentage Int      @default(100)
+   proposedStartDate            DateTime?
+   proposedEndDate              DateTime?
+
+   status CandidateStatus @default(PROPOSED)
+
+   proposedByUserId Int?
+   proposedBy       User? @relation("ProposedBy", fields: [proposedByUserId], references: [id])
+   proposedAt       DateTime?
+
+   comments String? @db.Text
+   overallocationConfirmed Boolean @default(false)
+   confirmedMaxAllocation Int?
+
+   createdAt DateTime @default(now())
+   updatedAt DateTime @updatedAt
+
+   @@index([resourceRequestId])
+   @@index([userId])
+   @@index([status])
+   @@unique([resourceRequestId, userId])
+}
+
+model Skill {
+   id          Int          @id @default(autoincrement())
+   code        String       @unique
+   name        String       @unique
+   category    SkillCategory @default(OTHER)
+   description String?      @db.Text
+   active      Boolean      @default(true)
+
+   userSkills         UserSkill[]
+   requestSkills      ResourceRequestSkill[]
+
+   createdBy Int?
+   updatedBy Int?
+
+   createdAt DateTime @default(now())
+   updatedAt DateTime @updatedAt
+
+   @@index([category])
+   @@index([active])
+}
+
+model UserSkill {
+   id                Int             @id @default(autoincrement())
+   userId            Int
+   user              User            @relation("UserSkillUser", fields: [userId], references: [id], onDelete: Cascade)
+   skillId           Int
+   skill             Skill           @relation(fields: [skillId], references: [id], onDelete: Cascade)
+   proficiencyLevel  ProficiencyLevel @default(INTERMEDIATE)
+   yearsExperience   Int             @default(0)
+   isPrimary         Boolean         @default(false)
+   lastUsedDate      DateTime?
+   notes             String?         @db.Text
+
+   createdAt DateTime @default(now())
+   updatedAt DateTime @updatedAt
+
+   @@unique([userId, skillId])
+   @@index([skillId])
+   @@index([proficiencyLevel])
+}
+
+model ResourceRequestSkill {
+   id                    Int               @id @default(autoincrement())
+   resourceRequestId     Int
+   resourceRequest       ResourceRequest   @relation(fields: [resourceRequestId], references: [id], onDelete: Cascade)
+   skillId               Int
+   skill                 Skill             @relation(fields: [skillId], references: [id])
+   minimumProficiency    ProficiencyLevel  @default(INTERMEDIATE)
+   minimumYearsExperience Int              @default(0)
+   requirementType       SkillRequirementType @default(REQUIRED)
+   weight                Float             @default(1.0)
+
+   createdAt DateTime @default(now())
+   updatedAt DateTime @updatedAt
+
+   @@unique([resourceRequestId, skillId])
+   @@index([skillId])
+}
+
+model ResourceNote {
+   id           Int      @id @default(autoincrement())
+   userId       Int
+   user         User     @relation("ResourceNoteUser", fields: [userId], references: [id], onDelete: Cascade)
+   authorId     Int
+   author       User     @relation("ResourceNoteAuthor", fields: [authorId], references: [id])
+
+   note         String   @db.Text
+   category     String   @default("GENERAL")  // GENERAL, AVAILABILITY, SKILL, ALLOCATION
+
+   createdAt    DateTime @default(now())
+   updatedAt    DateTime @updatedAt
+
+   @@index([userId])
+   @@index([authorId])
+   @@index([category])
+}
+
+model AIInteraction {
+   id               Int      @id @default(autoincrement())
+   userId           Int
+   user             User     @relation("AIActor", fields: [userId], references: [id])
+
+   question         String   @db.Text
+   toolsInvoked     String   @db.Text  // JSON array of tool names executed
+   toolCallCount    Int      @default(0)
+   status           String   @default("SUCCESS")  // SUCCESS, FAILED, TIMEOUT
+   provider         String?
+   model            String?
+
+   durationMs       Int?
+   inputTokens      Int?
+   outputTokens     Int?
+   errorCode        String?
+
+   createdAt        DateTime @default(now())
+
+   @@index([userId])
+   @@index([createdAt])
+   @@index([status])
+}
+
+
+// ─── F3: Leave & Availability ───
+
+enum LeaveStatus {
+   PENDING
+   APPROVED
+   REJECTED
+   CANCELLED
+}
+
+// Which part of a day is on leave. On a multi-day request startPortion applies to the first day,
+// endPortion to the last day, and every day in between is a full day.
+enum LeavePortion {
+   FULL_DAY
+   FIRST_HALF
+   SECOND_HALF
+}
+
+// Configurable. No business behaviour is hard-coded to a name or code.
+model LeaveType {
+   id           Int     @id @default(autoincrement())
+   code         String  @unique
+   name         String  @unique
+   active       Boolean @default(true)
+   paid         Boolean @default(true)
+   displayOrder Int     @default(0)
+
+   requests LeaveRequest[]
+
+   createdAt DateTime @default(now())
+   updatedAt DateTime @updatedAt
+
+   @@index([active, displayOrder])
+}
+
+// startDate and endDate are CALENDAR days, both inclusive, stored at 00:00 UTC.
+model LeaveRequest {
+   id Int @id @default(autoincrement())
+
+   userId Int
+   user   User @relation("LeaveRequester", fields: [userId], references: [id])
+
+   leaveTypeId Int
+   leaveType   LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+
+   startDate    DateTime
+   endDate      DateTime
+   startPortion LeavePortion @default(FULL_DAY)
+   endPortion   LeavePortion @default(FULL_DAY)
+
+   // Private: visible to the requester and the approver only.
+   reason String? @db.Text
+
+   status LeaveStatus @default(PENDING)
+
+   // Approval context snapshotted at submission; later manager changes do not move a submitted request.
+   approverId     Int?
+   approver       User?   @relation("LeaveApprover", fields: [approverId], references: [id])
+   approverSource String? // DIRECT_MANAGER | TOP_LEVEL
+
+   submittedAt DateTime @default(now())
+
+   decidedAt       DateTime?
+   decidedById     Int?
+   decidedBy       User?     @relation("LeaveDecidedBy", fields: [decidedById], references: [id])
+   decisionComment String?   @db.Text
+
+   cancelledAt   DateTime?
+   cancelledById Int?
+   cancelledBy   User?     @relation("LeaveCancelledBy", fields: [cancelledById], references: [id])
+
+   createdAt DateTime @default(now())
+   updatedAt DateTime @updatedAt
+
+   @@index([userId, status])
+   @@index([approverId, status])
+   @@index([status, startDate, endDate])
+   @@index([leaveTypeId])
 }

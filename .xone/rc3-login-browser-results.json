@@ -1,0 +1,19 @@
+{
+  "steps": [
+    {
+      "step": "real login clears three shared failed-attempt records",
+      "status": "PASS",
+      "beforeCount": 3,
+      "cleared": true
+    },
+    {
+      "step": "five failures trigger shared login throttle on sixth attempt",
+      "status": "PASS"
+    },
+    {
+      "step": "login key stored only as SHA-256 digest",
+      "status": "PASS",
+      "count": 5
+    }
+  ]
+}

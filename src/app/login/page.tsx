@@ -33,7 +33,7 @@ export default async function LoginPage({
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#38bdf8] to-[#14b8a6] text-sm font-bold text-white">
               X
             </span>
-            <span className="text-sm font-bold text-[#16213e]">XD Team Score Board</span>
+            <span className="text-sm font-bold text-[#16213e]">XOne</span>
           </div>
 
           <h1 className="mt-8 text-3xl font-bold text-[#16213e]">
@@ -99,11 +99,7 @@ export default async function LoginPage({
           <div className="pointer-events-none absolute -bottom-28 -left-16 h-80 w-80 rounded-full bg-[#38bdf8]/25 blur-3xl" />
 
           <div className="relative z-10">
-            <h2 className="text-3xl font-bold leading-tight text-white">
-              XD Team
-              <br />
-              Score Board
-            </h2>
+            <h2 className="text-3xl font-bold leading-tight text-white">XOne</h2>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/70">
               Weekly KPI scoring, approvals, and live team dashboards — all in one place for your
               organization.

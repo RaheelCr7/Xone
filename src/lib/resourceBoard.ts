@@ -1,0 +1,174 @@
+import "server-only";
+import { prisma } from "@/lib/prisma";
+import type { UserWithRole } from "@/lib/auth";
+import { getResourceScope } from "@/lib/authorization";
+import { isAssignmentEffective } from "@/lib/resourceAllocationMath";
+import { getLeaveOverlay, type LeaveOverlay } from "@/lib/leave/resourceOverlay";
+
+export interface BoardRow {
+   userId: number;
+   fullName: string;
+   roleName: string | null;
+   projectAllocations: Map<number, number>;
+   /** Derived (never stored): two or more effective assignments today. */
+   isShared: boolean;
+   totalAllocation: number;
+   availableCapacity: number;
+   status: "BENCH" | "PARTIALLY_AVAILABLE" | "FULLY_ALLOCATED" | "OVERALLOCATED";
+   /** F3 overlay: leave is shown next to, never inside, the assignment-derived status. */
+   leave: LeaveOverlay;
+}
+
+export interface BoardProject {
+   id: number;
+   name: string;
+   projectCode: string;
+}
+
+export async function getAllocationBoard(actor?: UserWithRole): Promise<{ rows: BoardRow[]; projects: BoardProject[] }> {
+   const today = new Date();
+   const scopeUserIds = actor ? await getResourceScope(actor) : undefined;
+
+   const users = await prisma.user.findMany({
+      where: { isActive: true, ...(scopeUserIds ? { id: { in: scopeUserIds } } : {}) },
+      select: {
+         id: true,
+         fullName: true,
+         role: { select: { name: true } },
+         projectAssignments: {
+            where: { status: { not: "CANCELLED" } },
+            include: { project: { select: { id: true, name: true, projectCode: true } } },
+         },
+      },
+      orderBy: { fullName: "asc" },
+   });
+
+   const projectIds = new Set<number>();
+   for (const user of users) {
+      for (const a of user.projectAssignments) {
+         if (
+            isAssignmentEffective(
+               {
+                  allocationPercentage: a.allocationPercentage,
+                  startDate: a.startDate,
+                  plannedReleaseDate: a.plannedReleaseDate,
+                  actualReleaseDate: a.actualReleaseDate,
+                  status: a.status,
+               },
+               today,
+            )
+         ) {
+            projectIds.add(a.projectId);
+         }
+      }
+   }
+
+   const projects: BoardProject[] = Array.from(projectIds)
+      .map((id) => {
+         const user = users.find((u) => u.projectAssignments.some((a) => a.projectId === id));
+         const assignment = user?.projectAssignments.find((a) => a.projectId === id);
+         return assignment?.project;
+      })
+      .filter((p): p is BoardProject => !!p)
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+   const overlay = await getLeaveOverlay(users.map((user) => user.id));
+   const rows: BoardRow[] = users.map((user) => {
+      const projectAllocations = new Map<number, number>();
+      let totalAllocation = 0;
+      let effectiveCount = 0;
+
+      for (const a of user.projectAssignments) {
+         if (
+            isAssignmentEffective(
+               {
+                  allocationPercentage: a.allocationPercentage,
+                  startDate: a.startDate,
+                  plannedReleaseDate: a.plannedReleaseDate,
+                  actualReleaseDate: a.actualReleaseDate,
+                  status: a.status,
+               },
+               today,
+            )
+         ) {
+            projectAllocations.set(a.projectId, (projectAllocations.get(a.projectId) ?? 0) + a.allocationPercentage);
+            totalAllocation += a.allocationPercentage;
+            effectiveCount++;
+         }
+      }
+
+      let status: BoardRow["status"];
+      if (totalAllocation === 0) status = "BENCH";
+      else if (totalAllocation < 100) status = "PARTIALLY_AVAILABLE";
+      else if (totalAllocation === 100) status = "FULLY_ALLOCATED";
+      else status = "OVERALLOCATED";
+
+      return {
+         userId: user.id,
+         fullName: user.fullName,
+         roleName: user.role?.name ?? null,
+         projectAllocations,
+         isShared: effectiveCount >= 2,
+         totalAllocation,
+         availableCapacity: Math.max(0, 100 - totalAllocation),
+         status,
+         leave: overlay.get(user.id) ?? { status: "AVAILABLE", upcoming: null },
+      };
+   });
+
+   return { rows, projects };
+}
+
+export async function getResourceDashboardStats(actor?: UserWithRole) {
+   const today = new Date();
+   const scopeUserIds = actor ? await getResourceScope(actor) : undefined;
+   const activeUsers = await prisma.user.findMany({
+      where: { isActive: true, ...(scopeUserIds ? { id: { in: scopeUserIds } } : {}) },
+      select: {
+         projectAssignments: {
+            where: { status: { not: "CANCELLED" } },
+         },
+      },
+   });
+
+   const totalResources = activeUsers.length;
+   let fullyAllocated = 0;
+   let partiallyAvailable = 0;
+   let bench = 0;
+   let overallocated = 0;
+
+   for (const user of activeUsers) {
+      const total = user.projectAssignments
+         .filter((a) =>
+            isAssignmentEffective(
+               {
+                  allocationPercentage: a.allocationPercentage,
+                  startDate: a.startDate,
+                  plannedReleaseDate: a.plannedReleaseDate,
+                  actualReleaseDate: a.actualReleaseDate,
+                  status: a.status,
+               },
+               today,
+            ),
+         )
+         .reduce((sum, a) => sum + a.allocationPercentage, 0);
+
+      if (total === 0) bench++;
+      else if (total < 100) partiallyAvailable++;
+      else if (total === 100) fullyAllocated++;
+      else overallocated++;
+   }
+
+   const upcomingReleases = await prisma.projectResourceAssignment.count({
+         where: {
+            ...(scopeUserIds ? { userId: { in: scopeUserIds } } : {}),
+         status: "RELEASE_SCHEDULED",
+         plannedReleaseDate: {
+            gte: today,
+            lte: new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000),
+         },
+      },
+   });
+
+   return { totalResources, fullyAllocated, partiallyAvailable, bench, overallocated, upcomingReleases };
+}
