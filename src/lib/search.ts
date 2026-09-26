@@ -6,6 +6,7 @@
  * Nothing here reads leave reasons, scores or any private field.
  */
 import "server-only";
+import { disciplineLabel } from "@/lib/discipline";
 import { prisma } from "@/lib/prisma";
 import type { UserWithRole } from "@/lib/auth";
 import { hasCapability, isSuperAdmin } from "@/lib/auth";
@@ -35,7 +36,7 @@ export async function searchEverything(actor: UserWithRole, raw: string | undefi
    const [people, projects, requests] = await Promise.all([
       prisma.user.findMany({
          where: { isActive: true, ...(wantsAll ? {} : { id: { in: scope } }), OR: [{ fullName: { contains: query } }, { username: { contains: query } }] },
-         select: { id: true, fullName: true, role: { select: { name: true } }, department: { select: { name: true } } },
+         select: { id: true, fullName: true, discipline: true, role: { select: { name: true } }, department: { select: { name: true } } },
          orderBy: { fullName: "asc" }, take: LIMIT,
       }),
       prisma.project.findMany({
@@ -49,7 +50,7 @@ export async function searchEverything(actor: UserWithRole, raw: string | undefi
    ]);
    return {
       query,
-      people: people.map((person) => ({ id: person.id, name: person.fullName, detail: [person.role?.name, person.department?.name].filter(Boolean).join(" · "), href: `/resources/${person.id}` })),
+      people: people.map((person) => ({ id: person.id, name: person.fullName, detail: [person.role?.name, disciplineLabel(person.discipline), person.department?.name].filter(Boolean).join(" · "), href: `/resources/${person.id}` })),
       projects: projects.map((project) => ({ id: project.id, name: project.name, detail: `${project.projectCode} · ${project.status.replace(/_/g, " ").toLowerCase()}`, href: `/resources/my-projects/${project.id}` })),
       requests: requests.map((request) => ({ id: request.id, name: `Request #${request.id} — ${request.project?.name ?? "project"}`, detail: `${request.requestedProjectRole ?? "resource"} · ${request.status.replace(/_/g, " ").toLowerCase()}`, href: manageRequests ? `/admin/resource-demand/${request.id}` : `/resources/requests/${request.id}` })),
    };

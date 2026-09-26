@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { DISCIPLINES, disciplineLabel } from "@/lib/discipline";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import Avatar from "@/components/ui/Avatar";
@@ -24,6 +25,7 @@ export interface UserRow {
   roleName: string | null;
   departmentId: number | null;
   departmentName: string | null;
+  discipline: string | null;
   reportsToId: number | null;
   reportsToName: string | null;
   adminRoleId: number | null;
@@ -80,6 +82,7 @@ export default function UsersListClient({
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("");
+  const [disciplineFilter, setDisciplineFilter] = useState("");
   const [statusTab, setStatusTab] = useState<StatusTab>("active");
 
   const roleOptionsPlain = roles.map((r) => ({ value: String(r.id), label: r.name }));
@@ -102,13 +105,14 @@ export default function UsersListClient({
       if (statusTab === "removed" && u.isActive) return false;
       if (roleFilter && String(u.roleId) !== roleFilter) return false;
       if (departmentFilter && String(u.departmentId) !== departmentFilter) return false;
+      if (disciplineFilter && u.discipline !== disciplineFilter) return false;
       if (q) {
         const haystack = `${u.fullName} ${u.username} ${u.email ?? ""}`.toLowerCase();
         if (!haystack.includes(q)) return false;
       }
       return true;
     });
-  }, [users, search, roleFilter, departmentFilter, statusTab]);
+  }, [users, search, roleFilter, departmentFilter, disciplineFilter, statusTab]);
 
   return (
     <div>
@@ -155,6 +159,13 @@ export default function UsersListClient({
           className="w-44"
           options={[{ value: "", label: "All departments" }, ...departmentOptions]}
         />
+        <SearchableSelect
+          value={disciplineFilter}
+          onChange={setDisciplineFilter}
+          placeholder="All disciplines"
+          className="w-44"
+          options={[{ value: "", label: "All disciplines" }, ...DISCIPLINES.map((d) => ({ value: d.value, label: d.label }))]}
+        />
       </div>
 
       <p className="mt-3 text-xs text-slate-400">
@@ -186,6 +197,7 @@ export default function UsersListClient({
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 text-sm text-slate-500">
                   <span>
                     {u.roleName ?? "Super Admin"}
+                    {u.discipline ? ` · ${disciplineLabel(u.discipline)}` : ""}
                     {" · "}
                     {u.departmentName ?? "—"}
                     {u.reportsToName && <> {" · Reported to "}{u.reportsToName}</>}
@@ -236,7 +248,20 @@ export default function UsersListClient({
                       <form id={formId} action={updateUserAction}>
                         <input type="hidden" name="userId" value={u.id} />
                       </form>
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                        <div>
+                          <label className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
+                            Discipline
+                          </label>
+                          <SearchableSelect
+                            form={formId}
+                            name="discipline"
+                            defaultValue={u.discipline ?? ""}
+                            emptyOptionLabel="(none)"
+                            options={DISCIPLINES.map((d) => ({ value: d.value, label: d.label }))}
+                            className="mt-1"
+                          />
+                        </div>
                         <div>
                           <label className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
                             Staff role

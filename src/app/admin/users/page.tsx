@@ -1,4 +1,5 @@
 import { requireAnyCapability, hasCapability } from "@/lib/auth";
+import { DISCIPLINES } from "@/lib/discipline";
 import { prisma } from "@/lib/prisma";
 import {
   createUserAction,
@@ -45,6 +46,7 @@ export default async function AdminUsersPage({
         isSuspended: true,
         roleId: true,
         departmentId: true,
+        discipline: true,
         reportsToId: true,
         adminRoleId: true,
       },
@@ -77,6 +79,7 @@ export default async function AdminUsersPage({
     roleId: u.roleId,
     roleName: u.roleId ? rolesById.get(u.roleId)?.name ?? null : null,
     departmentId: u.departmentId,
+    discipline: u.discipline,
     departmentName: u.departmentId ? departmentsById.get(u.departmentId)?.name ?? null : null,
     reportsToId: u.reportsToId,
     reportsToName: u.reportsToId ? usersById.get(u.reportsToId)?.fullName ?? null : null,
@@ -151,6 +154,7 @@ export default async function AdminUsersPage({
                 className="rounded-full border border-slate-200 px-3 py-1.5 text-sm"
               />
               <SearchableSelect name="roleId" placeholder="Staff role" options={roleOptionsForAdd} />
+              <SearchableSelect name="discipline" placeholder="Discipline" emptyOptionLabel="(none)" options={DISCIPLINES.map((d) => ({ value: d.value, label: d.label }))} />
               <SearchableSelect name="departmentId" placeholder="Department (optional)" options={departmentOptions} />
               <SearchableSelect
                 name="reportsToId"

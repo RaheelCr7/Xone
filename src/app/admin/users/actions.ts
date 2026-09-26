@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { parseDiscipline } from "@/lib/discipline";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireCapability, hashPassword, isSuperAdmin } from "@/lib/auth";
@@ -32,6 +33,7 @@ export async function createUserAction(formData: FormData) {
   const roleId = Number(formData.get("roleId"));
   const departmentIdRaw = formData.get("departmentId");
   const departmentId = departmentIdRaw ? Number(departmentIdRaw) : null;
+  const discipline = parseDiscipline(formData.get("discipline"));
   const reportsToIdRaw = formData.get("reportsToId");
   const reportsToId = reportsToIdRaw ? Number(reportsToIdRaw) : null;
 
@@ -63,6 +65,7 @@ export async function createUserAction(formData: FormData) {
         passwordHash,
         roleId: role.id,
         departmentId,
+        discipline,
         reportsToId: role.isTopOfHierarchy ? null : reportsToId,
         isAdmin: false,
       },
@@ -100,6 +103,7 @@ export async function updateUserAction(formData: FormData) {
   const roleId = Number(formData.get("roleId"));
   const departmentIdRaw = formData.get("departmentId");
   const departmentId = departmentIdRaw ? Number(departmentIdRaw) : null;
+  const discipline = parseDiscipline(formData.get("discipline"));
   const reportsToIdRaw = formData.get("reportsToId");
   const reportsToId = reportsToIdRaw ? Number(reportsToIdRaw) : null;
 
@@ -129,12 +133,13 @@ export async function updateUserAction(formData: FormData) {
       data: {
       roleId: role.id,
       departmentId,
+      discipline,
       reportsToId: role.isTopOfHierarchy ? null : reportsToId,
       },
     });
     await writeOperationalAudit(tx, {
       category: "ADMIN", actorId: admin.id, action: "USER_UPDATED", targetUserId: userId,
-      details: `Set staff role "${role.name}", department, and manager for ${target.fullName}.`,
+      details: `Set staff role "${role.name}", discipline, department, and manager for ${target.fullName}.`,
     });
   });
 
