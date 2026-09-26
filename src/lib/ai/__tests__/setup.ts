@@ -24,6 +24,7 @@ vi.mock("@/lib/prisma", () => ({
       leaveType: { findMany: vi.fn().mockResolvedValue([]), findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
       notification: { upsert: vi.fn(), create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn() },
       notificationSetting: { findUnique: vi.fn() },
+      notificationPreference: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn() },
       auditLog: { create: vi.fn() },
       aIInteraction: { create: vi.fn().mockResolvedValue({ id: 1 }), count: vi.fn().mockResolvedValue(0), updateMany: vi.fn() },
       $transaction: vi.fn(),

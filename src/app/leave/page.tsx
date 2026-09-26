@@ -3,6 +3,8 @@ import Card from "@/components/ui/Card";
 import SubmitButton from "@/components/ui/SubmitButton";
 import { getActiveLeaveTypes, getMyLeave } from "@/lib/leave/leaveQueries";
 import { formatCalendarDay, formatLeaveRange, localCalendarDay } from "@/lib/leave/leaveRules";
+import { getLeaveBalances, loadHolidaySet, workingWeekdays } from "@/lib/leave/leaveBalances";
+import { countWorkingDays } from "@/lib/leave/workingDays";
 import { cancelLeaveAction, submitLeaveAction } from "./actions";
 import { AvailabilityBadge, LeaveStatusBadge, rangeText } from "./LeaveBits";
 import Link from "next/link";
@@ -10,7 +12,11 @@ import Link from "next/link";
 export default async function MyLeavePage({ searchParams }: { searchParams: Promise<{ error?: string; submitted?: string; cancelled?: string }> }) {
    const user = await requireUser();
    const { error, submitted, cancelled } = await searchParams;
-   const [{ requests, availability }, types] = await Promise.all([getMyLeave(user), getActiveLeaveTypes()]);
+   const year = localCalendarDay().getUTCFullYear();
+   const [{ requests, availability }, types, balances] = await Promise.all([getMyLeave(user), getActiveLeaveTypes(), getLeaveBalances(user.id, year)]);
+   const weekdays = workingWeekdays();
+   const holidays = await loadHolidaySet(new Date(Date.UTC(year - 1, 0, 1)), new Date(Date.UTC(year + 2, 11, 31)));
+   const daysFor = (row: (typeof requests)[number]) => countWorkingDays(row, holidays, weekdays);
    const today = formatCalendarDay(localCalendarDay());
    const todayMs = localCalendarDay().getTime();
 
@@ -44,6 +50,24 @@ export default async function MyLeavePage({ searchParams }: { searchParams: Prom
                      : "No upcoming approved leave."}
                </p>
             </div>
+            </Card>
+
+            <Card className="lg:col-span-1" >
+               <div data-testid="leave-balances">
+                  <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">My {year} balance</h2>
+                  {balances.length === 0 ? <p className="mt-3 text-sm text-slate-500">No leave type has a yearly limit, so there is nothing to track.</p> : (
+                     <ul className="mt-3 space-y-3">
+                        {balances.map((balance) => (
+                           <li key={balance.leaveTypeId} className="text-sm">
+                              <div className="flex justify-between"><span className="font-medium text-[#16213e]">{balance.name}</span><span className="text-slate-500"><strong className="text-[#16213e]">{balance.left}</strong> of {balance.allowance} days left</span></div>
+                              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-sky-400" style={{ width: `${Math.min(100, ((balance.used + balance.pending) / Math.max(1, balance.allowance)) * 100)}%` }} /></div>
+                              <p className="mt-0.5 text-xs text-slate-400">{balance.used} used{balance.pending > 0 ? `, ${balance.pending} awaiting approval` : ""}</p>
+                           </li>
+                        ))}
+                     </ul>
+                  )}
+                  <p className="mt-3 text-xs text-slate-400">Weekends and company holidays are not counted.</p>
+               </div>
             </Card>
 
             <Card className="lg:col-span-2">
@@ -85,12 +109,13 @@ export default async function MyLeavePage({ searchParams }: { searchParams: Prom
                <div className="overflow-x-auto">
                   <table className="mt-3 w-full text-left text-sm" data-testid="my-leave-table">
                      <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">
-                        <tr><th className="px-5 py-3">Dates</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Approver</th><th className="px-5 py-3">Decision comment</th><th className="px-5 py-3" /></tr>
+                        <tr><th className="px-5 py-3">Dates</th><th className="px-5 py-3">Working days</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Approver</th><th className="px-5 py-3">Decision comment</th><th className="px-5 py-3" /></tr>
                      </thead>
                      <tbody>
                         {requests.map((row) => (
                            <tr key={row.id} className="border-b border-slate-50 last:border-0" data-testid={`leave-row-${row.id}`}>
                               <td className="px-5 py-3 text-[#16213e]">{rangeText(row)}</td>
+                              <td className="px-5 py-3 text-slate-600" data-testid={`leave-days-${row.id}`}>{daysFor(row)}</td>
                               <td className="px-5 py-3 text-slate-600">{row.leaveType}</td>
                               <td className="px-5 py-3"><LeaveStatusBadge status={row.status} /></td>
                               <td className="px-5 py-3 text-slate-500">{row.approverName ?? "—"}</td>

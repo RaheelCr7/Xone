@@ -10,6 +10,7 @@ import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import { overrideScoreAction } from "./actions";
 import type { Rating } from "@/generated/prisma/client";
+import NoAccess from "@/components/NoAccess";
 
 const OPTIONS: Rating[] = ["MET", "PARTIAL", "NOT_MET"];
 const STATUS_LABEL: Record<string, string> = { PENDING: "Pending approval", APPROVED: "Approved", REJECTED: "Changes requested" };
@@ -22,7 +23,7 @@ export default async function ScoreDetailPage({
    searchParams: Promise<{ error?: string; overridden?: string }>;
 }) {
    const user = await requireUser();
-   if (!hasCapability(user, "canManagePerformance")) return <div className="p-8 text-slate-500">You do not have access to this page.</div>;
+   if (!hasCapability(user, "canManagePerformance")) return <NoAccess />;
    const { scoreId } = await params;
    const { error, overridden } = await searchParams;
 

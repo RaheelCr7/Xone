@@ -10,12 +10,13 @@ import StatCard from "@/components/ui/StatCard";
 import { prisma } from "@/lib/prisma";
 import { getLeaveOverlay } from "@/lib/leave/resourceOverlay";
 import { formatDayShort } from "@/lib/leave/leaveRules";
+import NoAccess from "@/components/NoAccess";
 
 export default async function ResourceManagementHomePage() {
    const user = await requireUser();
    // Organization-wide cockpit: a Team Lead or Development Manager (canViewResources) sees their own resources elsewhere, not this.
    const canView = hasCapability(user, "canViewAllResources") || hasCapability(user, "canViewForecast");
-   if (!canView) return <div className="p-8 text-slate-500">You do not have access to this page.</div>;
+   if (!canView) return <NoAccess />;
 
    const [forecast, dashboardStats, demandStats, skillGaps] = await Promise.all([
       getFullForecast("30_DAYS"),

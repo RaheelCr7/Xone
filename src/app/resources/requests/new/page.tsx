@@ -4,6 +4,7 @@ import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import CancelButton from "@/components/ui/CancelButton";
 import { createResourceRequestAction } from "../actions";
+import NoAccess from "@/components/NoAccess";
 
 export default async function NewRequestPage({
    searchParams,
@@ -12,7 +13,7 @@ export default async function NewRequestPage({
 }) {
    const user = await requireUser();
    const canCreate = hasCapability(user, "canCreateRequest");
-   if (!canCreate) return <div className="p-8 text-slate-500">You do not have access to this page.</div>;
+   if (!canCreate) return <NoAccess />;
 
    const { error, projectId, teamId } = await searchParams;
 

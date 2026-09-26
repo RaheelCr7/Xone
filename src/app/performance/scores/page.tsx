@@ -6,13 +6,14 @@ import { listOwnershipProblems } from "@/lib/performance/scoringQueue";
 import { findCurrentReviewPeriod } from "@/lib/scoring";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
+import NoAccess from "@/components/NoAccess";
 
 const STATUS_LABEL: Record<string, string> = { PENDING: "Pending approval", APPROVED: "Approved", REJECTED: "Changes requested" };
 const STATUS_VARIANT: Record<string, "warning" | "success" | "danger"> = { PENDING: "warning", APPROVED: "success", REJECTED: "danger" };
 
 export default async function ScoreLedgerPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
    const user = await requireUser();
-   if (!hasCapability(user, "canManagePerformance")) return <div className="p-8 text-slate-500">You do not have access to this page.</div>;
+   if (!hasCapability(user, "canManagePerformance")) return <NoAccess />;
    const { period } = await searchParams;
    const periodId = Number(period) || undefined;
 

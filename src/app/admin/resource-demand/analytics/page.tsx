@@ -3,11 +3,12 @@ import { calculateDemandAging } from "@/lib/resourceForecast";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import StatCard from "@/components/ui/StatCard";
+import NoAccess from "@/components/NoAccess";
 
 export default async function DemandAnalyticsPage() {
    const user = await requireUser();
    const canView = hasCapability(user, "canViewDemandAnalytics") || hasCapability(user, "canViewUtilization");
-   if (!canView) return <div className="p-8 text-slate-500">You do not have access to this page.</div>;
+   if (!canView) return <NoAccess />;
 
    const today = new Date();
    today.setHours(0, 0, 0, 0);

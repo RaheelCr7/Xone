@@ -8,6 +8,7 @@ import Badge from "@/components/ui/Badge";
 import StatCard from "@/components/ui/StatCard";
 import Avatar from "@/components/ui/Avatar";
 import { LeaveOverlayBadge } from "@/app/leave/LeaveBits";
+import NoAccess from "@/components/NoAccess";
 
 const STATUS_VARIANT: Record<string, "success" | "warning" | "danger" | "neutral"> = {
    BENCH: "neutral",
@@ -19,7 +20,7 @@ const STATUS_VARIANT: Record<string, "success" | "warning" | "danger" | "neutral
 export default async function AllocationBoardPage() {
    const user = await requireUser();
    const canView = hasCapability(user, "canViewResources") || hasCapability(user, "canViewBench");
-   if (!canView) return <div className="p-8 text-slate-500">You do not have access to this page.</div>;
+   if (!canView) return <NoAccess />;
 
    const [{ rows, projects }, stats] = await Promise.all([
       getAllocationBoard(user),
@@ -28,7 +29,11 @@ export default async function AllocationBoardPage() {
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">Resource Allocation</h1>
+         <div className="flex flex-wrap items-start justify-between gap-2">
+            <h1 className="text-3xl font-bold text-[#16213e]">Resource Allocation</h1>
+            {/* A file download, not a page navigation. */}
+            <a href="/resources/export" download className="rounded-full bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200" data-testid="export-board">Export CSV</a>
+         </div>
          <p className="mt-1 text-sm text-slate-500">
             Current allocation across all active projects.
          </p>
@@ -42,7 +47,24 @@ export default async function AllocationBoardPage() {
             <StatCard tint="blue" label="Upcoming (30d)" value={stats.upcomingReleases} />
          </div>
 
-         <Card className="mt-6 overflow-x-auto p-0">
+         <div className="mt-6 space-y-3 md:hidden" data-testid="board-cards">
+            {rows.map((row) => (
+               <Card key={row.userId} className="p-4">
+                  <div className="flex items-start justify-between gap-2">
+                     <div className="min-w-0">
+                        <Link href={`/resources/${row.userId}`} className="font-medium text-sky-600">{row.fullName}</Link>
+                        <p className="text-xs text-slate-500">{row.roleName ?? "—"}{row.isShared ? " · Shared" : ""}</p>
+                     </div>
+                     <Badge variant={STATUS_VARIANT[row.status]}>{UTILIZATION_LABEL[row.status]}</Badge>
+                  </div>
+                  <p className="mt-2 text-sm text-slate-600">{row.totalAllocation}% allocated &middot; {row.availableCapacity}% available</p>
+                  <div className="mt-1.5"><LeaveOverlayBadge overlay={row.leave} /></div>
+               </Card>
+            ))}
+            {rows.length === 0 && <Card><p className="text-sm text-slate-500">No one is on the board yet.</p></Card>}
+         </div>
+
+         <Card className="mt-6 hidden overflow-x-auto p-0 md:block">
             <table className="w-full text-left text-sm">
                <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">
                   <tr>
@@ -88,7 +110,7 @@ export default async function AllocationBoardPage() {
                   {rows.length === 0 && (
                      <tr>
                         <td colSpan={7 + projects.length} className="px-5 py-8 text-center text-sm text-slate-400">
-                           No active resources.
+                           No one is on the board yet. People appear here once they are assigned to a project or fall inside your view.
                         </td>
                      </tr>
                   )}

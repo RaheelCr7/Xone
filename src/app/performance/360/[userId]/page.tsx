@@ -8,6 +8,7 @@ import StatCard from "@/components/ui/StatCard";
 import Avatar from "@/components/ui/Avatar";
 import Link from "next/link";
 import { available } from "@/lib/insights/availability";
+import NoAccess from "@/components/NoAccess";
 
 const TREND_LABEL: Record<string, string> = {
    improving: "↑ Improving",
@@ -33,6 +34,7 @@ export default async function Performance360Page({
       available(() => getAuthorizedUserSkills(currentUser, uid), "Skills could not be loaded."),
    ]);
    if (performanceResult.status === "UNAVAILABLE") return <div role="status" className="p-8 text-amber-800">{performanceResult.reason}</div>;
+   if (!performanceResult.data) return <NoAccess title="You can't view this person's performance" message="Performance details are private to the person, their scoring owner and people with the right permission." />;
    const perfSummary = performanceResult.data;
    const perfHistory = historyResult.status === "AVAILABLE" ? historyResult.data : [];
    const resourceCtx = resourceResult.status === "AVAILABLE" ? resourceResult.data : null;

@@ -105,7 +105,7 @@ export default async function SkillsPage({
                   {skills.length === 0 && (
                      <tr>
                         <td colSpan={4} className="px-5 py-8 text-center text-sm text-slate-400">
-                           No skills in catalog yet.
+                           No skills in the catalog yet. Add the skills you want to track using the form above.
                         </td>
                      </tr>
                   )}

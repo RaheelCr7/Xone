@@ -7,12 +7,13 @@ import SubmitButton from "@/components/ui/SubmitButton";
 import { getProjectReadiness } from "@/lib/project/readiness";
 import { canViewReadiness } from "@/lib/project/readinessAccess";
 import { backfillTeamLeadsAction } from "./actions";
+import NoAccess from "@/components/NoAccess";
 
 const ISSUE_LABEL = { MISSING_TEAM_LEAD: "No responsible Team Lead", TEAM_LEAD_INACTIVE: "Team Lead is inactive", TEAM_LEAD_NOT_ON_PROJECT: "Team Lead no longer leads this project" } as const;
 
 export default async function ProjectReadinessPage({ searchParams }: { searchParams: Promise<{ project?: string; error?: string; done?: string; skipped?: string; failed?: string }> }) {
    const user = await requireUser();
-   if (!canViewReadiness(user)) return <div className="p-8 text-slate-500">You do not have access to this page.</div>;
+   if (!canViewReadiness(user)) return <NoAccess />;
    const canEdit = hasCapability(user, "canEditAssignment");
    const sp = await searchParams;
    const filterId = Number(sp.project) > 0 ? Number(sp.project) : undefined;

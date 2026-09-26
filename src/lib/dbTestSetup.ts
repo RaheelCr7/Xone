@@ -8,3 +8,5 @@ if (!/\/xone_f[234]_[A-Za-z0-9_]+(\?|$)/.test(url)) {
 }
 process.env.DATABASE_URL = url;
 process.env.SESSION_SECRET = "f2-db-test-secret";
+// Leave tests use dates relative to "today"; count every weekday as working so they do not depend on the day they run.
+process.env.WORKING_DAYS = "1,2,3,4,5,6,7";

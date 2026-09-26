@@ -4,11 +4,12 @@ import { getAuthorizedPerformanceSummary } from "@/lib/performance/public";
 import Card from "@/components/ui/Card";
 import Avatar from "@/components/ui/Avatar";
 import WarningBadge from "@/components/WarningBadge";
+import NoAccess from "@/components/NoAccess";
 
 export default async function BenchPage() {
    const user = await requireUser();
    const canView = hasCapability(user, "canViewBench") || hasCapability(user, "canViewResources");
-   if (!canView) return <div className="p-8 text-slate-500">You do not have access to this page.</div>;
+   if (!canView) return <NoAccess />;
 
    const benchUsers = await getBenchUsers(user);
 

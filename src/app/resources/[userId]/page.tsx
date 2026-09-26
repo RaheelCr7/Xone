@@ -253,7 +253,7 @@ export default async function Resource360Page({ params }: { params: Promise<{ us
                      </tr>
                   ))}
                   {skills.length === 0 && (
-                     <tr><td colSpan={5} className="px-5 py-8 text-center text-sm text-slate-400">No skills recorded.</td></tr>
+                     <tr><td colSpan={5} className="px-5 py-8 text-center text-sm text-slate-400">No skills recorded yet. Skills make it possible to match this person to requests.</td></tr>
                   )}
                </tbody>
             </table>

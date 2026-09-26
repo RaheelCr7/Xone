@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { cancelLeave, decideLeave, LeaveError, submitLeave } from "@/lib/leave/leaveService";
+import { cancelLeave, decideLeave, LeaveError, reassignLeaveApprover, submitLeave } from "@/lib/leave/leaveService";
 import type { LeavePortionValue } from "@/lib/leave/leaveRules";
 
 const PORTIONS = ["FULL_DAY", "FIRST_HALF", "SECOND_HALF"];
@@ -48,4 +48,9 @@ export async function decideLeaveAction(formData: FormData) {
    const user = await requireUser();
    const decision = formData.get("decision") === "APPROVED" ? "APPROVED" : "REJECTED";
    await run("/leave/approvals", () => decideLeave(user, Number(formData.get("leaveRequestId")), decision, String(formData.get("comment") ?? "")), decision === "APPROVED" ? "approved" : "rejected");
+}
+
+export async function reassignLeaveAction(formData: FormData) {
+   const user = await requireUser();
+   await run("/leave/approvals", () => reassignLeaveApprover(user, Number(formData.get("leaveRequestId")), Number(formData.get("newApproverId"))), "reassigned");
 }

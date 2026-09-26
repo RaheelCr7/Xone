@@ -3,6 +3,7 @@ import { requireUser, hasCapability } from "@/lib/auth";
 import { getAllProjects } from "@/lib/resourceProjects";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
+import NoAccess from "@/components/NoAccess";
 
 const STATUS_VARIANT: Record<string, "success" | "warning" | "danger" | "neutral"> = {
    PLANNED: "neutral",
@@ -27,7 +28,7 @@ export default async function ProjectsPage({
 }) {
    const user = await requireUser();
    const canView = hasCapability(user, "canViewProjects") || hasCapability(user, "canCreateProjects");
-   if (!canView) return <div className="p-8 text-slate-500">You do not have access to this page.</div>;
+   if (!canView) return <NoAccess />;
 
    const { error, saved } = await searchParams;
    const projects = await getAllProjects();

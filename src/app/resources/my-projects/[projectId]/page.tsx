@@ -7,6 +7,7 @@ import Avatar from "@/components/ui/Avatar";
 import { getProjectReadiness } from "@/lib/project/readiness";
 import { getLeaveOverlay } from "@/lib/leave/resourceOverlay";
 import { LeaveOverlayBadge } from "@/app/leave/LeaveBits";
+import NoAccess from "@/components/NoAccess";
 
 const STATUS_LABEL: Record<string, string> = {
    PLANNED: "Planned",
@@ -19,7 +20,7 @@ export default async function ProjectViewPage({ params }: { params: Promise<{ pr
    const user = await requireUser();
    const { projectId } = await params;
    const view = await getProjectViewForActor(user, Number(projectId));
-   if (!view) return <div className="p-8 text-slate-500">Not found or access denied.</div>;
+   if (!view) return <NoAccess title="Page not found" message="This page doesn't exist, or you don't have access to it." />;
 
    const { scope, project, assignments } = view;
    const readiness = scope.selfOnly ? null : (await getProjectReadiness(project.id).catch(() => []))[0] ?? null;

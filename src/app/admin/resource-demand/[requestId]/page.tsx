@@ -11,6 +11,7 @@ import WarningBadge from "@/components/WarningBadge";
 import { startReviewAction, rejectRequestAction, proposeCandidateAction, allocateCandidateAction, rejectCandidateAction } from "../../../resources/requests/actions";
 import { scoreCandidatesForRequest } from "@/lib/resourceCandidateScoring";
 import { canProposeToRequest } from "@/lib/requestVisibility";
+import NoAccess from "@/components/NoAccess";
 
 const STATUS_VARIANT: Record<string, "success" | "warning" | "danger" | "neutral"> = {
    REQUESTED: "neutral",
@@ -46,7 +47,7 @@ export default async function RequestDetailPage({
    const canManage = hasCapability(user, "canManageRequests");
    const canView = hasCapability(user, "canViewAllRequests") || canManage;
 
-   if (!canView) return <div className="p-8 text-slate-500">You do not have access to this page.</div>;
+   if (!canView) return <NoAccess />;
 
    const { requestId } = await params;
    const reqId = Number(requestId);

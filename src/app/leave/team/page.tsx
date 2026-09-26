@@ -14,8 +14,13 @@ export default async function TeamLeavePage({ searchParams }: { searchParams: Pr
    const num = (value: string | undefined) => (value && Number.isInteger(Number(value)) && Number(value) > 0 ? Number(value) : undefined);
    const status = STATUSES.find((s) => s === q.status);
    const today = localCalendarDay();
-   const from = q.from ?? formatCalendarDay(today);
-   const to = q.to ?? formatCalendarDay(addCalendarDays(today, 30));
+   const view = q.view === "month" ? "month" : "list";
+   const monthKey = /^\d{4}-(0[1-9]|1[0-2])$/.test(q.month ?? "") ? (q.month as string) : formatCalendarDay(today).slice(0, 7);
+   const [monthYear, monthNumber] = monthKey.split("-").map(Number);
+   const monthStart = new Date(Date.UTC(monthYear, monthNumber - 1, 1));
+   const monthEnd = new Date(Date.UTC(monthYear, monthNumber, 0));
+   const from = view === "month" ? formatCalendarDay(monthStart) : (q.from ?? formatCalendarDay(today));
+   const to = view === "month" ? formatCalendarDay(monthEnd) : (q.to ?? formatCalendarDay(addCalendarDays(today, 30)));
 
    let error: string | null = null;
    let calendar: Awaited<ReturnType<typeof getLeaveCalendar>> | null = null;
@@ -70,12 +75,52 @@ export default async function TeamLeavePage({ searchParams }: { searchParams: Pr
 
          {error && <div role="alert" className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
 
-         {calendar && (
+         <div className="mt-4 flex flex-wrap items-center gap-2 text-sm" data-testid="leave-view-toggle">
+            <a href="/leave/team" className={`rounded-full px-3 py-1 ${view === "list" ? "bg-[#16213e] text-white" : "bg-slate-100 text-slate-600"}`}>List</a>
+            <a href="/leave/team?view=month" className={`rounded-full px-3 py-1 ${view === "month" ? "bg-[#16213e] text-white" : "bg-slate-100 text-slate-600"}`}>Month</a>
+            <a href={`/leave/team/export?${new URLSearchParams(Object.entries({ from, to, ...(q.projectId ? { projectId: q.projectId } : {}), ...(q.departmentId ? { departmentId: q.departmentId } : {}), ...(q.leaveTypeId ? { leaveTypeId: q.leaveTypeId } : {}), ...(q.status ? { status: q.status } : {}) })).toString()}`} className="ml-auto rounded-full bg-slate-100 px-3 py-1 text-slate-600 hover:bg-slate-200" data-testid="export-leave">Export CSV</a>
+            {view === "month" && (
+               <span className="ml-2 flex items-center gap-2">
+                  <a href={`/leave/team?view=month&month=${formatCalendarDay(new Date(Date.UTC(monthYear, monthNumber - 2, 1))).slice(0, 7)}`} className="text-sky-700">&larr;</a>
+                  <strong className="text-[#16213e]" data-testid="leave-month-label">{monthStart.toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}</strong>
+                  <a href={`/leave/team?view=month&month=${formatCalendarDay(new Date(Date.UTC(monthYear, monthNumber, 1))).slice(0, 7)}`} className="text-sky-700">&rarr;</a>
+               </span>
+            )}
+         </div>
+
+         {calendar && view === "month" && (
+            <Card className="mt-4 overflow-x-auto p-3">
+               <div className="grid min-w-[42rem] grid-cols-7 gap-px rounded-xl bg-slate-200 text-xs" data-testid="leave-month-grid">
+                  {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name) => <div key={name} className="bg-slate-50 px-2 py-1.5 font-medium text-slate-500">{name}</div>)}
+                  {Array.from({ length: ((monthStart.getUTCDay() + 6) % 7) }, (_, i) => <div key={`pad${i}`} className="min-h-[5rem] bg-slate-50" />)}
+                  {Array.from({ length: monthEnd.getUTCDate() }, (_, i) => {
+                     const day = new Date(Date.UTC(monthYear, monthNumber - 1, i + 1));
+                     const people = new Map<number, { name: string; status: LeaveStatusValue }>();
+                     for (const row of calendar!.rows) {
+                        if (row.status !== "APPROVED" && row.status !== "PENDING") continue;
+                        if (row.startDate.getTime() <= day.getTime() && row.endDate.getTime() >= day.getTime()) people.set(row.userId, { name: row.userName, status: row.status });
+                     }
+                     const list = [...people.values()];
+                     const isToday = day.getTime() === today.getTime();
+                     return (
+                        <div key={i} className={`min-h-[5rem] bg-white px-2 py-1.5 ${isToday ? "ring-2 ring-inset ring-sky-300" : ""}`} data-testid={`leave-day-${formatCalendarDay(day)}`}>
+                           <div className="text-slate-400">{i + 1}</div>
+                           {list.slice(0, 3).map((person) => <div key={person.name} className={`mt-0.5 truncate rounded px-1 ${person.status === "APPROVED" ? "bg-sky-100 text-sky-800" : "bg-amber-50 text-amber-700"}`} title={`${person.name} (${person.status.toLowerCase()})`}>{person.name}</div>)}
+                           {list.length > 3 && <div className="mt-0.5 text-slate-400">+{list.length - 3} more</div>}
+                        </div>
+                     );
+                  })}
+               </div>
+               <p className="mt-2 text-xs text-slate-400">Blue = approved, amber = waiting for approval.</p>
+            </Card>
+         )}
+
+         {calendar && view === "list" && (
             <>
                <p className="mt-6 text-sm text-slate-600" data-testid="on-leave-today">On leave today: <strong>{onLeaveToday.length === 0 ? "nobody in your view" : onLeaveToday.map((entry) => entry.name).join(", ")}</strong>
                   {partlyAwayToday.length > 0 && <span data-testid="partly-away-today"> &middot; Partly away (half day): <strong>{partlyAwayToday.map((entry) => entry.name).join(", ")}</strong></span>}</p>
                <Card className="mt-3 p-0">
-                  {calendar.rows.length === 0 ? <p className="px-5 py-4 text-sm text-slate-500" data-testid="team-leave-empty">No leave in this window.</p> : (
+                  {calendar.rows.length === 0 ? <p className="px-5 py-4 text-sm text-slate-500" data-testid="team-leave-empty">No leave in this window. Try a wider date range, or switch to the Month view.</p> : (
                      <div className="overflow-x-auto">
                         <table className="w-full text-left text-sm" data-testid="team-leave-table">
                            <thead className="border-b border-slate-100 text-xs uppercase text-slate-400"><tr><th className="px-5 py-3">Person</th><th className="px-5 py-3">Dates</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Status</th></tr></thead>

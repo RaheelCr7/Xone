@@ -7,6 +7,7 @@ import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import StatCard from "@/components/ui/StatCard";
 import Link from "next/link";
+import NoAccess from "@/components/NoAccess";
 
 export default async function WorkforcePerformancePage({
    searchParams,
@@ -23,7 +24,7 @@ export default async function WorkforcePerformancePage({
 }) {
    const user = await requireUser();
    const canView = hasCapability(user, "canViewPerformanceSummary") && (hasCapability(user, "canViewResources") || hasCapability(user, "canViewForecast"));
-   if (!canView) return <div className="p-8 text-slate-500">You do not have access to this page.</div>;
+   if (!canView) return <NoAccess />;
 
    const sp = await searchParams;
 

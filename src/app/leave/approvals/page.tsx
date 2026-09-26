@@ -1,14 +1,34 @@
-import { requireUser } from "@/lib/auth";
+import { requireUser, hasCapability } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import Card from "@/components/ui/Card";
 import SubmitButton from "@/components/ui/SubmitButton";
 import { getApprovalQueue } from "@/lib/leave/leaveQueries";
-import { decideLeaveAction } from "../actions";
+import { decideLeaveAction, reassignLeaveAction } from "../actions";
 import { LeaveStatusBadge, rangeText } from "../LeaveBits";
 
-export default async function LeaveApprovalsPage({ searchParams }: { searchParams: Promise<{ error?: string; approved?: string; rejected?: string }> }) {
+export default async function LeaveApprovalsPage({ searchParams }: { searchParams: Promise<{ error?: string; approved?: string; rejected?: string; reassigned?: string }> }) {
    const user = await requireUser();
-   const { error, approved, rejected } = await searchParams;
+   const { error, approved, rejected, reassigned } = await searchParams;
    const { pending, recent } = await getApprovalQueue(user);
+   const isLeaveAdmin = hasCapability(user, "canManageLeaveTypes");
+   const [candidates, stuck] = await Promise.all([
+      prisma.user.findMany({ where: { isActive: true, isSuspended: false, roleId: { not: null } }, select: { id: true, fullName: true }, orderBy: { fullName: "asc" }, take: 500 }),
+      isLeaveAdmin
+         ? prisma.leaveRequest.findMany({ where: { status: "PENDING", OR: [{ approverId: null }, { approver: { isActive: false } }, { approver: { isSuspended: true } }] }, include: { user: { select: { fullName: true, id: true } }, leaveType: { select: { name: true } }, approver: { select: { fullName: true } } }, orderBy: { startDate: "asc" }, take: 50 })
+         : Promise.resolve([]),
+   ]);
+   const handover = (requestId: number, requesterId: number) => (
+      <form action={reassignLeaveAction} className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
+         <input type="hidden" name="leaveRequestId" value={requestId} />
+         <label>Not the right person? Hand it to
+            <select name="newApproverId" required defaultValue="" className="ml-2 rounded-lg border border-slate-200 px-2 py-1 text-xs" data-testid={`handover-select-${requestId}`}>
+               <option value="" disabled>Choose approver…</option>
+               {candidates.filter((candidate) => candidate.id !== requesterId && candidate.id !== user.id).map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.fullName}</option>)}
+            </select>
+         </label>
+         <SubmitButton variant="outline" pendingLabel="Handing over…" data-testid={`handover-${requestId}`}>Hand over</SubmitButton>
+      </form>
+   );
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
@@ -17,6 +37,7 @@ export default async function LeaveApprovalsPage({ searchParams }: { searchParam
          {error && <div role="alert" className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700" data-testid="leave-error">{error}</div>}
          {approved && <div className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700" data-testid="leave-success">Leave approved.</div>}
          {rejected && <div className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700" data-testid="leave-success">Leave rejected.</div>}
+         {reassigned && <div className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700" data-testid="leave-success">Request handed to the new approver.</div>}
 
          <h2 className="mt-8 text-lg font-semibold text-[#16213e]">Waiting for you ({pending.length})</h2>
          {pending.length === 0 && <Card className="mt-3"><p className="text-sm text-slate-500" data-testid="no-pending-leave">Nothing is waiting for your decision.</p></Card>}
@@ -39,9 +60,26 @@ export default async function LeaveApprovalsPage({ searchParams }: { searchParam
                   <SubmitButton name="decision" value="APPROVED" data-testid={`approve-${row.id}`}>Approve</SubmitButton>
                   <SubmitButton name="decision" value="REJECTED" variant="danger" data-testid={`reject-${row.id}`}>Reject</SubmitButton>
                </form>
+               {handover(row.id, row.userId)}
             </div>
             </Card>
          ))}
+
+         {isLeaveAdmin && stuck.length > 0 && (
+            <>
+               <h2 className="mt-8 text-lg font-semibold text-[#16213e]">Stuck with an approver who is no longer active ({stuck.length})</h2>
+               <p className="text-xs text-slate-500">As a leave administrator you can hand these to a new approver.</p>
+               {stuck.map((row) => (
+                  <Card key={row.id} className="mt-3">
+                     <div data-testid={`stuck-${row.id}`}>
+                        <p className="font-semibold text-[#16213e]">{row.user.fullName}</p>
+                        <p className="text-sm text-slate-600">{row.leaveType.name} &middot; {rangeText(row)} &middot; approver: {row.approver?.fullName ?? "none"}</p>
+                        {handover(row.id, row.user.id)}
+                     </div>
+                  </Card>
+               ))}
+            </>
+         )}
 
          <h2 className="mt-8 text-lg font-semibold text-[#16213e]">Recently decided</h2>
          <Card className="mt-3 p-0">

@@ -5,15 +5,17 @@ import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import Avatar from "@/components/ui/Avatar";
 import Button from "@/components/ui/Button";
-import { updateProfileAction } from "./actions";
+import { updateProfileAction, saveNotificationPreferencesAction } from "./actions";
+import { getNotificationPreferences } from "@/lib/notificationPrefs";
 
 export default async function ProfilePage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; saved?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; prefs?: string }>;
 }) {
   const currentUser = await requireUser();
-  const { error, saved } = await searchParams;
+  const { error, saved, prefs } = await searchParams;
+  const preferences = await getNotificationPreferences(currentUser.id);
 
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: currentUser.id },
@@ -73,6 +75,40 @@ export default async function ProfilePage({
           </div>
 
           <Button type="submit">Save changes</Button>
+        </form>
+      </Card>
+
+      <Card className="mt-6">
+        <div data-testid="notification-prefs"></div>
+        <h2 className="text-lg font-semibold text-[#16213e]">Email notifications</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Choose which events email you. You still see every update in the bell inside XOne, and account-security emails are always sent.
+        </p>
+        {prefs === "saved" && (
+          <div className="mt-3 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">Notification preferences saved.</div>
+        )}
+        <form action={saveNotificationPreferencesAction} className="mt-4 space-y-3">
+          <label className="flex items-start gap-3 rounded-xl bg-slate-50 px-3 py-2 text-sm">
+            <input type="checkbox" name="digest" defaultChecked={preferences.digest} className="mt-1" data-testid="pref-digest" />
+            <span>
+              <span className="font-medium text-slate-700">Send me one weekly summary instead of individual emails</span>
+              <span className="block text-xs text-slate-500">Arrives Monday morning with the last 7 days of updates.</span>
+            </span>
+          </label>
+          <ul className="divide-y divide-slate-100">
+            {preferences.rows.map((row) => (
+              <li key={row.key}>
+                <label className="flex items-start gap-3 py-2 text-sm">
+                  <input type="checkbox" name="event" value={row.key} defaultChecked={row.emailEnabled} className="mt-1" data-testid={`pref-${row.key}`} />
+                  <span>
+                    <span className="font-medium text-slate-700">{row.label}</span>
+                    <span className="block text-xs text-slate-500">{row.description}</span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <Button type="submit">Save notification preferences</Button>
         </form>
       </Card>
     </div>

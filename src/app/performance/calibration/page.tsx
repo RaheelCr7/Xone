@@ -1,11 +1,12 @@
 import { requireUser, hasCapability } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import Card from "@/components/ui/Card";
+import NoAccess from "@/components/NoAccess";
 
 export default async function CalibrationPage() {
    const user = await requireUser();
    const canView = hasCapability(user, "canManagePerformance");
-   if (!canView) return <div className="p-8 text-slate-500">You do not have access to this page.</div>;
+   if (!canView) return <NoAccess />;
 
    // Use the most recent year for ordinary calibration; older reviews remain retained.
    const cutoff = new Date();

@@ -149,6 +149,16 @@ export default function SidebarShell({
             />
           </button>
 
+          <form action="/search" role="search" className="hidden min-w-0 max-w-xs flex-1 sm:block">
+            <input
+              name="q"
+              type="search"
+              placeholder="Search people, projects…"
+              aria-label="Search"
+              className="w-full rounded-full border border-slate-200 bg-slate-50 px-4 py-1.5 text-sm text-slate-700 placeholder:text-slate-400 focus:border-sky-400 focus:bg-white focus:outline-none"
+            />
+          </form>
+
           <div className="flex flex-1 items-center justify-end gap-1">
             {notificationUnavailable && <span role="status" className="text-xs text-amber-700">Notifications unavailable</span>}
             <NotificationBell notifications={notifications} unreadCount={unreadCount} />

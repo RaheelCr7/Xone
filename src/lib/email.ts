@@ -37,6 +37,21 @@ async function isRoleNotificationsEnabled(userId: number | null | undefined): Pr
   return user?.role?.notificationsEnabled ?? true;
 }
 
+/** Security/account emails are never muted or batched by personal preferences. */
+export const ALWAYS_IMMEDIATE_EVENTS: readonly NotificationEventKey[] = ["PASSWORD_RESET", "USER_CREATED"];
+
+/** Returns why a personal preference suppresses the immediate email, or null to send it now. */
+async function personalPreferenceBlock(userId: number | null | undefined, eventKey: NotificationEventKey): Promise<"muted" | "digest" | null> {
+  if (!userId || ALWAYS_IMMEDIATE_EVENTS.includes(eventKey)) return null;
+  const [pref, user] = await Promise.all([
+    prisma.notificationPreference.findUnique({ where: { userId_eventKey: { userId, eventKey } }, select: { emailEnabled: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { notificationDigest: true } }),
+  ]);
+  if (pref && !pref.emailEnabled) return "muted";
+  if (user?.notificationDigest) return "digest";
+  return null;
+}
+
 /**
  * Fire-and-forget notification. Never throws — a misconfigured or down mail
  * server (or a DB hiccup writing the in-app notification) should never
@@ -91,6 +106,7 @@ export async function notify(
       isRoleNotificationsEnabled(params.userId),
     ]);
     if (!eventEnabled || !roleEnabled) return;
+    if (await personalPreferenceBlock(params.userId, eventKey)) return;
   } catch (error) {
     console.error(`[email:${eventKey}] failed to check notification setting`, error);
     return;

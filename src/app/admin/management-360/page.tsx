@@ -6,11 +6,12 @@ import Badge from "@/components/ui/Badge";
 import StatCard from "@/components/ui/StatCard";
 import Link from "next/link";
 import { getOperationsSnapshot } from "@/lib/insights/operationsSnapshot";
+import NoAccess from "@/components/NoAccess";
 
 export default async function Management360Page() {
    const user = await requireUser();
    const canView = hasCapability(user, "canManagePerformance") && (hasCapability(user, "canViewForecast") || hasCapability(user, "canViewCapacity"));
-   if (!canView) return <div className="p-8 text-slate-500">You do not have access to this page.</div>;
+   if (!canView) return <NoAccess />;
 
    const [{ summary, attentionItems, departmentBreakdown, availability }, operations] = await Promise.all([getManagement360(user), getOperationsSnapshot()]);
 

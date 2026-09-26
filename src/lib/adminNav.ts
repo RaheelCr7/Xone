@@ -36,6 +36,7 @@ export const ADMIN_TABS: { href: string; label: string; capabilities: AdminCapab
       capabilities: ["canViewForecast", "canViewCapacity", "canViewDemandAnalytics"],
    },
    { href: "/admin/leave-types", label: "Leave types", capabilities: ["canManageLeaveTypes"] },
+   { href: "/admin/holidays", label: "Holidays", capabilities: ["canManageLeaveTypes"] },
    { href: "/admin/settings", label: "Settings", capabilities: ["canManageSettings"] },
    { href: "/admin/audit-log", label: "Audit log", capabilities: ["canViewAuditLog"] },
    { href: "/admin/ai-usage", label: "AI usage", capabilities: ["canViewAuditLog"] },

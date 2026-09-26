@@ -5,6 +5,8 @@ import Badge from "@/components/ui/Badge";
 import { getEmployeeHome } from "@/lib/insights/employeeHome";
 import { formatLeaveRange } from "@/lib/leave/leaveRules";
 import { AvailabilityBadge } from "@/app/leave/LeaveBits";
+import { hasCapability, isSuperAdmin } from "@/lib/auth";
+import { getSetupChecklist, type SetupStep } from "@/lib/insights/setupChecklist";
 
 const STATE_LABEL = { SINGLE: "On a project", SHARED: "Shared across projects", BENCH: "On the bench" } as const;
 const unavailable = (reason: string) => <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{reason}</p>;
@@ -12,11 +14,38 @@ const unavailable = (reason: string) => <p role="status" className="rounded-lg b
 export default async function HomePage() {
    const user = await requireUser();
    const home = await getEmployeeHome(user);
+   // Admin setup checklist: only for people who can act on it (Super Admin or project/assignment administrators).
+   const showChecklist = isSuperAdmin(user) || hasCapability(user, "canEditAssignment") || hasCapability(user, "canManageProjectTeams") || hasCapability(user, "canEditProjects");
+   let checklist: SetupStep[] | null = null;
+   if (showChecklist) checklist = await getSetupChecklist().catch(() => null);
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
          <h1 className="text-3xl font-bold text-[#16213e]">Welcome, {user.fullName.split(" ")[0]}</h1>
          <p className="mt-1 text-sm text-slate-500">Your work, availability and what needs you today. Details live in the linked pages.</p>
+
+         {checklist && checklist.some((step) => step.state !== "DONE") && (
+            <Card className="mt-6">
+               <div data-testid="setup-checklist">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                     <h2 className="text-lg font-semibold text-[#16213e]">Get XOne ready</h2>
+                     <span className="text-sm text-slate-500" data-testid="setup-progress">{checklist.filter((step) => step.state === "DONE").length} of {checklist.length} done</span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">Work through these in order. Each one links to where it is fixed.</p>
+                  <ol className="mt-3 divide-y divide-slate-100">
+                     {checklist.map((step, index) => (
+                        <li key={step.id} className="flex items-start gap-3 py-2.5 text-sm" data-testid={`setup-step-${step.id}`}>
+                           <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${step.state === "DONE" ? "bg-emerald-100 text-emerald-700" : step.state === "TODO" ? "bg-rose-100 text-rose-700" : "bg-amber-100 text-amber-700"}`}>{step.state === "DONE" ? "✓" : index + 1}</span>
+                           <div className="min-w-0 flex-1">
+                              <Link href={step.href} className={`font-medium ${step.state === "DONE" ? "text-slate-400 line-through" : "text-sky-700 hover:text-sky-900"}`}>{step.title}</Link>
+                              {step.state !== "DONE" && <p className="mt-0.5 text-slate-500">{step.detail}</p>}
+                           </div>
+                        </li>
+                     ))}
+                  </ol>
+               </div>
+            </Card>
+         )}
 
          <div className="mt-6 grid gap-6 lg:grid-cols-3">
             <Card className="lg:col-span-2">

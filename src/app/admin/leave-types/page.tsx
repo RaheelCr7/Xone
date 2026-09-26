@@ -20,12 +20,13 @@ export default async function LeaveTypesPage({ searchParams }: { searchParams: P
 
          <Card className="mt-6">
             <h2 className="text-lg font-semibold text-[#16213e]">Add a leave type</h2>
-            <form action={createLeaveTypeAction} className="mt-3 grid gap-3 sm:grid-cols-5">
+            <form action={createLeaveTypeAction} className="mt-3 grid gap-3 sm:grid-cols-6">
                <label className="text-sm text-slate-600">Code<input name="code" required className={input} placeholder="STUDY" /></label>
                <label className="text-sm text-slate-600 sm:col-span-2">Name<input name="name" required className={input} /></label>
                <label className="text-sm text-slate-600">Order<input name="displayOrder" type="number" min={0} defaultValue={100} className={input} /></label>
+               <label className="text-sm text-slate-600">Days per year<input name="annualAllowanceDays" type="number" min={0} max={366} className={input} placeholder="no limit" /></label>
                <label className="flex items-end gap-2 pb-2 text-sm text-slate-600"><input type="checkbox" name="paid" defaultChecked /> Paid</label>
-               <div className="sm:col-span-5"><SubmitButton pendingLabel="Adding…">Add leave type</SubmitButton></div>
+               <div className="sm:col-span-6"><SubmitButton pendingLabel="Adding…">Add leave type</SubmitButton></div>
             </form>
          </Card>
 
@@ -45,6 +46,7 @@ export default async function LeaveTypesPage({ searchParams }: { searchParams: P
                                  <input name="code" defaultValue={type.code} className="w-24 rounded-lg border border-slate-200 px-2 py-1 text-xs" />
                                  <input name="name" defaultValue={type.name} className="w-40 rounded-lg border border-slate-200 px-2 py-1 text-xs" />
                                  <input name="displayOrder" type="number" defaultValue={type.displayOrder} className="w-16 rounded-lg border border-slate-200 px-2 py-1 text-xs" />
+                                 <input name="annualAllowanceDays" type="number" min={0} max={366} defaultValue={type.annualAllowanceDays ?? ""} placeholder="days/yr" title="Working days per year (empty = no limit)" className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-xs" />
                                  <label className="text-xs text-slate-500"><input type="checkbox" name="paid" defaultChecked={type.paid} /> paid</label>
                                  <SubmitButton variant="outline">Save</SubmitButton>
                               </form>

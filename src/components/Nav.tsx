@@ -17,6 +17,7 @@ const ADMIN_ICONS: Record<string, string> = {
    "/admin/skills": "skills",
    "/admin/resource-forecast": "forecast",
    "/admin/leave-types": "calendar",
+   "/admin/holidays": "calendar",
    "/admin/ai-usage": "analytics",
    "/admin/project-readiness": "approvals",
    "/admin/settings": "cog",
@@ -105,6 +106,7 @@ export default async function Nav({ children }: { children: ReactNode }) {
   const resourceItems: SidebarGroup["items"] = [];
   adminTabs.filter((tab) => tab.href === "/admin/resource-management").forEach((tab) => resourceItems.push(toItem(tab)));
   if (canViewResources) resourceItems.push({ href: "/resources", label: "Allocation Board", icon: "allocation" });
+  if (canViewResources) resourceItems.push({ href: "/resources/timeline", label: "Timeline", icon: "calendar" });
   if (canViewBench) resourceItems.push({ href: "/resources/bench", label: "Bench", icon: "bench" });
   if (canCreateRequest) resourceItems.push({ href: "/resources/requests", label: "Resource requests", icon: "requests" });
   if (canViewResources) resourceItems.push({ href: "/resources/upcoming-releases", label: "Upcoming Releases", icon: "calendar", badge: upcomingReleaseCount !== null && upcomingReleaseCount > 0 ? upcomingReleaseCount : undefined });

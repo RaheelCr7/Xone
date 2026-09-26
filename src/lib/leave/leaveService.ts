@@ -11,9 +11,11 @@ import { notify } from "@/lib/email";
 import type { Prisma } from "@/generated/prisma/client";
 import {
    assertLeaveTransition, EFFECTIVE_LEAVE_STATUSES, formatCalendarDay, formatLeaveRange, intervalsOverlap, LeaveRuleError,
-   localCalendarDay, normalizeLeaveInterval, type LeavePortionValue,
+   localCalendarDay, normalizeLeaveInterval, parseCalendarDay, type LeavePortionValue,
 } from "@/lib/leave/leaveRules";
 import { canDecideLeave, decideLeaveApprover } from "@/lib/leave/approverCore";
+import { checkAllowance, countWorkingDays, yearRange } from "@/lib/leave/workingDays";
+import { getLeaveBalances, loadHolidaySet, workingWeekdays } from "@/lib/leave/leaveBalances";
 
 export class LeaveError extends Error {}
 
@@ -77,6 +79,21 @@ export async function submitLeave(actor: UserWithRole, input: SubmitLeaveInput):
          });
          if (existing.some((other) => intervalsOverlap(interval, other))) {
             throw new LeaveError("You already have pending or approved leave that overlaps these dates.");
+         }
+
+         // Working days: a request that only covers weekends/holidays costs nothing and is refused; types with an annual
+         // allowance are checked per calendar year (the lock above serializes this person's requests, so it cannot be raced).
+         const holidays = await loadHolidaySet(new Date(Date.UTC(interval.startDate.getUTCFullYear(), 0, 1)), new Date(Date.UTC(interval.endDate.getUTCFullYear(), 11, 31)));
+         const weekdays = workingWeekdays();
+         if (countWorkingDays(interval, holidays, weekdays) === 0) throw new LeaveError("Those dates fall on weekends or company holidays, so there is nothing to request.");
+         if (type.annualAllowanceDays != null) {
+            for (let year = interval.startDate.getUTCFullYear(); year <= interval.endDate.getUTCFullYear(); year++) {
+               const requested = countWorkingDays(interval, holidays, weekdays, yearRange(year));
+               if (requested === 0) continue;
+               const balance = (await getLeaveBalances(actor.id, year, tx)).find((row) => row.leaveTypeId === type.id);
+               const check = checkAllowance({ allowance: type.annualAllowanceDays, used: balance?.used ?? 0, pending: balance?.pending ?? 0, requested, year, typeName: type.name });
+               if (!check.ok) throw new LeaveError(check.message ?? "This request exceeds your allowance.");
+            }
          }
 
          const request = await tx.leaveRequest.create({
@@ -170,7 +187,7 @@ export async function cancelLeave(actor: UserWithRole, leaveRequestId: number): 
 
 // ─── Leave types (admin) ───
 
-export interface LeaveTypeInput { code: string; name: string; paid: boolean; displayOrder: number }
+export interface LeaveTypeInput { code: string; name: string; paid: boolean; displayOrder: number; annualAllowanceDays?: number | null }
 
 function validateType(input: LeaveTypeInput): LeaveTypeInput {
    const code = input.code.trim().toUpperCase();
@@ -178,7 +195,9 @@ function validateType(input: LeaveTypeInput): LeaveTypeInput {
    if (!/^[A-Z][A-Z0-9_]{1,31}$/.test(code)) throw new LeaveError("Code must be 2–32 characters: capital letters, digits or underscores, starting with a letter.");
    if (name.length < 2 || name.length > 80) throw new LeaveError("Name must be 2–80 characters.");
    if (!Number.isInteger(input.displayOrder) || input.displayOrder < 0 || input.displayOrder > 9999) throw new LeaveError("Display order must be a whole number from 0 to 9999.");
-   return { code, name, paid: input.paid, displayOrder: input.displayOrder };
+   const allowance = input.annualAllowanceDays ?? null;
+   if (allowance !== null && (!Number.isInteger(allowance) || allowance < 0 || allowance > 366)) throw new LeaveError("The annual allowance must be a whole number of working days from 0 to 366, or empty for no limit.");
+   return { code, name, paid: input.paid, displayOrder: input.displayOrder, annualAllowanceDays: allowance };
 }
 
 const requireTypeAdmin = (actor: UserWithRole) => {
@@ -223,6 +242,72 @@ export async function setLeaveTypeActive(actor: UserWithRole, id: number, active
       if (before.active === active) return;
       await tx.leaveType.update({ where: { id }, data: { active } });
       await writeOperationalAudit(tx, { category: "ADMIN", actorId: actor.id, action: active ? "LEAVE_TYPE_ACTIVATED" : "LEAVE_TYPE_DEACTIVATED", details: `Leave type ${before.code} (${before.name}) ${active ? "activated" : "deactivated"}.` });
+   });
+}
+
+// ─── Company holidays (admin) ───
+
+export async function addHoliday(actor: UserWithRole, input: { date: string; name: string }): Promise<void> {
+   requireTypeAdmin(actor);
+   const date = wrapRule(() => parseCalendarDay(input.date));
+   const name = input.name.trim();
+   if (name.length < 2 || name.length > 80) throw new LeaveError("Give the holiday a name of 2–80 characters.");
+   try {
+      await prisma.$transaction(async (tx) => {
+         await tx.holiday.create({ data: { date, name } });
+         await writeOperationalAudit(tx, { category: "ADMIN", actorId: actor.id, action: "HOLIDAY_ADDED", details: `Holiday "${name}" on ${formatCalendarDay(date)} added.` });
+      });
+   } catch (error) {
+      if (typeof error === "object" && error !== null && (error as { code?: string }).code === "P2002") throw new LeaveError("That date is already a holiday.");
+      throw error;
+   }
+}
+
+export async function removeHoliday(actor: UserWithRole, id: number): Promise<void> {
+   requireTypeAdmin(actor);
+   await prisma.$transaction(async (tx) => {
+      const holiday = await tx.holiday.findUnique({ where: { id } });
+      if (!holiday) throw new LeaveError("Holiday not found.");
+      await tx.holiday.delete({ where: { id } });
+      await writeOperationalAudit(tx, { category: "ADMIN", actorId: actor.id, action: "HOLIDAY_REMOVED", details: `Holiday "${holiday.name}" on ${formatCalendarDay(holiday.date)} removed.` });
+   });
+}
+
+function wrapRule<T>(fn: () => T): T {
+   try { return fn(); } catch (error) { if (error instanceof LeaveRuleError) throw new LeaveError(error.message); throw error; }
+}
+
+// ─── Approver handover ───
+
+/**
+ * Hands a PENDING request to another approver. Allowed for the current approver (delegating) and for a leave
+ * administrator (when the approver is away or has left). The new approver must be active and never the requester.
+ */
+export async function reassignLeaveApprover(actor: UserWithRole, leaveRequestId: number, newApproverId: number): Promise<void> {
+   const done = await wrap(() => prisma.$transaction(async (tx) => {
+      await lockRow(tx, "LeaveRequest", leaveRequestId);
+      const request = await tx.leaveRequest.findUnique({ where: { id: leaveRequestId }, include: { leaveType: { select: { name: true } }, user: { select: { fullName: true } } } });
+      if (!request) throw new LeaveError("Leave request not found.");
+      const isAdmin = hasCapability(actor, "canManageLeaveTypes");
+      if (!isAdmin && request.approverId !== actor.id) throw new LeaveError("Only the current approver or a leave administrator can hand this request to someone else.");
+      if (request.status !== "PENDING") throw new LeaveError("Only a pending request can be reassigned.");
+      if (newApproverId === request.userId) throw new LeaveError("A person cannot approve their own leave.");
+      if (newApproverId === request.approverId) throw new LeaveError("That person is already the approver.");
+      const next = await tx.user.findUnique({ where: { id: newApproverId }, select: { id: true, fullName: true, email: true, isActive: true, isSuspended: true } });
+      if (!next || !next.isActive || next.isSuspended) throw new LeaveError("Choose an active user as the new approver.");
+      const guarded = await tx.leaveRequest.updateMany({ where: { id: request.id, status: "PENDING", approverId: request.approverId }, data: { approverId: next.id, approverSource: "REASSIGNED" } });
+      if (guarded.count !== 1) throw new LeaveError("This request was just decided or reassigned. Refresh and try again.");
+      await writeOperationalAudit(tx, {
+         category: "ADMIN", actorId: actor.id, action: "LEAVE_APPROVER_REASSIGNED", targetUserId: request.userId,
+         details: `Leave request #${request.id} (${request.leaveType.name}) ${formatLeaveRange(request)}: approver #${request.approverId ?? "none"} -> #${next.id}.`,
+      });
+      return { next, name: request.user.fullName, typeName: request.leaveType.name, range: formatLeaveRange(request) };
+   }, { isolationLevel: "Serializable" }));
+   await notify("LEAVE_REQUESTED", {
+      userId: done.next.id, to: done.next.email,
+      subject: `Leave request from ${done.name}`,
+      text: `${done.name} requested ${done.typeName}: ${done.range}. It was handed to you for a decision.`,
+      link: "/leave/approvals", idempotencyKey: `leave-reassigned:${leaveRequestId}:${done.next.id}`,
    });
 }
 

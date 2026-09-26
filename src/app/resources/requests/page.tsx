@@ -100,7 +100,7 @@ export default async function MyRequestsPage({
                   {requests.length === 0 && (
                      <tr>
                         <td colSpan={10} className="px-5 py-8 text-center text-sm text-slate-400">
-                           No resource requests yet.
+                           No resource requests yet. Raise one when a project needs another person; the resource team will pick it up.
                         </td>
                      </tr>
                   )}

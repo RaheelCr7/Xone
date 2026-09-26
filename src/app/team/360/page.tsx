@@ -8,11 +8,12 @@ import StatCard from "@/components/ui/StatCard";
 import Link from "next/link";
 import { findCurrentReviewPeriod } from "@/lib/scoring";
 import { getScoringWork } from "@/lib/performance/scoringQueue";
+import NoAccess from "@/components/NoAccess";
 
 export default async function TeamLead360Page() {
    const user = await requireUser();
    const canView = hasCapability(user, "canViewResources") || hasCapability(user, "canCreateRequest");
-   if (!canView) return <div className="p-8 text-slate-500">You do not have access to this page.</div>;
+   if (!canView) return <NoAccess />;
 
    const { summary, attentionItems, availability } = await getTeamLead360(user as any);
    // Scoring due follows F2 scoring ownership (not team membership); unavailable is shown as such, never as zero.
@@ -90,7 +91,22 @@ export default async function TeamLead360Page() {
             </div>
          )}
 
-         <Card className="mt-6 overflow-x-auto p-0">
+         <div className="mt-6 space-y-3 md:hidden" data-testid="tl360-cards">
+            {summary.members.map((member) => (
+               <Card key={member.userId} className="p-4">
+                  <div className="flex items-start justify-between gap-2">
+                     <Link href={`/resources/${member.userId}`} className="font-medium text-sky-600">{member.fullName}</Link>
+                     <LeaveOverlayBadge overlay={member.leave} />
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">{member.currentProjects.map((project) => `${project.name} (${project.allocation}%)`).join(", ") || "No current project"}</p>
+                  <p className="mt-1 text-sm text-slate-600">{member.totalAllocation}% allocated &middot; {member.availableCapacity}% available{member.upcomingRelease ? ` · release ${member.upcomingRelease.date.toLocaleDateString()}` : ""}</p>
+                  {member.attentionFlags.length > 0 && <div className="mt-1.5 flex flex-wrap gap-1">{member.attentionFlags.map((flag) => <Badge key={flag} variant="warning" className="!text-[10px]">{flag}</Badge>)}</div>}
+               </Card>
+            ))}
+            {summary.members.length === 0 && <Card><p className="text-sm text-slate-500">No team members yet. People appear here when they are assigned to a team you lead.</p></Card>}
+         </div>
+
+         <Card className="mt-6 hidden overflow-x-auto p-0 md:block">
             <h2 className="px-5 pt-4 text-sm font-semibold text-[#16213e]">Team Members</h2>
             <table className="w-full text-left text-sm">
                <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">

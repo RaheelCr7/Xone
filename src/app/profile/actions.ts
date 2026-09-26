@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { writeOperationalAudit } from "@/lib/auditLog";
+import { saveNotificationPreferences } from "@/lib/notificationPrefs";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
@@ -63,4 +64,13 @@ export async function updateProfileAction(formData: FormData) {
   revalidatePath("/profile");
   revalidatePath("/", "layout");
   redirect("/profile?saved=1");
+}
+
+export async function saveNotificationPreferencesAction(formData: FormData) {
+  const user = await requireUser();
+  const enabled = formData.getAll("event").map(String);
+  const digest = formData.get("digest") === "on";
+  await saveNotificationPreferences(user.id, enabled, digest);
+  revalidatePath("/profile");
+  redirect("/profile?prefs=saved");
 }

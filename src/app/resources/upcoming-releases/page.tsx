@@ -5,11 +5,12 @@ import { getResourceScope } from "@/lib/authorization";
 import Card from "@/components/ui/Card";
 import Avatar from "@/components/ui/Avatar";
 import Badge from "@/components/ui/Badge";
+import NoAccess from "@/components/NoAccess";
 
 export default async function UpcomingReleasesPage() {
    const user = await requireUser();
    const canView = hasCapability(user, "canViewResources") || hasCapability(user, "canViewBench");
-   if (!canView) return <div className="p-8 text-slate-500">You do not have access to this page.</div>;
+   if (!canView) return <NoAccess />;
 
    const ranges = [7, 30, 60, 90];
    const scope = new Set(await getResourceScope(user));

@@ -103,6 +103,7 @@ export default async function AuditLogPage({
         ))}
       </div>
 
+      <div className="mt-3 text-right"><a href={`/admin/audit-log/export?tab=${category.toLowerCase()}`} className="rounded-full bg-slate-100 px-4 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-200" data-testid="export-audit">Export CSV</a></div>
       <Card className="mt-4 overflow-x-auto p-0">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">

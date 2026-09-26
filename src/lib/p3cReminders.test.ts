@@ -35,10 +35,21 @@ describe("P3C reminder frequency and identity", () => {
     }
   });
 
-  it("does not send an unscored reminder before the period deadline", async () => {
-    vi.mocked(findCurrentReviewPeriod).mockResolvedValue({ id: 44, label: "Quarterly review", status: "SCORING", scoringDeadline: new Date("2026-09-23T13:00:00.000Z") } as never);
+  it("does not send an unscored reminder while the deadline is more than 48 hours away", async () => {
+    vi.mocked(findCurrentReviewPeriod).mockResolvedValue({ id: 44, label: "Quarterly review", status: "SCORING", scoringDeadline: new Date("2026-09-30T13:00:00.000Z") } as never);
     await sendReminders();
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("sends one grouped 'due soon' heads-up per owner inside the 48 hours before the deadline, with its own key", async () => {
+    vi.mocked(findCurrentReviewPeriod).mockResolvedValue({ id: 44, label: "Quarterly review", status: "SCORING", scoringDeadline: new Date("2026-09-24T13:00:00.000Z") } as never);
+    vi.mocked(getUnscoredWorkByOwner).mockResolvedValue([{ ownerId: 11, email: null, fullNames: ["Ann", "Bob"] }] as never);
+    await sendReminders();
+    const calls = vi.mocked(notify).mock.calls.filter(([event]) => event === "REMINDER_UNSCORED_TEAM");
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1]).toMatchObject({ userId: 11, idempotencyKey: "reminder:unscored:44:11:2026-09-24:soon" });
+    expect(calls[0][1].subject).toContain("due soon");
+    expect(calls[0][1].text).toContain("Ann, Bob");
   });
 
   it("routes stale approval to the current approver with a stable score key", async () => {

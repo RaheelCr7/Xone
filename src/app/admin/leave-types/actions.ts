@@ -15,6 +15,7 @@ async function run(work: () => Promise<void>, flag: string): Promise<never> {
 const fields = (formData: FormData) => ({
    code: String(formData.get("code") ?? ""), name: String(formData.get("name") ?? ""),
    paid: formData.get("paid") === "on" || formData.get("paid") === "true", displayOrder: Number(formData.get("displayOrder") ?? 0),
+   annualAllowanceDays: String(formData.get("annualAllowanceDays") ?? "").trim() === "" ? null : Number(formData.get("annualAllowanceDays")),
 });
 
 export async function createLeaveTypeAction(formData: FormData) {

@@ -21,6 +21,7 @@ import {
    confirmRevisionAction,
    cancelTransferAction,
 } from "./actions";
+import NoAccess from "@/components/NoAccess";
 
 const STATUS_VARIANT: Record<string, "success" | "warning" | "danger" | "neutral"> = {
    PLANNED: "neutral",
@@ -67,7 +68,7 @@ export default async function ProjectDetailPage({
    const canMove = canAssign && canScheduleRelease;
 
    const project = await getProjectById(pid);
-   if (!project || !canView) return <div className="p-8 text-slate-500">Not found or access denied.</div>;
+   if (!project || !canView) return <NoAccess title="Page not found" message="This page doesn't exist, or you don't have access to it." />;
 
    const sp = await searchParams;
    const allocationConfirmation = sp.confirmAllocation ? readAllocationConfirmation(sp.confirmationToken) : null;

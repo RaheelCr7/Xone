@@ -2,11 +2,12 @@ import { requireUser, hasCapability } from "@/lib/auth";
 import { getSkillsMatrix } from "@/lib/resourceCandidateScoring";
 import { PROFICIENCY_LABEL } from "@/lib/resourceSkillMatch";
 import Card from "@/components/ui/Card";
+import NoAccess from "@/components/NoAccess";
 
 export default async function SkillsMatrixPage() {
    const user = await requireUser();
    const canView = hasCapability(user, "canViewSkillsMatrix") || hasCapability(user, "canManageSkills");
-   if (!canView) return <div className="p-8 text-slate-500">You do not have access to this page.</div>;
+   if (!canView) return <NoAccess />;
 
    const { skills, users } = await getSkillsMatrix();
 

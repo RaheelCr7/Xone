@@ -5,6 +5,7 @@ import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import StatCard from "@/components/ui/StatCard";
 import Avatar from "@/components/ui/Avatar";
+import NoAccess from "@/components/NoAccess";
 
 const HORIZONS: { value: ForecastHorizon; label: string }[] = [
    { value: "TODAY", label: "Today" },
@@ -21,7 +22,7 @@ export default async function ResourceForecastPage({
 }) {
    const user = await requireUser();
    const canView = hasCapability(user, "canViewForecast") || hasCapability(user, "canViewCapacity");
-   if (!canView) return <div className="p-8 text-slate-500">You do not have access to this page.</div>;
+   if (!canView) return <NoAccess />;
 
    const { horizon } = await searchParams;
    const selectedHorizon = ((horizon?.toUpperCase() as ForecastHorizon) || "30_DAYS");

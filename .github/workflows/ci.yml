@@ -1,0 +1,47 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: xone_f4_ci
+          MYSQL_USER: kpi_app
+          MYSQL_PASSWORD: kpi_app_ci_pw
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DATABASE_URL: mysql://kpi_app:kpi_app_ci_pw@127.0.0.1:3306/xone_f4_ci
+      XONE_DB_TEST_URL: mysql://kpi_app:kpi_app_ci_pw@127.0.0.1:3306/xone_f4_ci
+      SESSION_SECRET: ci-only-session-secret-not-used-anywhere-else-0123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Grant test user schema rights
+        run: mysql -h 127.0.0.1 -uroot -proot -e "GRANT ALL ON *.* TO 'kpi_app'@'%'; FLUSH PRIVILEGES;"
+      - run: npx prisma generate
+      - run: npx prisma validate
+      - run: npx prisma migrate deploy
+      - name: Type check
+        run: npx tsc --noEmit --incremental false
+      - name: Type check tests
+        run: npx tsc -p tsconfig.test.json --noEmit
+      - run: npm run lint
+      - name: Unit tests
+        run: npm test
+      - name: Real-MySQL tests
+        run: npm run test:db
+      - name: Build
+        run: npm run build

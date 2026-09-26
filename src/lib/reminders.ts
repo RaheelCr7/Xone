@@ -7,6 +7,7 @@ import { getUnscoredWorkByOwner } from "@/lib/performance/scoringQueue";
 
 const STALE_APPROVAL_DAYS = 3;
 const STALE_CONCERN_DAYS = 3;
+const DUE_SOON_HOURS = 48;
 
 export interface ReminderSummary {
   unscoredTeamReminders: number;
@@ -23,17 +24,28 @@ export async function sendReminders(): Promise<ReminderSummary> {
   const reviewPeriod = await findCurrentReviewPeriod(now);
 
   let unscoredTeamReminders = 0;
-  if (reviewPeriod && (reviewPeriod.status === "OPEN" || reviewPeriod.status === "SCORING") && (!reviewPeriod.scoringDeadline || now >= reviewPeriod.scoringDeadline)) {
+  const scoringOpen = reviewPeriod && (reviewPeriod.status === "OPEN" || reviewPeriod.status === "SCORING");
+  const deadline = reviewPeriod?.scoringDeadline ?? null;
+  const pastDeadline = !deadline || now >= deadline;
+  const dueSoon = !!deadline && now < deadline && deadline.getTime() - now.getTime() <= DUE_SOON_HOURS * 60 * 60 * 1000;
+  if (reviewPeriod && scoringOpen && (pastDeadline || dueSoon)) {
     // F2: the reminder goes to the dynamic scoring owner (Team Lead for one project, Head of Delivery for a
     // shared resource, or the stored owner of a review sent back), never to a generic manager.
+    // One message per owner (grouped names). Before the deadline it is a heads-up with its own idempotency key.
     for (const owner of await getUnscoredWorkByOwner(reviewPeriod)) {
+      const count = owner.fullNames.length;
+      const people = `${count} ${count > 1 ? "people" : "person"}`;
       await notify("REMINDER_UNSCORED_TEAM", {
         userId: owner.ownerId,
         to: owner.email,
-        subject: `Reminder: ${owner.fullNames.length} ${owner.fullNames.length > 1 ? "people" : "person"} not yet scored for ${reviewPeriod.label}`,
-        text: `You own the ${reviewPeriod.label} score for: ${owner.fullNames.join(", ")}.`,
+        subject: dueSoon
+          ? `Scoring due soon: ${people} still to score for ${reviewPeriod.label}`
+          : `Reminder: ${people} not yet scored for ${reviewPeriod.label}`,
+        text: dueSoon
+          ? `Scoring for ${reviewPeriod.label} closes on ${deadline!.toLocaleDateString()}. You still need to score: ${owner.fullNames.join(", ")}.`
+          : `You own the ${reviewPeriod.label} score for: ${owner.fullNames.join(", ")}.`,
         link: "/team",
-        idempotencyKey: `reminder:unscored:${reviewPeriod.id}:${owner.ownerId}:${reviewPeriod.scoringDeadline?.toISOString().slice(0, 10) ?? "open"}`,
+        idempotencyKey: `reminder:unscored:${reviewPeriod.id}:${owner.ownerId}:${deadline?.toISOString().slice(0, 10) ?? "open"}${dueSoon ? ":soon" : ""}`,
       });
       unscoredTeamReminders++;
     }

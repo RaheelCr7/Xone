@@ -4,6 +4,7 @@ import { getAllRequests, REQUEST_STATUS_LABEL, REQUEST_PRIORITY_LABEL, getDemand
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import StatCard from "@/components/ui/StatCard";
+import NoAccess from "@/components/NoAccess";
 
 const STATUS_VARIANT: Record<string, "success" | "warning" | "danger" | "neutral"> = {
    REQUESTED: "neutral",
@@ -24,7 +25,7 @@ const PRIORITY_VARIANT: Record<string, "success" | "warning" | "danger" | "neutr
 export default async function ResourceDemandPage() {
    const user = await requireUser();
    const canView = hasCapability(user, "canViewAllRequests") || hasCapability(user, "canManageRequests");
-   if (!canView) return <div className="p-8 text-slate-500">You do not have access to this page.</div>;
+   if (!canView) return <NoAccess />;
 
    const [requests, stats] = await Promise.all([getAllRequests(), getDemandStats()]);
 
@@ -98,7 +99,7 @@ export default async function ResourceDemandPage() {
                   {requests.length === 0 && (
                      <tr>
                         <td colSpan={12} className="px-5 py-8 text-center text-sm text-slate-400">
-                           No resource requests yet.
+                           No resource requests yet. New requests from Team Leads will appear here for review.
                         </td>
                      </tr>
                   )}

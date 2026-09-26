@@ -5,6 +5,7 @@ import { resolveReviewPeriod } from "@/lib/scoring";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import Avatar from "@/components/ui/Avatar";
+import NoAccess from "@/components/NoAccess";
 
 const STATUS_LABEL: Record<string, string> = {
   PENDING: "Pending approval",
@@ -22,7 +23,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const user = await requireUser();
   const { error } = await searchParams;
   if (!hasCapability(user, "canViewPerformanceDetail")) {
-    return <div className="p-8 text-slate-500">You do not have access to this page.</div>;
+    return <NoAccess />;
   }
   const reviewPeriod = await resolveReviewPeriod(new Date()).catch(() => null);
   if (!reviewPeriod) {

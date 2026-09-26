@@ -257,6 +257,9 @@ model User {
   leaveToApprove       LeaveRequest[] @relation("LeaveApprover")
   leaveDecided         LeaveRequest[] @relation("LeaveDecidedBy")
   leaveCancelled       LeaveRequest[] @relation("LeaveCancelledBy")
+  // Email me one weekly summary instead of each email (in-app notifications are always kept).
+  notificationDigest   Boolean @default(false)
+  notificationPreferences NotificationPreference[]
 
   posts                 Post[]             @relation("PostAuthor")
   appreciationsReceived Post[]             @relation("PostAppreciationTarget")
@@ -1060,6 +1063,8 @@ model LeaveType {
    name         String  @unique
    active       Boolean @default(true)
    paid         Boolean @default(true)
+   // Working days per calendar year; null = no limit.
+   annualAllowanceDays Int?
    displayOrder Int     @default(0)
 
    requests LeaveRequest[]
@@ -1113,4 +1118,26 @@ model LeaveRequest {
    @@index([approverId, status])
    @@index([status, startDate, endDate])
    @@index([leaveTypeId])
+}
+
+// Company holidays: excluded from working-day counts for leave (weekends come from WORKING_DAYS).
+model Holiday {
+  id   Int      @id @default(autoincrement())
+  date DateTime @unique
+  name String
+
+  createdAt DateTime @default(now())
+}
+
+// A person's own choice per notification event: email on/off. In-app notifications are always written.
+model NotificationPreference {
+  id           Int     @id @default(autoincrement())
+  userId       Int
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventKey     String
+  emailEnabled Boolean @default(true)
+
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, eventKey])
 }
