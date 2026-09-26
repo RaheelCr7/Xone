@@ -34,7 +34,7 @@ beforeEach(() => {
 describe("F4 AI failure behavior (route level)", () => {
    it("a provider failure is a bounded 503 with no internals leaked", async () => {
       generate.mockRejectedValue(new Error("connect ECONNREFUSED 10.0.0.5:443 at Object.<anonymous> (/srv/app/secret.ts:12) sk-live-ABC123"));
-      const { status, body } = await ask("Who is on leave today?");
+      const { status, body } = await ask("Who is on leave today in the Artea team?");
       expect(status).toBe(503);
       expect(JSON.stringify(body)).toBe(JSON.stringify({ error: "XOne AI is temporarily unavailable. Please try again later." }));
       expect(JSON.stringify(body)).not.toMatch(/ECONNREFUSED|sk-live|secret\.ts|at Object/);
@@ -43,7 +43,7 @@ describe("F4 AI failure behavior (route level)", () => {
    it("a provider that never answers times out instead of hanging", async () => {
       vi.useFakeTimers();
       generate.mockImplementation(() => new Promise(() => undefined));
-      const pending = ask("Who is on leave today?");
+      const pending = ask("Who is on leave today in the Artea team?");
       await vi.advanceTimersByTimeAsync(46_000);
       const { status } = await pending;
       vi.useRealTimers();
@@ -76,7 +76,7 @@ describe("F4 AI failure behavior (route level)", () => {
 
    it("an internal-data question answered without any tool is replaced by an honest refusal (no ungrounded answer)", async () => {
       generate.mockResolvedValue({ content: "Alice and Bob are on leave today.", toolCalls: [] });
-      const { body } = await ask("Who is on leave today?");
+      const { body } = await ask("Who is on leave today in the Artea team?");
       expect(body.content).toBe("I don't have authorized XOne data for that.");
    });
 

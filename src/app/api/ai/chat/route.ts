@@ -4,10 +4,12 @@ import { logAudit } from "@/lib/auditLog";
 import { createAIProvider, getDefaultProviderConfig, isAIEnabled, getAIHealthStatus, type AIMessage } from "@/lib/ai/provider";
 import { getToolDefinitions, executeAITool, type AIToolContext } from "@/lib/ai/toolRegistry";
 import { rateLimitCheck } from "@/lib/ai/rateLimit";
+import { matchQuickQuestion, QUICK_DENIED, QUICK_UNAVAILABLE } from "@/lib/ai/quickAnswers";
 
 const SYSTEM_PROMPT = `You are XOne AI, an intelligent assistant for XOne's integrated workforce management platform.
 
 CORE RULES:
+0. Earlier messages in the conversation are context only. For EVERY new question about people, projects, leave, allocations, scores or attention, call the tools again; never answer from earlier replies, which may be outdated or incomplete.
 1. Use ONLY authorized XOne tools to retrieve organizational facts.
 2. Never invent users, projects, allocations, skills, KPI scores, or forecasts.
 3. Never calculate utilization, bench, capacity, or gaps yourself — always use tools.
@@ -36,13 +38,16 @@ TOOL SELECTION:
 - Use getSharedResources for "who is shared across projects?"
 - Use lower-level tools for specialized single-domain queries
 
-RESPONSE STYLE:
-- Lead with a brief summary.
-- Use bullet points or tables for details.
-- Cite which tools/data sources informed your answer (e.g., "Source: Resource Management").
-- When discussing candidates, explain trade-offs using deterministic scores.
-- Separate Resource facts from Performance facts clearly.
-- If Performance data is unavailable, say so — do not infer from Resource data.
+RESPONSE STYLE (the reader is a busy, non-technical colleague):
+- Answer in plain, short sentences. Lead with the direct answer in the first line.
+- Keep it brief: usually 2-6 lines. Use a short bullet list or a small table only when listing people or projects; list at most 10 items and say "and N more" instead of dumping everything.
+- No headings, no emojis, no bold on every line, no long introductions.
+- Never mention tool names, modules, "data sources", permissions internals or how you fetched the answer. Do not add a "Source" line (the app shows it).
+- Dates as "5 Oct 2026". Percentages as "50%". Show zero as 0, never as "no data".
+- If something is not allowed or not available, say so in one plain sentence ("I can't share that." / "That information isn't available right now.") and stop; do not list alternatives or suggest other questions.
+- Do not add follow-up offers or closing questions.
+- When discussing candidates, give the reason in one sentence.
+- Separate Resource facts from Performance facts, and never infer Performance from Resource data.
 
 MANAGEMENT SUMMARY:
 When asked for a management summary, use getManagement360 and getManagementAttention to gather data, then write a concise narrative.
@@ -51,6 +56,7 @@ PERMISSION AWARENESS:
 - If a tool returns a permission error, inform the user they lack access.
 - Never attempt to bypass permissions or infer restricted data from other sources.`;
 
+const DATA_QUESTION = /\b(employee|resource|project|allocation|bench|capacity|kpi|performance|team|skill|request|leave|available|availability|attention|review|score|shared|assigned|leadership)\b/i;
 const MAX_HISTORY_MESSAGES = 20;
 const MAX_HISTORY_MESSAGE_CHARS = 2_000;
 const MAX_HISTORY_CHARS = 12_000;
@@ -118,6 +124,33 @@ export async function POST(request: Request) {
 
       const history = validateHistory(conversationHistory);
       const context: AIToolContext = { user, projectId: (pageContext as Record<string, unknown>)?.projectId as number | undefined };
+      // Quick answers: the most common questions are answered straight from the same authorized tools, without the model.
+      const quick = matchQuickQuestion(question);
+      if (quick) {
+         const result = await withTimeout(executeAITool(quick.tool, quick.args, context), 10_000, "AI tool timed out").catch(() => null);
+         const failed = !result || !!result.error || (typeof result.result === "object" && result.result !== null && !Array.isArray(result.result) && "error" in result.result);
+         const denied = failed && /permission/i.test(JSON.stringify(result?.error ?? (result?.result as { error?: string } | null)?.error ?? ""));
+         const content = failed ? (denied ? QUICK_DENIED : QUICK_UNAVAILABLE) : quick.format(result.result);
+         const durationMs = Date.now() - startTime;
+         let interactionId: number | undefined;
+         try {
+            const { prisma } = await import("@/lib/prisma");
+            interactionId = (await prisma.aIInteraction.create({ data: { userId: user.id, question: question.slice(0, 2000), toolsInvoked: JSON.stringify([quick.tool]), toolCallCount: 1, status: failed ? "PARTIAL" : "SUCCESS", durationMs, quickAnswer: true } })).id;
+         } catch (logError) { console.error("[AI] Failed to log interaction:", logError); }
+         return NextResponse.json({ content, partial: failed, quick: true, toolsInvoked: [quick.tool], interactionId, durationMs, tokens: { input: 0, output: 0 } });
+      }
+
+      // Daily guardrail on model-backed questions (quick answers above are free and unlimited). 0 = unlimited.
+      const dailyLimit = Number(process.env.AI_DAILY_LIMIT_PER_USER ?? 100);
+      if (dailyLimit > 0) {
+         const { prisma } = await import("@/lib/prisma");
+         const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
+         const usedToday = await prisma.aIInteraction.count({ where: { userId: user.id, quickAnswer: false, createdAt: { gte: startOfDay } } }).catch(() => 0);
+         if (usedToday >= dailyLimit) {
+            return NextResponse.json({ error: `You've reached today's limit of ${dailyLimit} AI questions. The common quick questions (bench, leave today, your attention…) still work, and the limit resets tomorrow.` }, { status: 429 });
+         }
+      }
+
       const provider = createAIProvider(getDefaultProviderConfig());
       const toolDefs = getToolDefinitions(user);
       const toolsInvoked: string[] = [];
@@ -127,7 +160,8 @@ export async function POST(request: Request) {
       // Build messages
       const messages: AIMessage[] = [
          { role: "system", content: SYSTEM_PROMPT },
-          ...history,
+          // Earlier answers are context only; label them so the model re-checks with tools instead of reusing them.
+          ...history.map((message) => message.role === "assistant" ? { ...message, content: `(Earlier answer, may be outdated. Re-check with the tools if asked again.) ${message.content}` } : message),
          { role: "user", content: question },
       ];
 
@@ -136,6 +170,7 @@ export async function POST(request: Request) {
       const maxIterations = 5;
 
       let hadToolFailure = false;
+      let nudged = false;
       for (let i = 0; i < maxIterations; i++) {
          const remaining = AI_TURN_TIMEOUT_MS - (Date.now() - startTime);
          if (remaining <= 0) throw new Error("AI turn timed out");
@@ -148,6 +183,12 @@ export async function POST(request: Request) {
          }
 
          if (response.toolCalls.length === 0) {
+            // A data question answered from the conversation alone (no tool yet): ask once more for a fresh, tool-backed answer.
+            if (toolsInvoked.length === 0 && !nudged && history.length > 0 && DATA_QUESTION.test(question)) {
+               nudged = true;
+               messages.push({ role: "assistant", content: response.content || "" }, { role: "user", content: "Answer this again using the XOne tools now. Earlier replies in this conversation may be outdated and are not a source of facts." });
+               continue;
+            }
             finalContent = response.content;
             break;
          }
@@ -183,16 +224,17 @@ export async function POST(request: Request) {
       }
       // An internal-data question requires an authorized retrieval. This is a
       // route-level guard, independent of provider prompt compliance.
-      if (toolsInvoked.length === 0 && /\b(employee|resource|project|allocation|bench|capacity|kpi|performance|team|skill|request|leave|available|availability|attention|review|score|shared|assigned|leadership)\b/i.test(question)) {
+      if (toolsInvoked.length === 0 && DATA_QUESTION.test(question)) {
          finalContent = "I don't have authorized XOne data for that.";
       }
 
       const durationMs = Date.now() - startTime;
 
        // Log AI interaction (async, don't wait)
+       let interactionId: number | undefined;
        try {
           const { prisma } = await import("@/lib/prisma");
-          await prisma.aIInteraction.create({
+          interactionId = (await prisma.aIInteraction.create({
              data: {
                 userId: user.id,
                 question: question.slice(0, 2000),
@@ -205,7 +247,7 @@ export async function POST(request: Request) {
                 inputTokens,
                 outputTokens,
              },
-          });
+          })).id;
        } catch (logError) {
           console.error("[AI] Failed to log interaction:", logError);
        }
@@ -221,6 +263,7 @@ export async function POST(request: Request) {
          content: finalContent,
           // True when at least one tool failed: the answer may be incomplete and must not be read as "all clear".
           partial: hadToolFailure,
+          interactionId,
           toolsInvoked,
           durationMs,
           tokens: { input: inputTokens, output: outputTokens },

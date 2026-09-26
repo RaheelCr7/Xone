@@ -37,6 +37,8 @@ export interface AIProviderConfig {
    baseUrl?: string;
    timeout: number;
    maxTokens: number;
+   /** Optional reasoning switch understood by some OpenAI-compatible providers (e.g. LongCat). */
+   thinking?: "enabled" | "disabled";
 }
 
 export interface AIProvider {
@@ -81,6 +83,8 @@ export class OpenAICompatibleProvider implements AIProvider {
             : undefined,
          max_tokens: this.config.maxTokens,
          temperature: 0.1,
+         // Optional provider switch (AI_THINKING=disabled): reasoning models such as LongCat-2.0 answer several times faster without it.
+         ...(this.config.thinking ? { thinking: { type: this.config.thinking } } : {}),
       };
 
       const controller = new AbortController();
@@ -193,6 +197,7 @@ export function getDefaultProviderConfig(): AIProviderConfig {
       baseUrl: process.env.AI_BASE_URL,
       timeout: Number(process.env.AI_TIMEOUT || 30000),
       maxTokens: Number(process.env.AI_MAX_TOKENS || 2048),
+      thinking: process.env.AI_THINKING === "disabled" || process.env.AI_THINKING === "enabled" ? process.env.AI_THINKING : undefined,
    };
 }
 

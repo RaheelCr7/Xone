@@ -1022,6 +1022,12 @@ model AIInteraction {
    outputTokens     Int?
    errorCode        String?
 
+   // Answered directly from XOne data without calling the model (no tokens used).
+   quickAnswer      Boolean   @default(false)
+   // "UP" | "DOWN" from the person who asked.
+   feedback         String?
+   feedbackAt       DateTime?
+
    createdAt        DateTime @default(now())
 
    @@index([userId])

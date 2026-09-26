@@ -17,6 +17,7 @@ const ADMIN_ICONS: Record<string, string> = {
    "/admin/skills": "skills",
    "/admin/resource-forecast": "forecast",
    "/admin/leave-types": "calendar",
+   "/admin/ai-usage": "analytics",
    "/admin/project-readiness": "approvals",
    "/admin/settings": "cog",
    "/admin/audit-log": "clock",
