@@ -16,6 +16,7 @@ function flags(formData: FormData) {
     isTopOfHierarchy: formData.get("isTopOfHierarchy") === "on",
     warningPolicyApplies: formData.get("warningPolicyApplies") === "on",
     notificationsEnabled: formData.get("notificationsEnabled") === "on",
+    departmentId: Number(formData.get("departmentId")) || null,
   };
 }
 
@@ -48,7 +49,10 @@ export async function updateRoleAction(formData: FormData) {
 
   try {
     await prisma.$transaction(async (tx) => {
-      await tx.role.update({ where: { id: roleId }, data: { name, ...flags(formData) } });
+      const data = { name, ...flags(formData) };
+      await tx.role.update({ where: { id: roleId }, data });
+      // People in the role sit under the role's department.
+      if (data.departmentId) await tx.user.updateMany({ where: { roleId }, data: { departmentId: data.departmentId } });
       await writeOperationalAudit(tx, { category: "ADMIN", actorId: actor.id, action: "STAFF_ROLE_UPDATED", details: `Updated staff role #${roleId} "${name}".` });
     });
   } catch (error: unknown) {

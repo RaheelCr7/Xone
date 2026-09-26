@@ -139,6 +139,10 @@ model Role {
   // in NotificationSetting — both must be on for a given event to actually go out.
   notificationsEnabled Boolean @default(true)
 
+  // Which department this staff role sits under (people in the role inherit it).
+  departmentId Int?
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
    users User[]
    kpis  Kpi[]
    kpiTemplates KpiTemplate[]
@@ -318,6 +322,7 @@ model Department {
   name String @unique
 
   users User[]
+  roles Role[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

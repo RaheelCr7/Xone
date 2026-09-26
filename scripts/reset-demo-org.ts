@@ -1,7 +1,8 @@
 /**
  * Resets the LOCAL demo database (kpi_scorecard on localhost) to a clean test organisation:
  * 1 CDO, 1 Head of Delivery, 4 Development Managers, 100 developers (30 frontend, 10 full stack, 30 mobile, 30 backend).
- * Level = staff Role (Junior Developer / Developer / Senior Developer / Team Lead); discipline = User.discipline. No departments.
+ * Departments: Management, Project Delivery, Project Management, Business Unit. Each staff Role belongs to one department and
+ * people inherit it. Level = staff Role (Junior Developer / Developer / Senior Developer / Team Lead); discipline = User.discipline.
  * Keeps: Super Admin (raheel), Full Admin role, skills, leave types, holidays, notification settings, scoring policy.
  *   XONE_CONFIRM_RESET=yes DEMO_PASSWORD=... npx tsx --env-file=.env --conditions react-server scripts/reset-demo-org.ts
  * Refuses anything except localhost / kpi_scorecard.
@@ -34,10 +35,18 @@ async function main() {
 
   await prisma.user.update({ where: { username: "raheel" }, data: { reportsToId: null, roleId: null, departmentId: null, isActive: true, isSuspended: false } });
 
-  const mkRole = (name: string, top = false) => prisma.role.create({ data: { name, isTopOfHierarchy: top, warningPolicyApplies: !top } });
+  const dept = {
+    mgmt: await prisma.department.create({ data: { name: "Management" } }), delivery: await prisma.department.create({ data: { name: "Project Delivery" } }),
+    pm: await prisma.department.create({ data: { name: "Project Management" } }), bu: await prisma.department.create({ data: { name: "Business Unit" } }),
+  };
+  const mkRole = (name: string, departmentId: number, top = false) => prisma.role.create({ data: { name, departmentId, isTopOfHierarchy: top, warningPolicyApplies: !top } });
   const roles = {
-    hod: await mkRole("Head of Delivery", true), cdo: await mkRole("CDO"), dm: await mkRole("Development Manager"), tl: await mkRole("Team Lead"),
-    sr: await mkRole("Senior Developer"), dev: await mkRole("Developer"), jr: await mkRole("Junior Developer"),
+    hod: await mkRole("Head of Delivery", dept.mgmt.id, true), cdo: await mkRole("CDO", dept.mgmt.id),
+    dm: await mkRole("Development Manager", dept.delivery.id), tl: await mkRole("Team Lead", dept.delivery.id), sr: await mkRole("Senior Developer", dept.delivery.id),
+    dev: await mkRole("Developer", dept.delivery.id), jr: await mkRole("Junior Developer", dept.delivery.id),
+    hop: await mkRole("Head of Projects", dept.pm.id), pm: await mkRole("Project Manager", dept.pm.id), apm: await mkRole("Associate Project Manager", dept.pm.id),
+    ba: await mkRole("Business Analyst", dept.bu.id), sqa: await mkRole("SQA Engineer", dept.bu.id), sqam: await mkRole("SQA Manager", dept.bu.id),
+    expm: await mkRole("Exp Manager", dept.bu.id), expd: await mkRole("Exp Designer", dept.bu.id),
   };
   for (const [key, role] of Object.entries(roles)) {
     if (key === "hod") continue;
@@ -55,12 +64,24 @@ async function main() {
   const aDm = await admin("Development Manager", { canViewProjects: true, canViewResources: true, canViewPerformanceDetail: true, canViewPerformanceSummary: true, canCreateRequest: true, ...ai });
   const aDev = await admin("Employee", { canUseAI: true });
 
+  const deptOf = new Map(Object.values(roles).map((role) => [role.id, role.departmentId]));
   const mk = (username: string, fullName: string, roleId: number, adminRoleId: number, discipline: Discipline | null, reportsToId: number | null) =>
-    prisma.user.create({ data: { username, fullName, passwordHash: hash, roleId, adminRoleId, discipline, reportsToId, email: `${username}@example.test` } });
+    prisma.user.create({ data: { username, fullName, passwordHash: hash, roleId, adminRoleId, discipline, reportsToId, departmentId: deptOf.get(roleId) ?? null, email: `${username}@example.test` } });
   const cdo = await mk("cdo", "Chief Delivery Officer", roles.cdo.id, aCdo.id, null, null);
   const hod = await mk("hod", "Head of Delivery", roles.hod.id, aHod.id, null, cdo.id);
   const dms = [];
   for (let i = 1; i <= 4; i++) dms.push(await mk(`dm${i}`, `Development Manager ${i}`, roles.dm.id, aDm.id, null, hod.id));
+
+  // Business-side and project-management people (one team each, so those pages have something to show).
+  const hop = await mk("hop", "Head of Projects", roles.hop.id, aDm.id, null, hod.id);
+  const pm1 = await mk("pm1", "Project Manager 1", roles.pm.id, aDev.id, null, hop.id);
+  await mk("pm2", "Project Manager 2", roles.pm.id, aDev.id, null, hop.id);
+  await mk("apm1", "Associate Project Manager 1", roles.apm.id, aDev.id, null, pm1.id);
+  const sqam = await mk("sqam", "SQA Manager", roles.sqam.id, aDm.id, null, hod.id);
+  for (let i = 1; i <= 3; i++) await mk(`sqa${i}`, `SQA Engineer ${i}`, roles.sqa.id, aDev.id, null, sqam.id);
+  for (let i = 1; i <= 2; i++) await mk(`ba${i}`, `Business Analyst ${i}`, roles.ba.id, aDev.id, null, hod.id);
+  const expm = await mk("expm", "Exp Manager", roles.expm.id, aDm.id, null, hod.id);
+  for (let i = 1; i <= 2; i++) await mk(`expd${i}`, `Exp Designer ${i}`, roles.expd.id, aDev.id, null, expm.id);
 
   // Level is the staff role (30% Junior, 40% Developer, 30% Senior); discipline is a separate tag.
   const groups: { prefix: string; n: number; managers: typeof dms; discipline: (i: number) => Discipline }[] = [

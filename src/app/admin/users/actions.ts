@@ -32,7 +32,7 @@ export async function createUserAction(formData: FormData) {
   const password = String(formData.get("password") ?? "");
   const roleId = Number(formData.get("roleId"));
   const departmentIdRaw = formData.get("departmentId");
-  const departmentId = departmentIdRaw ? Number(departmentIdRaw) : null;
+  const departmentIdInput = departmentIdRaw ? Number(departmentIdRaw) : null;
   const discipline = parseDiscipline(formData.get("discipline"));
   const reportsToIdRaw = formData.get("reportsToId");
   const reportsToId = reportsToIdRaw ? Number(reportsToIdRaw) : null;
@@ -52,6 +52,7 @@ export async function createUserAction(formData: FormData) {
     if (!manager || !manager.isActive) fail("Selected manager is not valid.");
   }
 
+  const departmentId = role.departmentId ?? departmentIdInput;
   const passwordHash = await hashPassword(password);
 
   let newUserId: number;
@@ -102,7 +103,7 @@ export async function updateUserAction(formData: FormData) {
   const userId = Number(formData.get("userId"));
   const roleId = Number(formData.get("roleId"));
   const departmentIdRaw = formData.get("departmentId");
-  const departmentId = departmentIdRaw ? Number(departmentIdRaw) : null;
+  const departmentIdInput = departmentIdRaw ? Number(departmentIdRaw) : null;
   const discipline = parseDiscipline(formData.get("discipline"));
   const reportsToIdRaw = formData.get("reportsToId");
   const reportsToId = reportsToIdRaw ? Number(reportsToIdRaw) : null;
@@ -127,6 +128,7 @@ export async function updateUserAction(formData: FormData) {
     if (!manager || !manager.isActive) fail("Selected manager is not valid.");
   }
 
+  const departmentId = role.departmentId ?? departmentIdInput;
   await prisma.$transaction(async (tx) => {
     await tx.user.update({
       where: { id: userId },

@@ -33,6 +33,7 @@ export default async function AdminRolesPage({
       isTopOfHierarchy: true,
       warningPolicyApplies: true,
       notificationsEnabled: true,
+      departmentId: true,
       _count: { select: { users: { where: { isActive: true } } } },
       kpis: {
         select: { id: true, text: true, weight: true },
@@ -43,8 +44,9 @@ export default async function AdminRolesPage({
         orderBy: { version: "desc" },
       },
     },
-    orderBy: { name: "asc" },
+    orderBy: [{ department: { name: "asc" } }, { name: "asc" }],
   });
+  const departments = await prisma.department.findMany({ orderBy: { name: "asc" } });
   const reviewPeriods = await prisma.reviewPeriod.findMany({ orderBy: { startDate: "desc" }, take: 12 });
 
   return (
@@ -70,6 +72,10 @@ export default async function AdminRolesPage({
               required
               className="rounded-full border border-slate-200 px-3 py-1.5 text-sm"
             />
+<select name="departmentId" defaultValue={""} className="rounded-full border border-slate-200 px-3 py-1.5 text-sm" data-testid="role-department">
+              <option value="">No department</option>
+              {departments.map((d) => (<option key={d.id} value={d.id}>{d.name}</option>))}
+            </select>
             <FlagCheckbox
               name="isTopOfHierarchy"
               label="Top of hierarchy (no manager, never scored, sees whole org)"
@@ -93,6 +99,10 @@ export default async function AdminRolesPage({
                 required
                 className="w-40 rounded-full border border-slate-200 px-3 py-1.5 text-sm"
               />
+<select name="departmentId" defaultValue={role.departmentId ?? ""} className="rounded-full border border-slate-200 px-3 py-1.5 text-sm" data-testid="role-department">
+              <option value="">No department</option>
+              {departments.map((d) => (<option key={d.id} value={d.id}>{d.name}</option>))}
+            </select>
               <FlagCheckbox
                 name="isTopOfHierarchy"
                 label="Top of hierarchy"
