@@ -17,8 +17,7 @@ WHERE ws.`reviewPeriodId` IS NULL;
 ALTER TABLE `WeeklyScore`
   DROP FOREIGN KEY `WeeklyScore_reviewPeriodId_fkey`;
 
-ALTER TABLE `WeeklyScore`
-  DROP INDEX `WeeklyScore_targetUserId_isoWeek_key`,
-  ADD UNIQUE INDEX `WeeklyScore_targetUserId_reviewPeriodId_key`(`targetUserId`, `reviewPeriodId`),
-  ADD INDEX `WeeklyScore_targetUserId_isoWeek_idx`(`targetUserId`, `isoWeek`),
-  ADD CONSTRAINT `WeeklyScore_reviewPeriodId_fkey` FOREIGN KEY (`reviewPeriodId`) REFERENCES `ReviewPeriod`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `WeeklyScore` DROP INDEX `WeeklyScore_targetUserId_isoWeek_key`;
+ALTER TABLE `WeeklyScore` ADD UNIQUE INDEX `WeeklyScore_targetUserId_reviewPeriodId_key`(`targetUserId`, `reviewPeriodId`);
+ALTER TABLE `WeeklyScore` ADD INDEX `WeeklyScore_targetUserId_isoWeek_idx`(`targetUserId`, `isoWeek`);
+ALTER TABLE `WeeklyScore` ADD CONSTRAINT `WeeklyScore_reviewPeriodId_fkey` FOREIGN KEY (`reviewPeriodId`) REFERENCES `ReviewPeriod`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;

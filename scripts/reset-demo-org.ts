@@ -33,7 +33,11 @@ async function main() {
     await tx.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS=1");
   }, { timeout: 60000 });
 
-  await prisma.user.update({ where: { username: "raheel" }, data: { reportsToId: null, roleId: null, departmentId: null, isActive: true, isSuspended: false } });
+  await prisma.user.upsert({
+    where: { username: "raheel" },
+    update: { reportsToId: null, roleId: null, departmentId: null, isActive: true, isSuspended: false },
+    create: { username: "raheel", fullName: "Raheel", passwordHash: hash, isSuperAdmin: true, isAdmin: true, isActive: true },
+  });
 
   const dept = {
     mgmt: await prisma.department.create({ data: { name: "Management" } }), delivery: await prisma.department.create({ data: { name: "Project Delivery" } }),
