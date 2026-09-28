@@ -3,7 +3,6 @@ import { getCurrentUser, hasCapability, isSuperAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { logoutAction } from "@/app/actions";
 import { ADMIN_TABS } from "@/lib/adminNav";
-import { getResourceScope } from "@/lib/authorization";
 import SidebarShell, { type SidebarGroup } from "@/components/SidebarShell";
 
 const ADMIN_ICONS: Record<string, string> = {
@@ -29,11 +28,8 @@ export default async function Nav({ children }: { children: ReactNode }) {
   if (!user) return <>{children}</>;
 
    const isTopOfHierarchy = user.role?.isTopOfHierarchy ?? false;
-   // eslint-disable-next-line react-hooks/purity
-   const now = Date.now();
-   const thirtyDaysFromNow = now + 30 * 24 * 60 * 60 * 1000;
 
-   const [directReportsResult, approvalsResult, profileResult, concernsResult, notificationsResult, unreadResult, releasesResult, leaveApprovalsResult] =
+   const [directReportsResult, approvalsResult, profileResult, concernsResult, notificationsResult, unreadResult, leaveApprovalsResult] =
      await Promise.allSettled([
        prisma.user.count({ where: { reportsToId: user.id, isActive: true } }),
        prisma.weeklyScore.count({ where: { currentApproverId: user.id, status: "PENDING" } }),
@@ -47,13 +43,6 @@ export default async function Nav({ children }: { children: ReactNode }) {
          take: 10,
        }),
        prisma.notification.count({ where: { userId: user.id, readAt: null } }),
-       (async () => {
-         // Organization viewers count every release; everyone else only releases inside their own Resource scope.
-         const scope = hasCapability(user, "canViewAllResources") || isSuperAdmin(user) ? null : await getResourceScope(user);
-         return prisma.projectResourceAssignment.count({
-           where: { status: "RELEASE_SCHEDULED", plannedReleaseDate: { gte: new Date(now), lte: new Date(thirtyDaysFromNow) }, ...(scope ? { userId: { in: scope } } : {}) },
-         });
-       })(),
        prisma.leaveRequest.count({ where: { approverId: user.id, status: "PENDING" } }),
      ]);
    const directReportCount = directReportsResult.status === "fulfilled" ? directReportsResult.value : null;
@@ -62,7 +51,6 @@ export default async function Nav({ children }: { children: ReactNode }) {
    const concernsNeedingAttention = concernsResult.status === "fulfilled" ? concernsResult.value : null;
    const notifications = notificationsResult.status === "fulfilled" ? notificationsResult.value : [];
    const unreadNotificationCount = unreadResult.status === "fulfilled" ? unreadResult.value : 0;
-   const upcomingReleaseCount = releasesResult.status === "fulfilled" ? releasesResult.value : null;
    const pendingLeaveApprovals = leaveApprovalsResult.status === "fulfilled" ? leaveApprovalsResult.value : 0;
    const notificationUnavailable = notificationsResult.status === "rejected" || unreadResult.status === "rejected";
   const imageUrl = profile?.profileImageMimeType ? `/profile/image/${user.id}` : undefined;
@@ -109,7 +97,8 @@ export default async function Nav({ children }: { children: ReactNode }) {
   if (canViewResources) resourceItems.push({ href: "/resources/timeline", label: "Timeline", icon: "calendar" });
   if (canViewBench) resourceItems.push({ href: "/resources/bench", label: "Bench", icon: "bench" });
   if (canCreateRequest) resourceItems.push({ href: "/resources/requests", label: "Resource requests", icon: "requests" });
-  if (canViewResources) resourceItems.push({ href: "/resources/upcoming-releases", label: "Upcoming Releases", icon: "calendar", badge: upcomingReleaseCount !== null && upcomingReleaseCount > 0 ? upcomingReleaseCount : undefined });
+  // Upcoming Releases: disabled per owner request 2026-09-28 (not needed for now). Page and data
+  // stay intact, just no nav entry point; re-enable by restoring this line.
   adminTabs.filter((tab) => RESOURCE_TAB_HREFS.includes(tab.href) && tab.href !== "/admin/resource-management").forEach((tab) => resourceItems.push(toItem(tab)));
   if (resourceItems.length > 0) groups.push({ label: "Resources", items: resourceItems });
 
