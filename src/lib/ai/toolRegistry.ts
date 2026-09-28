@@ -578,6 +578,42 @@ export const AI_TOOLS: AITool[] = [
           return { totalSkills: summary.length, scarceSkills: scarce.slice(0, 10).map((s: any) => `${s.skillName} (${s.expertCount} experts)`) };
        },
     },
+
+    // ─── Org reporting hierarchy (read-only; the resolver, never raw Department/Project tables) ───
+
+    {
+       name: "getMyReportingAuthority",
+       description: "Who the requesting user reports to right now -- their functional Department HOD, or (with a projectId) their Team Lead/DM/HOD on Development, or PM/HOP/HOD on PMO. Use for 'Who is my HOD?' or 'Who do I report to on <project>?'.",
+       inputSchema: { type: "object", properties: { projectId: { type: "number", description: "Optional: resolve reporting authority for a specific project instead of the org-wide functional HOD" } } },
+       requiredCapabilities: ["canUseAI"],
+       selfAuthorizing: true,
+       handler: async (args, ctx) => {
+          const { resolveReportingAuthority, isReportingAuthorityError } = await import("@/lib/reporting/authority");
+          const outcome = await resolveReportingAuthority({ userId: ctx.user.id, projectId: typeof args.projectId === "number" ? args.projectId : undefined });
+          if (isReportingAuthorityError(outcome)) return { error: outcome.error === "NO_FUNCTIONAL_AUTHORITY" ? "Your department has no HOD configured." : "No reporting authority could be resolved for you on this project." };
+          const { prisma } = await import("@/lib/prisma");
+          const authority = await prisma.user.findUnique({ where: { id: outcome.authorityUserId }, select: { fullName: true } });
+          return { authority: authority?.fullName ?? null, level: outcome.authorityLevel, type: outcome.authorityType, viaFallback: outcome.fallbackDepth > 0 };
+       },
+    },
+    {
+       name: "getReportingAuthorityFor",
+       description: "Who a specific person (within your Resource scope) reports to -- functional Department HOD, or with a projectId, their Development/PMO project chain. Use for 'Who does <name> report to?'.",
+       inputSchema: {
+          type: "object",
+          properties: { userId: { type: "number", description: "User ID" }, projectId: { type: "number", description: "Optional: resolve for a specific project" } },
+          required: ["userId"],
+       },
+       requiredCapabilities: ["canUseAI", "canViewResources"],
+       handler: async (args) => {
+          const { resolveReportingAuthority, isReportingAuthorityError } = await import("@/lib/reporting/authority");
+          const outcome = await resolveReportingAuthority({ userId: args.userId as number, projectId: typeof args.projectId === "number" ? args.projectId : undefined });
+          if (isReportingAuthorityError(outcome)) return { error: outcome.error === "NO_FUNCTIONAL_AUTHORITY" ? "That person's department has no HOD configured." : "No reporting authority could be resolved for that person on this project." };
+          const { prisma } = await import("@/lib/prisma");
+          const authority = await prisma.user.findUnique({ where: { id: outcome.authorityUserId }, select: { fullName: true } });
+          return { authority: authority?.fullName ?? null, level: outcome.authorityLevel, type: outcome.authorityType, viaFallback: outcome.fallbackDepth > 0 };
+       },
+    },
 ];
 
 async function resolveRoleId(name: string): Promise<number | undefined> {

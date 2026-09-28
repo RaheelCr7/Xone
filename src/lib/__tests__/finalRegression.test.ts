@@ -120,9 +120,12 @@ describe("Final Regression — KPI Maturation", () => {
 });
 
 describe("Final Regression — AI Tools", () => {
-   it("all 26 tools are registered", async () => {
+   // Was 26 as of F1-F4. The org-reporting-hierarchy phase adds two read-only tools
+   // (getMyReportingAuthority, getReportingAuthorityFor) per that spec's AI section --
+   // an intentional, in-scope addition, not a regression.
+   it("all 28 tools are registered", async () => {
       const { getToolCount } = await import("@/lib/ai/toolRegistry");
-      expect(getToolCount()).toBe(26);
+      expect(getToolCount()).toBe(28);
    });
 
    it("AI tools use public contracts", async () => {

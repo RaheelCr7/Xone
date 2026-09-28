@@ -24,8 +24,8 @@ describe("Cross-Module AI Tools", () => {
 
    it("total tool count is correct", async () => {
       const { getToolCount } = await import("@/lib/ai/toolRegistry");
-      // 11 original + 6 cross-module + 4 F3 leave tools = 26
-      expect(getToolCount()).toBe(26);
+      // 11 original + 6 cross-module + 4 F3 leave + 2 org-reporting-hierarchy tools = 28
+      expect(getToolCount()).toBe(28);
    });
 
    it("getPerson360 requires canViewResources", async () => {

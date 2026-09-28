@@ -11,6 +11,7 @@ import {
 } from "@/lib/reporting/authorityCore";
 
 export type { ReportingAuthorityOutcome, ReportingAuthorityResult, ReportingAuthorityError, AuthorityType, AuthorityLevel } from "@/lib/reporting/authorityCore";
+export { isReportingAuthorityError } from "@/lib/reporting/authorityCore";
 
 function activePersonOccupant(person: { isActive: boolean; isSuspended: boolean } | null | undefined, userId: number | null): boolean {
   return userId !== null && !!person && person.isActive && !person.isSuspended;
