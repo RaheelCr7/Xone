@@ -9,7 +9,8 @@ import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Avatar from "@/components/ui/Avatar";
-import { createTeamAction, removeTeamLeadAction, setDevelopmentManagerAction, activateProjectAction } from "../actions";
+import { createTeamAction, removeTeamLeadAction, setDevelopmentManagerAction, activateProjectAction, updateProjectReportingAction, addProjectDepartmentAction, removeProjectDepartmentAction } from "../actions";
+import { listProjectDepartments } from "@/lib/reporting/projectDepartments";
 import {
    assignResourceAction,
    editAssignmentAction,
@@ -100,6 +101,11 @@ export default async function ProjectDetailPage({
          orderBy: { fullName: "asc" },
       })
       : [];
+   const [projectDepartments, allDepartments] = canEditProject
+      ? await Promise.all([listProjectDepartments(pid), prisma.department.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } })])
+      : [await listProjectDepartments(pid), []];
+   const availableDepartments = allDepartments.filter((d) => !projectDepartments.some((pd) => pd.departmentId === d.id));
+
    const moveTargets = canMove
       ? await prisma.project.findMany({
          where: { id: { not: pid }, status: { in: ["ACTIVE", "PLANNED"] } },
@@ -290,6 +296,82 @@ export default async function ProjectDetailPage({
                         <input name="name" required placeholder="Team name" className={inputClass} />
                      </label>
                      <Button type="submit" variant="secondary">Add</Button>
+                  </form>
+               </Card>
+            )}
+         </div>
+
+         {/* PMO leadership */}
+         <div className="mt-6">
+            <h2 className="text-lg font-semibold text-[#16213e]">PMO Leadership</h2>
+            <p className="mt-1 text-xs text-slate-400">Project Manager and Head of Program only apply to the PMO reporting chain (PC → PM → HOP → PMO HOD) — they never change Development or Shared-Function reporting.</p>
+            {canEditProject ? (
+               <Card className="mt-3">
+                  <form action={updateProjectReportingAction} className="flex flex-wrap items-end gap-3">
+                     <input type="hidden" name="projectId" value={pid} />
+                     <label className="block text-xs text-slate-500">Project Manager
+                        <select name="projectManagerUserId" defaultValue={project.projectManager?.id ?? ""} aria-label="Project Manager" className={inputClass}>
+                           <option value="">Not set</option>
+                           {allUsers.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
+                        </select>
+                     </label>
+                     <label className="block text-xs text-slate-500">Head of Program
+                        <select name="hopUserId" defaultValue={project.hop?.id ?? ""} aria-label="Head of Program" className={inputClass}>
+                           <option value="">Not set</option>
+                           {allUsers.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
+                        </select>
+                     </label>
+                     <Button type="submit" variant="secondary">Save</Button>
+                  </form>
+               </Card>
+            ) : (
+               <Card className="mt-3">
+                  <p className="text-sm text-slate-600">Project Manager: <strong>{project.projectManager?.fullName ?? "not set"}</strong> &middot; Head of Program: <strong>{project.hop?.fullName ?? "not set"}</strong></p>
+               </Card>
+            )}
+         </div>
+
+         {/* Participating departments */}
+         <div className="mt-6">
+            <h2 className="text-lg font-semibold text-[#16213e]">Departments on this project</h2>
+            <p className="mt-1 text-xs text-slate-400">Which departments are involved (Development, PMO, Shared Functions). Removing a department here never changes its HOD.</p>
+            <Card className="mt-3 p-0">
+               <table className="w-full text-left text-sm">
+                  <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">
+                     <tr><th className="px-5 py-3">Department</th><th className="px-5 py-3">Kind</th><th className="px-5 py-3">HOD</th>{canEditProject && <th className="px-5 py-3"></th>}</tr>
+                  </thead>
+                  <tbody>
+                     {projectDepartments.map((department) => (
+                        <tr key={department.departmentId} className="border-b border-slate-50 last:border-0">
+                           <td className="px-5 py-3 font-medium text-[#16213e]">{department.name}</td>
+                           <td className="px-5 py-3 text-slate-500">{department.kind ?? "Unclassified"}</td>
+                           <td className="px-5 py-3 text-slate-500">{department.hodName ?? "not set"}</td>
+                           {canEditProject && (
+                              <td className="px-5 py-3">
+                                 <form action={removeProjectDepartmentAction}>
+                                    <input type="hidden" name="projectId" value={pid} />
+                                    <input type="hidden" name="departmentId" value={department.departmentId} />
+                                    <Button type="submit" variant="secondary" className="!px-2 !py-1 !text-xs">Remove</Button>
+                                 </form>
+                              </td>
+                           )}
+                        </tr>
+                     ))}
+                     {projectDepartments.length === 0 && (
+                        <tr><td colSpan={canEditProject ? 4 : 3} className="px-5 py-4 text-center text-sm text-slate-400">No departments associated with this project yet.</td></tr>
+                     )}
+                  </tbody>
+               </table>
+            </Card>
+            {canEditProject && availableDepartments.length > 0 && (
+               <Card className="mt-3">
+                  <form action={addProjectDepartmentAction} className="flex flex-wrap items-end gap-3">
+                     <input type="hidden" name="projectId" value={pid} />
+                     <select name="departmentId" required defaultValue="" aria-label="Add department" className={inputClass}>
+                        <option value="">Select department…</option>
+                        {availableDepartments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                     </select>
+                     <Button type="submit" variant="secondary">Add department</Button>
                   </form>
                </Card>
             )}

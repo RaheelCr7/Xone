@@ -62,6 +62,7 @@ export async function getProjectById(projectId: number) {
          projectManager: { select: { id: true, fullName: true } },
          deliveryManager: { select: { id: true, fullName: true } },
          developmentManager: { select: { id: true, fullName: true } },
+         hop: { select: { id: true, fullName: true } },
          teams: {
             where: { active: true },
             include: {
@@ -145,6 +146,7 @@ export async function updateProject(
       projectManagerUserId: number | null;
       deliveryManagerUserId: number | null;
       developmentManagerUserId: number | null;
+      hopUserId: number | null;
       startDate: Date | null;
       expectedEndDate: Date | null;
       actualEndDate: Date | null;
@@ -152,9 +154,19 @@ export async function updateProject(
    }>,
    updatedBy?: number | null,
 ): Promise<Project> {
-   const { developmentManagerUserId, ...rest } = data;
+   const { developmentManagerUserId, projectManagerUserId, hopUserId, ...rest } = data;
    const touchesLeadership = developmentManagerUserId !== undefined || rest.status === "ACTIVE";
    return prisma.$transaction(async (tx) => {
+      let previousProjectManager: number | null | undefined;
+      let previousHop: number | null | undefined;
+      if (projectManagerUserId !== undefined || hopUserId !== undefined) {
+         const current = await tx.project.findUnique({ where: { id: projectId }, select: { projectManagerUserId: true, hopUserId: true } });
+         if (!current) throw new LeadershipRuleError("Project not found.");
+         previousProjectManager = current.projectManagerUserId;
+         previousHop = current.hopUserId;
+         if (projectManagerUserId != null) await assertActiveUser(tx, projectManagerUserId, "The Project Manager");
+         if (hopUserId != null) await assertActiveUser(tx, hopUserId, "The Head of Program");
+      }
       let previousDevelopmentManager: number | null = null;
       if (touchesLeadership) {
          await tx.$queryRaw`SELECT id FROM Project WHERE id = ${projectId} FOR UPDATE`;
@@ -184,12 +196,30 @@ export async function updateProject(
       }
       const project = await tx.project.update({
          where: { id: projectId },
-         data: { ...rest, ...(developmentManagerUserId !== undefined ? { developmentManagerUserId } : {}), updatedBy: updatedBy ?? null },
+         data: {
+            ...rest,
+            ...(developmentManagerUserId !== undefined ? { developmentManagerUserId } : {}),
+            ...(projectManagerUserId !== undefined ? { projectManagerUserId } : {}),
+            ...(hopUserId !== undefined ? { hopUserId } : {}),
+            updatedBy: updatedBy ?? null,
+         },
       });
       if (developmentManagerUserId !== undefined && developmentManagerUserId !== previousDevelopmentManager) {
          await writeOperationalAudit(tx, {
             category: "ADMIN", actorId: updatedBy ?? null, action: "PROJECT_DEVELOPMENT_MANAGER_CHANGED", targetUserId: developmentManagerUserId ?? previousDevelopmentManager,
             details: JSON.stringify({ projectId, before: { developmentManagerUserId: previousDevelopmentManager }, after: { developmentManagerUserId } }),
+         });
+      }
+      if (projectManagerUserId !== undefined && projectManagerUserId !== previousProjectManager) {
+         await writeOperationalAudit(tx, {
+            category: "ADMIN", actorId: updatedBy ?? null, action: "PROJECT_MANAGER_CHANGED", targetUserId: projectManagerUserId ?? previousProjectManager ?? undefined,
+            details: JSON.stringify({ projectId, before: { projectManagerUserId: previousProjectManager }, after: { projectManagerUserId } }),
+         });
+      }
+      if (hopUserId !== undefined && hopUserId !== previousHop) {
+         await writeOperationalAudit(tx, {
+            category: "ADMIN", actorId: updatedBy ?? null, action: "PMO_HOP_CHANGED", targetUserId: hopUserId ?? previousHop ?? undefined,
+            details: JSON.stringify({ projectId, before: { hopUserId: previousHop }, after: { hopUserId } }),
          });
       }
       await writeOperationalAudit(tx, { category: "ADMIN", actorId: updatedBy ?? null, action: "PROJECT_UPDATED", details: `Updated project #${projectId}.` });

@@ -8,6 +8,7 @@ import { createProject, updateProject } from "@/lib/resourceProjects";
 import { createTeam, updateTeam } from "@/lib/resourceTeams";
 import { LeadershipRuleError } from "@/lib/projectLeadershipRules";
 import { ResourceCommandError } from "@/lib/resourceAssignments";
+import { addProjectDepartment, removeProjectDepartment, ProjectDepartmentError } from "@/lib/reporting/projectDepartments";
 
 function fail(message: string, path: string): never {
    redirect(`${path}?error=${encodeURIComponent(message)}`);
@@ -18,9 +19,39 @@ async function runOrFail<T>(path: string, command: () => Promise<T>): Promise<T>
    try {
       return await command();
    } catch (error) {
-      if (error instanceof LeadershipRuleError || error instanceof ResourceCommandError) fail(error.message, path);
+      if (error instanceof LeadershipRuleError || error instanceof ResourceCommandError || error instanceof ProjectDepartmentError) fail(error.message, path);
       throw error;
    }
+}
+
+/** Focused card on the project detail page: PMO leadership only, doesn't touch any other field. */
+export async function updateProjectReportingAction(formData: FormData) {
+   const user = await requireCapability("canEditProjects");
+   const projectId = Number(formData.get("projectId"));
+   const projectManagerUserId = formData.get("projectManagerUserId") ? Number(formData.get("projectManagerUserId")) : null;
+   const hopUserId = formData.get("hopUserId") ? Number(formData.get("hopUserId")) : null;
+   await runOrFail(`/admin/projects/${projectId}`, () => updateProject(projectId, { projectManagerUserId, hopUserId }, user.id));
+   revalidatePath(`/admin/projects/${projectId}`);
+   redirect(`/admin/projects/${projectId}?saved=1`);
+}
+
+export async function addProjectDepartmentAction(formData: FormData) {
+   const actor = await requireCapability("canEditProjects");
+   const projectId = Number(formData.get("projectId"));
+   const departmentId = Number(formData.get("departmentId"));
+   if (!departmentId) fail("Choose a department to add.", `/admin/projects/${projectId}`);
+   await runOrFail(`/admin/projects/${projectId}`, () => addProjectDepartment(projectId, departmentId, actor.id));
+   revalidatePath(`/admin/projects/${projectId}`);
+   redirect(`/admin/projects/${projectId}`);
+}
+
+export async function removeProjectDepartmentAction(formData: FormData) {
+   const actor = await requireCapability("canEditProjects");
+   const projectId = Number(formData.get("projectId"));
+   const departmentId = Number(formData.get("departmentId"));
+   await runOrFail(`/admin/projects/${projectId}`, () => removeProjectDepartment(projectId, departmentId, actor.id));
+   revalidatePath(`/admin/projects/${projectId}`);
+   redirect(`/admin/projects/${projectId}`);
 }
 
 export async function createProjectAction(formData: FormData) {
@@ -93,6 +124,7 @@ export async function updateProjectAction(formData: FormData) {
    const deliveryManagerUserId = formData.get("deliveryManagerUserId")
       ? Number(formData.get("deliveryManagerUserId"))
       : null;
+   const hopUserId = formData.get("hopUserId") ? Number(formData.get("hopUserId")) : null;
    const startDate = formData.get("startDate") ? new Date(String(formData.get("startDate"))) : null;
    const expectedEndDate = formData.get("expectedEndDate")
       ? new Date(String(formData.get("expectedEndDate")))
@@ -112,6 +144,7 @@ export async function updateProjectAction(formData: FormData) {
          status,
          projectManagerUserId,
          deliveryManagerUserId,
+         hopUserId,
          startDate,
          expectedEndDate,
          actualEndDate,

@@ -50,3 +50,51 @@ export async function deleteDepartmentAction(formData: FormData) {
   revalidatePath("/admin/departments");
   redirect("/admin/departments");
 }
+
+const VALID_KINDS = new Set(["DEVELOPMENT", "PMO", "SHARED_FUNCTION"]);
+
+/**
+ * Updates a Department's HOD / active / kind. Does not touch users, projects, historical
+ * Performance snapshots or assignment history -- see src/lib/reporting/authority.ts for how a
+ * HOD change is read; nothing here rewrites past reporting decisions, only the current pointer.
+ * One User may be HOD of multiple Departments -- hodId is deliberately not unique.
+ */
+export async function updateDepartmentAction(formData: FormData) {
+  const actor = await requireCapability("canManageDepartments");
+  const departmentId = Number(formData.get("departmentId"));
+  const hodRaw = String(formData.get("hodId") ?? "").trim();
+  const hodId = hodRaw ? Number(hodRaw) : null;
+  const active = formData.get("active") === "on";
+  const kindRaw = String(formData.get("kind") ?? "").trim();
+  const kind = kindRaw && VALID_KINDS.has(kindRaw) ? (kindRaw as "DEVELOPMENT" | "PMO" | "SHARED_FUNCTION") : null;
+
+  if (hodId != null) {
+    const candidate = await prisma.user.findUnique({ where: { id: hodId }, select: { id: true, isActive: true, isSuspended: true } });
+    if (!candidate) fail("Selected HOD does not exist.");
+    if (!candidate.isActive || candidate.isSuspended) fail("Selected HOD must be an active, non-suspended user.");
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const before = await tx.department.findUnique({ where: { id: departmentId }, select: { id: true, name: true, hodId: true, active: true, kind: true } });
+    if (!before) throw new Error("Department not found.");
+
+    await tx.department.update({ where: { id: departmentId }, data: { hodId, active, kind } });
+
+    if (before.hodId !== hodId) {
+      await writeOperationalAudit(tx, {
+        category: "ADMIN", actorId: actor.id, action: before.hodId == null ? "DEPARTMENT_HOD_ASSIGNED" : "DEPARTMENT_HOD_CHANGED",
+        targetUserId: hodId ?? undefined,
+        details: `Department "${before.name}" (#${departmentId}) HOD: ${JSON.stringify({ before: before.hodId, after: hodId })}`,
+      });
+    }
+    if (before.active !== active || before.kind !== kind) {
+      await writeOperationalAudit(tx, {
+        category: "ADMIN", actorId: actor.id, action: "DEPARTMENT_UPDATED",
+        details: `Department "${before.name}" (#${departmentId}) updated: ${JSON.stringify({ before: { active: before.active, kind: before.kind }, after: { active, kind } })}`,
+      });
+    }
+  }, { isolationLevel: "Serializable" });
+
+  revalidatePath("/admin/departments");
+  redirect("/admin/departments");
+}
