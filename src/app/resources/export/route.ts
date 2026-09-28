@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireUser, hasCapability, isSuperAdmin } from "@/lib/auth";
+import { requireUser, hasCapability, isSuperAdmin, canViewStaffLevel } from "@/lib/auth";
 import { getAllocationBoard } from "@/lib/resourceBoard";
 import { UTILIZATION_LABEL } from "@/lib/resourceAllocationMath";
 import { toCsv } from "@/lib/csv";
@@ -10,9 +10,16 @@ export async function GET() {
    const user = await requireUser();
    if (!isSuperAdmin(user) && !hasCapability(user, "canViewResources") && !hasCapability(user, "canViewBench")) return new NextResponse("Forbidden", { status: 403 });
    const { rows } = await getAllocationBoard(user);
+   const showLevel = canViewStaffLevel(user);
+   const headers = ["Name", "Job title", "Discipline", "Total allocation %", "Available %", "Status", "Shared", "Leave today"];
+   if (showLevel) headers.splice(2, 0, "Level");
    const csv = toCsv(
-      ["Name", "Role", "Discipline", "Total allocation %", "Available %", "Status", "Shared", "Leave today"],
-      rows.map((row) => [row.fullName, row.roleName ?? "", disciplineLabel(row.discipline), row.totalAllocation, row.availableCapacity, UTILIZATION_LABEL[row.status], row.isShared ? "Yes" : "No", row.leave.status === "ON_LEAVE" ? "On leave" : row.leave.status === "PARTIAL" ? "Half day" : ""]),
+      headers,
+      rows.map((row) => {
+         const cells = [row.fullName, row.jobTitle ?? "", disciplineLabel(row.discipline), row.totalAllocation, row.availableCapacity, UTILIZATION_LABEL[row.status], row.isShared ? "Yes" : "No", row.leave.status === "ON_LEAVE" ? "On leave" : row.leave.status === "PARTIAL" ? "Half day" : ""];
+         if (showLevel) cells.splice(2, 0, row.roleName ?? "");
+         return cells;
+      }),
    );
    return new NextResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="allocation-board.csv"' } });
 }

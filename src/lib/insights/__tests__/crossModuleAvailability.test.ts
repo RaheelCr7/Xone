@@ -20,7 +20,7 @@ describe("cross-module analytics availability", () => {
       vi.mocked(getPerformanceScope).mockResolvedValue([1]);
       vi.mocked(prisma.user.findMany).mockResolvedValue([{ id: 1, fullName: "A", role: null, department: null }] as never);
       vi.mocked(getAuthorizedResourceContexts).mockResolvedValue(new Map([[1, {
-         userId: 1, fullName: "A", roleName: null, departmentName: null, totalAllocation: 0,
+         userId: 1, fullName: "A", roleName: null, jobTitle: null, departmentName: null, totalAllocation: 0,
          availableCapacity: 100, allocationStatus: "BENCH", currentAssignments: [], futureAssignments: [], isShared: false, upcomingReleases: [],
       }]]));
       vi.mocked(getAuthorizedPerformanceSummaries).mockResolvedValue(new Map([[1, {
@@ -43,7 +43,7 @@ describe("cross-module analytics availability", () => {
       vi.mocked(getPerformanceScope).mockResolvedValue(ids);
       vi.mocked(prisma.user.findMany).mockResolvedValue(ids.map((id) => ({ id, fullName: `User ${id}`, role: null, department: null })) as never);
       vi.mocked(getAuthorizedResourceContexts).mockResolvedValue(new Map(ids.map((id) => [id, {
-         userId: id, fullName: `User ${id}`, roleName: null, departmentName: null,
+         userId: id, fullName: `User ${id}`, roleName: null, jobTitle: null, departmentName: null,
          totalAllocation: 50, availableCapacity: 50, allocationStatus: "PARTIALLY_AVAILABLE" as const,
          currentAssignments: [{ assignmentId: id, projectId: 3, projectTeamId: 5, projectName: "Apollo", projectCode: "APOLLO", projectRole: null, allocationPercentage: 50, startDate: new Date("2026-01-01"), plannedReleaseDate: null, status: "ACTIVE", teamLeadName: null, developmentManagerName: null }], futureAssignments: [], isShared: false, upcomingReleases: [],
       }])));

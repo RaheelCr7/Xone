@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { requireUser } from "@/lib/auth";
+import { requireUser, canViewStaffLevel } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
@@ -14,6 +14,7 @@ export default async function ProfilePage({
   searchParams: Promise<{ error?: string; saved?: string; prefs?: string }>;
 }) {
   const currentUser = await requireUser();
+  const showLevel = canViewStaffLevel(currentUser);
   const { error, saved, prefs } = await searchParams;
   const preferences = await getNotificationPreferences(currentUser.id);
 
@@ -28,8 +29,8 @@ export default async function ProfilePage({
     <div className="mx-auto max-w-6xl px-6 py-8">
       <h1 className="text-2xl font-bold text-[#16213e]">Personal details</h1>
       <p className="mt-1 text-sm text-slate-500">
-        Manage your profile picture and contact details. Role and reporting line are set by your
-        admin.
+        Manage your profile picture and contact details. Job title and reporting line are set by
+        your admin.
       </p>
 
       {error && (
@@ -60,9 +61,15 @@ export default async function ProfilePage({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <ReadOnlyField label="Username" value={user.username} />
             <ReadOnlyField
-              label="Staff role"
-              value={<Badge variant="neutral">{user.role?.name ?? "Super Admin"}</Badge>}
+              label="Job title"
+              value={user.jobTitle ?? <Badge variant="neutral">{user.role?.name ?? "Super Admin"}</Badge>}
             />
+            {showLevel && (
+              <ReadOnlyField
+                label="Level (admin-only)"
+                value={<Badge variant="neutral">{user.role?.name ?? "Super Admin"}</Badge>}
+              />
+            )}
             <EditField label="Full name" name="fullName" defaultValue={user.fullName} required />
             <ReadOnlyField label="Reporting to" value={user.reportsTo?.fullName ?? "—"} />
             <EditField label="Email address" name="email" type="email" defaultValue={user.email ?? ""} />

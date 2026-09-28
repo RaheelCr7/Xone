@@ -9,6 +9,7 @@ export interface BoardRow {
    userId: number;
    fullName: string;
    roleName: string | null;
+   jobTitle: string | null;
    discipline: string | null;
    projectAllocations: Map<number, number>;
    /** Derived (never stored): two or more effective assignments today. */
@@ -36,6 +37,7 @@ export async function getAllocationBoard(actor?: UserWithRole): Promise<{ rows: 
          id: true,
          fullName: true,
          role: { select: { name: true } },
+         jobTitle: true,
          discipline: true,
          projectAssignments: {
             where: { status: { not: "CANCELLED" } },
@@ -109,6 +111,7 @@ export async function getAllocationBoard(actor?: UserWithRole): Promise<{ rows: 
          userId: user.id,
          fullName: user.fullName,
          roleName: user.role?.name ?? null,
+         jobTitle: user.jobTitle,
          discipline: user.discipline,
          projectAllocations,
          isShared: effectiveCount >= 2,

@@ -1,4 +1,4 @@
-import { requireUser, hasCapability } from "@/lib/auth";
+import { requireUser, hasCapability, canViewStaffLevel } from "@/lib/auth";
 import { getBenchUsers } from "@/lib/resourceBench";
 import { getAuthorizedPerformanceSummary } from "@/lib/performance/public";
 import Card from "@/components/ui/Card";
@@ -8,6 +8,7 @@ import NoAccess from "@/components/NoAccess";
 
 export default async function BenchPage() {
    const user = await requireUser();
+   const showLevel = canViewStaffLevel(user);
    const canView = hasCapability(user, "canViewBench") || hasCapability(user, "canViewResources");
    if (!canView) return <NoAccess />;
 
@@ -49,7 +50,7 @@ export default async function BenchPage() {
                               <span className="font-medium text-[#16213e]">{u.fullName}</span>
                            </div>
                         </td>
-                        <td className="px-5 py-3 text-slate-500">{u.roleName ?? "—"}</td>
+                        <td className="px-5 py-3 text-slate-500">{(showLevel ? u.roleName : u.jobTitle) ?? "—"}</td>
                         <td className="px-5 py-3 text-slate-500">{u.departmentName ?? "—"}</td>
                         <td className="px-5 py-3 text-slate-500">{u.managerName ?? "—"}</td>
                         <td className="px-5 py-3 text-slate-500">{u.lastProjectName ?? "—"}</td>

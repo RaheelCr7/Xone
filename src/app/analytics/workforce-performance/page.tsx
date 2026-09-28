@@ -1,4 +1,4 @@
-import { requireUser, hasCapability } from "@/lib/auth";
+import { requireUser, hasCapability, canViewStaffLevel } from "@/lib/auth";
 import { executeCrossModuleQuery, type CrossModuleFilter } from "@/lib/insights/crossModuleAnalytics";
 import type { UtilizationStatus } from "@/generated/prisma/client";
 import type { WarningStatus } from "@/lib/warnings";
@@ -23,6 +23,7 @@ export default async function WorkforcePerformancePage({
    }>;
 }) {
    const user = await requireUser();
+   const showLevel = canViewStaffLevel(user);
    const canView = hasCapability(user, "canViewPerformanceSummary") && (hasCapability(user, "canViewResources") || hasCapability(user, "canViewForecast"));
    if (!canView) return <NoAccess />;
 
@@ -115,7 +116,7 @@ export default async function WorkforcePerformancePage({
                         <td className="px-5 py-3">
                            <Link href={`/resources/${r.userId}`} className="font-medium text-sky-600 hover:text-sky-800">{r.fullName}</Link>
                         </td>
-                        <td className="px-5 py-3 text-slate-500">{r.roleName ?? "—"}</td>
+                        <td className="px-5 py-3 text-slate-500">{(showLevel ? r.roleName : r.jobTitle) ?? "—"}</td>
                         <td className="px-5 py-3 text-xs text-slate-500">{r.currentProjects.map((p) => `${p.name} (${p.allocation}%)`).join(", ") || "—"}</td>
                         <td className="px-5 py-3 text-center font-medium">{r.totalAllocation}%</td>
                         <td className="px-5 py-3 text-center">{r.availableCapacity}%</td>

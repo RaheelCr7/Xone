@@ -93,3 +93,12 @@ export async function requireAnyCapability(capabilities: AdminCapability[]): Pro
   if (!capabilities.some((c) => hasCapability(user, c))) redirect("/");
   return user;
 }
+
+/**
+ * Staff Role ("Level" — what drives KPI scoring) is admin-only visible everywhere outside the
+ * admin User Management screens. Job Title (free text) is shown to everyone instead. A person's
+ * title never grants access on its own — this only ever gates what's *displayed*.
+ */
+export function canViewStaffLevel(viewer: UserWithRole): boolean {
+  return isSuperAdmin(viewer) || hasCapability(viewer, "canManageStaffRoles");
+}

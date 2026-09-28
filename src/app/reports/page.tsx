@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireUser, canViewStaffLevel } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getPerformanceScope } from "@/lib/authorization";
 import { RATING_LABEL } from "@/lib/scoring";
@@ -22,6 +22,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 export default async function ReportsPage() {
   const user = await requireUser();
+  const showLevel = canViewStaffLevel(user);
   const scopeIds = await getPerformanceScope(user);
 
   const [people, scores] = await Promise.all([
@@ -82,7 +83,7 @@ export default async function ReportsPage() {
                         )}
                       </p>
                       <p className="text-xs text-slate-400">
-                        {p.role?.name ?? "Super Admin"}
+                        {(showLevel ? p.role?.name : p.jobTitle) ?? "Super Admin"}
                         {p.department ? ` · ${p.department.name}` : ""}
                       </p>
                     </div>

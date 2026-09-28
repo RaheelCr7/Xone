@@ -27,6 +27,7 @@ export interface ResourceContext {
    userId: number;
    fullName: string;
    roleName: string | null;
+   jobTitle: string | null;
    departmentName: string | null;
    totalAllocation: number;
    availableCapacity: number;
@@ -196,6 +197,7 @@ export async function getResourceContext(userId: number, effectiveDate: Date = n
       userId: user.id,
       fullName: user.fullName,
       roleName: user.role?.name ?? null,
+      jobTitle: user.jobTitle,
       departmentName: user.department?.name ?? null,
       totalAllocation,
       availableCapacity: computeAvailableCapacity(totalAllocation),
@@ -229,7 +231,7 @@ export async function getAuthorizedResourceContexts(
    const [users, assignments] = await Promise.all([
       prisma.user.findMany({
          where: { id: { in: userIds }, isActive: true },
-         select: { id: true, fullName: true, role: { select: { name: true } }, department: { select: { name: true } } },
+         select: { id: true, fullName: true, jobTitle: true, role: { select: { name: true } }, department: { select: { name: true } } },
       }),
       prisma.projectResourceAssignment.findMany({
          where: { userId: { in: userIds } },
@@ -256,6 +258,7 @@ export async function getAuthorizedResourceContexts(
          userId: user.id,
          fullName: user.fullName,
          roleName: user.role?.name ?? null,
+         jobTitle: user.jobTitle,
          departmentName: user.department?.name ?? null,
          totalAllocation,
          availableCapacity: computeAvailableCapacity(totalAllocation),

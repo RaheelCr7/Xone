@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/auth";
+import { requireUser, canViewStaffLevel } from "@/lib/auth";
 import { getAuthorizedResourceContext, getAuthorizedResourceHistory } from "@/lib/resource/public";
 import { getAuthorizedPerformanceSummary } from "@/lib/performance/public";
 import { getAuthorizedUserSkills } from "@/lib/skill/public";
@@ -26,6 +26,7 @@ const TREND_LABEL: Record<string, string> = {
 
 export default async function Resource360Page({ params }: { params: Promise<{ userId: string }> }) {
    const currentUser = await requireUser();
+   const showLevel = canViewStaffLevel(currentUser);
    const { userId } = await params;
    const uid = Number(userId);
 
@@ -59,7 +60,7 @@ export default async function Resource360Page({ params }: { params: Promise<{ us
             <div className="flex-1">
                <h1 className="text-3xl font-bold text-[#16213e]">{resourceCtx.fullName}</h1>
                <p className="mt-1 text-sm text-slate-500">
-                  {resourceCtx.roleName ?? "—"}
+                  {(showLevel ? resourceCtx.roleName : resourceCtx.jobTitle) ?? "—"}
                   {resourceCtx.departmentName && <span> &middot; {resourceCtx.departmentName}</span>}
                </p>
             </div>

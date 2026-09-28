@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser, hasCapability } from "@/lib/auth";
+import { requireUser, hasCapability, canViewStaffLevel } from "@/lib/auth";
 import { getAllocationBoard } from "@/lib/resourceBoard";
 import { getResourceDashboardStats } from "@/lib/resourceBoard";
 import { UTILIZATION_LABEL } from "@/lib/resourceAllocationMath";
@@ -20,6 +20,7 @@ const STATUS_VARIANT: Record<string, "success" | "warning" | "danger" | "neutral
 
 export default async function AllocationBoardPage({ searchParams }: { searchParams: Promise<{ discipline?: string }> }) {
    const user = await requireUser();
+   const showLevel = canViewStaffLevel(user);
    const canView = hasCapability(user, "canViewResources") || hasCapability(user, "canViewBench");
    if (!canView) return <NoAccess />;
 
@@ -66,7 +67,7 @@ export default async function AllocationBoardPage({ searchParams }: { searchPara
                   <div className="flex items-start justify-between gap-2">
                      <div className="min-w-0">
                         <Link href={`/resources/${row.userId}`} className="font-medium text-sky-600">{row.fullName}</Link>
-                        <p className="text-xs text-slate-500">{row.roleName ?? "—"}{row.discipline ? ` · ${disciplineLabel(row.discipline)}` : ""}{row.isShared ? " · Shared" : ""}</p>
+                        <p className="text-xs text-slate-500">{(showLevel ? row.roleName : row.jobTitle) ?? "—"}{row.discipline ? ` · ${disciplineLabel(row.discipline)}` : ""}{row.isShared ? " · Shared" : ""}</p>
                      </div>
                      <Badge variant={STATUS_VARIANT[row.status]}>{UTILIZATION_LABEL[row.status]}</Badge>
                   </div>
@@ -105,7 +106,7 @@ export default async function AllocationBoardPage({ searchParams }: { searchPara
                               {row.isShared && <Badge variant="warning">Shared</Badge>}
                            </div>
                         </td>
-                        <td className="px-5 py-3 text-slate-500">{row.roleName ?? "—"}</td>
+                        <td className="px-5 py-3 text-slate-500">{(showLevel ? row.roleName : row.jobTitle) ?? "—"}</td>
                         <td className="px-5 py-3 text-slate-500">{disciplineLabel(row.discipline) || "—"}</td>
                         {projects.map((p) => (
                            <td key={p.id} className="px-5 py-3 text-center text-slate-500">

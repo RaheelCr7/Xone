@@ -105,7 +105,7 @@ export default async function AdminUsersPage({
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <h1 className="text-3xl font-bold text-[#16213e]">Users &amp; hierarchy</h1>
+      <h1 className="text-3xl font-bold text-[#16213e]">User Management</h1>
       <p className="mt-1 text-sm text-slate-500">
         Add users, change staff role/department/manager, or remove someone from the org.
       </p>

@@ -3,7 +3,7 @@ import type { AdminCapability } from "@/lib/auth";
 export const ADMIN_TABS: { href: string; label: string; capabilities: AdminCapability[] }[] = [
    {
       href: "/admin/users",
-      label: "Users & hierarchy",
+      label: "User Management",
       capabilities: ["canManageUsers", "canSuspendUsers", "canResetPasswords", "canManageAdminRoles"],
    },
    { href: "/admin/departments", label: "Departments", capabilities: ["canManageDepartments"] },

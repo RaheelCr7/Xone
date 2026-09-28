@@ -12,6 +12,7 @@ export async function getBenchUsers(actor?: UserWithRole) {
          id: true,
          fullName: true,
          role: { select: { name: true } },
+         jobTitle: true,
          department: { select: { name: true } },
          reportsTo: { select: { id: true, fullName: true } },
          projectAssignments: {
@@ -48,6 +49,7 @@ export async function getBenchUsers(actor?: UserWithRole) {
             id: user.id,
             fullName: user.fullName,
             roleName: user.role?.name ?? null,
+            jobTitle: user.jobTitle,
             departmentName: user.department?.name ?? null,
             managerName: user.reportsTo?.fullName ?? null,
             lastProjectName: lastAssignment?.project?.name ?? null,

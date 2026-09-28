@@ -62,6 +62,7 @@ export interface CrossModuleResult {
    userId: number;
    fullName: string;
    roleName: string | null;
+   jobTitle: string | null;
    departmentName: string | null;
    totalAllocation: number;
    availableCapacity: number;
@@ -268,6 +269,7 @@ export async function executeCrossModuleQuery(
          userId: user.id,
          fullName: user.fullName,
          roleName: user.role?.name ?? null,
+         jobTitle: user.jobTitle,
          departmentName: user.department?.name ?? null,
          totalAllocation: resourceCtx.totalAllocation,
          availableCapacity: resourceCtx.availableCapacity,
