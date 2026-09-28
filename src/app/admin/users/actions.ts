@@ -17,6 +17,17 @@ function fail(message: string): never {
   redirect(`/admin/users?error=${encodeURIComponent(message)}`);
 }
 
+/** Every action accepts an optional hidden `returnTo` field so the same action works from both
+ * the list page's quick controls and the per-user detail page's full edit form. */
+function returnTo(formData: FormData): string {
+  const value = String(formData.get("returnTo") ?? "");
+  return value.startsWith("/admin/users") ? value : "/admin/users";
+}
+
+function succeed(path: string, query?: string): never {
+  redirect(query ? `${path}?${query}` : path);
+}
+
 function assertRootTargetAllowed(admin: Parameters<typeof isSuperAdmin>[0], target: { isSuperAdmin: boolean; isAdmin: boolean; roleId: number | null }) {
   if ((target.isSuperAdmin || (target.isAdmin && target.roleId === null)) && !isSuperAdmin(admin)) {
     fail("Only a Super Admin can change a Super Admin account.");
@@ -96,7 +107,7 @@ export async function createUserAction(formData: FormData) {
   });
 
   revalidatePath("/admin/users");
-  redirect("/admin/users");
+  redirect(`/admin/users/${newUserId}`);
 }
 
 export async function updateUserAction(formData: FormData) {
@@ -150,7 +161,7 @@ export async function updateUserAction(formData: FormData) {
   });
 
   revalidatePath("/admin/users");
-  redirect("/admin/users");
+  succeed(returnTo(formData));
 }
 
 /**
@@ -181,7 +192,7 @@ export async function updateSuperAdminAccessAction(formData: FormData) {
   });
 
   revalidatePath("/admin/users");
-  redirect("/admin/users");
+  succeed(returnTo(formData));
 }
 
 /** For staff (roled) users: assign or clear which configurable Admin Role they hold. */
@@ -215,7 +226,7 @@ export async function updateUserAdminRoleAction(formData: FormData) {
   });
 
   revalidatePath("/admin/users");
-  redirect("/admin/users");
+  succeed(returnTo(formData));
 }
 
 export async function updateUserProfileAction(formData: FormData) {
@@ -280,7 +291,7 @@ export async function updateUserProfileAction(formData: FormData) {
   });
 
   revalidatePath("/admin/users");
-  redirect("/admin/users?profileUpdated=1");
+  succeed(returnTo(formData), "profileUpdated=1");
 }
 
 export async function resetPasswordAction(formData: FormData) {
@@ -316,7 +327,7 @@ export async function resetPasswordAction(formData: FormData) {
   });
 
   revalidatePath("/admin/users");
-  redirect("/admin/users?passwordReset=1");
+  succeed(returnTo(formData), "passwordReset=1");
 }
 
 export async function deactivateUserAction(formData: FormData) {
@@ -342,7 +353,7 @@ export async function deactivateUserAction(formData: FormData) {
   });
 
   revalidatePath("/admin/users");
-  redirect("/admin/users");
+  succeed(returnTo(formData));
 }
 
 export async function reactivateUserAction(formData: FormData) {
@@ -362,7 +373,7 @@ export async function reactivateUserAction(formData: FormData) {
   });
 
   revalidatePath("/admin/users");
-  redirect("/admin/users");
+  succeed(returnTo(formData));
 }
 
 export async function suspendUserAction(formData: FormData) {
@@ -391,7 +402,7 @@ export async function suspendUserAction(formData: FormData) {
   });
 
   revalidatePath("/admin/users");
-  redirect("/admin/users");
+  succeed(returnTo(formData));
 }
 
 export async function unsuspendUserAction(formData: FormData) {
@@ -418,5 +429,5 @@ export async function unsuspendUserAction(formData: FormData) {
   });
 
   revalidatePath("/admin/users");
-  redirect("/admin/users");
+  succeed(returnTo(formData));
 }

@@ -36,6 +36,54 @@ export async function getAccessibleProjectIds(user: UserWithRole, options: { has
   return resolveProjectScope({ isSuperAdmin: false, hasOrgWideDefault: options.hasOrgWideDefault, overrideProjectIds: override, ledOrAssignedProjectIds: ledOrAssigned });
 }
 
+export interface UserProjectRelation {
+  projectId: number;
+  projectName: string;
+  projectCode: string;
+  relation: "RESOURCE" | "TEAM_LEAD" | "DEVELOPMENT_MANAGER" | "PROJECT_MANAGER";
+  allocationPercentage: number | null;
+  startDate: Date | null;
+  plannedReleaseDate: Date | null;
+  status: string | null;
+}
+
+/**
+ * Every way this person relates to a project — for the admin User Management detail page.
+ * Deliberately does NOT go through getResourceScope/canViewResourceUser: an admin managing a
+ * person's account needs to see this regardless of whether they personally hold a resource-
+ * viewing capability. Gate the *page*, not this query.
+ */
+export async function getUserProjectRelations(userId: number): Promise<UserProjectRelation[]> {
+  const [led, assignments] = await Promise.all([
+    prisma.project.findMany({
+      where: { OR: [{ developmentManagerUserId: userId }, { projectManagerUserId: userId }, { teams: { some: { teamLeadUserId: userId, active: true } } }] },
+      select: { id: true, name: true, projectCode: true, developmentManagerUserId: true, projectManagerUserId: true },
+    }),
+    prisma.projectResourceAssignment.findMany({
+      where: { userId, status: { not: "CANCELLED" } },
+      select: {
+        allocationPercentage: true, startDate: true, plannedReleaseDate: true, status: true,
+        project: { select: { id: true, name: true, projectCode: true } },
+      },
+      orderBy: { startDate: "desc" },
+    }),
+  ]);
+
+  const rows: UserProjectRelation[] = [];
+  for (const project of led) {
+    if (project.developmentManagerUserId === userId) rows.push({ projectId: project.id, projectName: project.name, projectCode: project.projectCode, relation: "DEVELOPMENT_MANAGER", allocationPercentage: null, startDate: null, plannedReleaseDate: null, status: null });
+    if (project.projectManagerUserId === userId) rows.push({ projectId: project.id, projectName: project.name, projectCode: project.projectCode, relation: "PROJECT_MANAGER", allocationPercentage: null, startDate: null, plannedReleaseDate: null, status: null });
+  }
+  const ledTeamProjectIds = new Set(led.filter((p) => p.developmentManagerUserId !== userId && p.projectManagerUserId !== userId).map((p) => p.id));
+  for (const project of led) {
+    if (ledTeamProjectIds.has(project.id)) rows.push({ projectId: project.id, projectName: project.name, projectCode: project.projectCode, relation: "TEAM_LEAD", allocationPercentage: null, startDate: null, plannedReleaseDate: null, status: null });
+  }
+  for (const a of assignments) {
+    rows.push({ projectId: a.project.id, projectName: a.project.name, projectCode: a.project.projectCode, relation: "RESOURCE", allocationPercentage: a.allocationPercentage, startDate: a.startDate, plannedReleaseDate: a.plannedReleaseDate, status: a.status });
+  }
+  return rows.sort((a, b) => a.projectName.localeCompare(b.projectName));
+}
+
 /** Active-assignment people on any of these projects (never empty-array-means-everyone: an empty `projectIds` yields no rows). */
 export async function userIdsAssignedToProjects(projectIds: number[]): Promise<number[]> {
   if (projectIds.length === 0) return [];
