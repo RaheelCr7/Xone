@@ -1,5 +1,6 @@
 import { requireCapability } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getScoringPolicy } from "@/lib/scoringPolicy";
 import {
   addKpiAction,
   batchUpdateKpisAction,
@@ -48,6 +49,7 @@ export default async function AdminRolesPage({
   });
   const departments = await prisma.department.findMany({ orderBy: { name: "asc" } });
   const reviewPeriods = await prisma.reviewPeriod.findMany({ orderBy: { startDate: "desc" }, take: 12 });
+  const scoringPolicy = await getScoringPolicy();
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
@@ -205,7 +207,7 @@ export default async function AdminRolesPage({
         <h2 className="text-sm font-semibold text-[#16213e]">Review periods</h2>
         <Card className="mt-3">
           <form action={createReviewPeriodAction} className="flex flex-wrap items-end gap-3">
-            <label className="text-xs text-slate-500">Type<select name="type" defaultValue="WEEKLY" className="mt-1 block rounded border border-slate-200 px-2 py-1.5 text-sm"><option>WEEKLY</option><option>MONTHLY</option><option>QUARTERLY</option><option>ANNUAL</option></select></label>
+            <label className="text-xs text-slate-500">Type<select name="type" defaultValue={scoringPolicy.defaultReviewFrequency} className="mt-1 block rounded border border-slate-200 px-2 py-1.5 text-sm"><option>WEEKLY</option><option>MONTHLY</option><option>QUARTERLY</option><option>ANNUAL</option></select></label>
             <label className="text-xs text-slate-500">Label<input name="label" required placeholder="2026-W39" className="mt-1 block rounded border border-slate-200 px-2 py-1.5 text-sm" /></label>
             <label className="text-xs text-slate-500">Start<input name="startDate" type="date" required className="mt-1 block rounded border border-slate-200 px-2 py-1.5 text-sm" /></label>
             <label className="text-xs text-slate-500">End<input name="endDate" type="date" required className="mt-1 block rounded border border-slate-200 px-2 py-1.5 text-sm" /></label>

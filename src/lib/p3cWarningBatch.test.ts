@@ -8,7 +8,7 @@ vi.mock("@/lib/scoringPolicy", () => ({ getScoringPolicy: vi.fn() }));
 describe("batched warning status", () => {
    beforeEach(() => {
       vi.clearAllMocks();
-      vi.mocked(getScoringPolicy).mockResolvedValue({ dangerThresholdPercent: 60, dangerConsecutiveWeeks: 3 });
+      vi.mocked(getScoringPolicy).mockResolvedValue({ dangerThresholdPercent: 60, dangerConsecutiveWeeks: 3, defaultReviewFrequency: "WEEKLY" });
    });
 
    it("preserves per-user warning semantics in one history read", async () => {

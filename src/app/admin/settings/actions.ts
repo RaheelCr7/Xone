@@ -17,6 +17,7 @@ export async function updateScoringPolicyAction(formData: FormData) {
 
   const dangerThresholdPercent = Number(formData.get("dangerThresholdPercent"));
   const dangerConsecutiveWeeks = Number(formData.get("dangerConsecutiveWeeks"));
+  const defaultReviewFrequency = String(formData.get("defaultReviewFrequency"));
 
   if (!Number.isFinite(dangerThresholdPercent) || dangerThresholdPercent < 0 || dangerThresholdPercent > 100) {
     fail("Threshold must be a percentage between 0 and 100.");
@@ -24,14 +25,18 @@ export async function updateScoringPolicyAction(formData: FormData) {
   if (!Number.isInteger(dangerConsecutiveWeeks) || dangerConsecutiveWeeks < 1) {
     fail("Consecutive weeks must be a whole number of at least 1.");
   }
+  if (!["WEEKLY", "MONTHLY", "QUARTERLY", "ANNUAL"].includes(defaultReviewFrequency)) {
+    fail("Invalid default scoring cadence.");
+  }
+  const frequency = defaultReviewFrequency as "WEEKLY" | "MONTHLY" | "QUARTERLY" | "ANNUAL";
 
   await prisma.$transaction(async (tx) => {
     await tx.scoringPolicy.upsert({
       where: { id: 1 },
-      create: { id: 1, dangerThresholdPercent, dangerConsecutiveWeeks },
-      update: { dangerThresholdPercent, dangerConsecutiveWeeks },
+      create: { id: 1, dangerThresholdPercent, dangerConsecutiveWeeks, defaultReviewFrequency: frequency },
+      update: { dangerThresholdPercent, dangerConsecutiveWeeks, defaultReviewFrequency: frequency },
     });
-    await writeOperationalAudit(tx, { category: "ADMIN", actorId: actor.id, action: "WARNING_POLICY_UPDATED", details: `Warning threshold ${dangerThresholdPercent}%, ${dangerConsecutiveWeeks} periods.` });
+    await writeOperationalAudit(tx, { category: "ADMIN", actorId: actor.id, action: "WARNING_POLICY_UPDATED", details: `Warning threshold ${dangerThresholdPercent}%, ${dangerConsecutiveWeeks} periods, default scoring cadence ${frequency}.` });
   });
 
   revalidatePath("/admin/settings");

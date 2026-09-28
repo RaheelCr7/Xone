@@ -256,6 +256,10 @@ model User {
   // What kind of engineer this is (independent of level, which is the staff Role).
   discipline Discipline?
 
+  // Display-only job title, independent of the staff Role ("Level" — what drives KPI scoring
+  // and, from here on, is admin-only visible). Job Title never grants access on its own.
+  jobTitle String?
+
   reportsToId   Int?
   reportsTo     User?  @relation("ReportsTo", fields: [reportsToId], references: [id])
   directReports User[] @relation("ReportsTo")
@@ -666,6 +670,9 @@ model ScoringPolicy {
   id                     Int   @id @default(1)
   dangerThresholdPercent Float @default(60)
   dangerConsecutiveWeeks Int   @default(2)
+  // Org-wide default cadence for new review periods (admin can still create an off-cadence
+  // period, but the form starts on this value instead of always defaulting to WEEKLY).
+  defaultReviewFrequency ReviewFrequency @default(WEEKLY)
 
   updatedAt DateTime @updatedAt
 }

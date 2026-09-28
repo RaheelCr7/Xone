@@ -56,11 +56,12 @@ export default async function AdminSettingsPage({
       )}
 
       <section className="mt-6">
-        <h2 className="text-sm font-semibold text-[#16213e]">Danger-zone scoring criteria</h2>
+        <h2 className="text-sm font-semibold text-[#16213e]">Scoring policy</h2>
         <p className="mt-1 text-xs text-slate-400">
-          A person is flagged for review when their most recent approved scores stay below this
-          threshold for this many consecutive weeks. Only applies to roles with the warning policy
-          enabled.
+          A person is flagged for review when their most recent approved scores stay below the
+          threshold for this many consecutive weeks (only applies to roles with the warning policy
+          enabled). The default scoring cadence pre-fills the review-period type when an admin
+          creates a new one on the Staff Roles &amp; KPIs page — it can still be overridden per period.
         </p>
         <Card className="mt-3">
           <form action={updateScoringPolicyAction} className="flex flex-wrap items-end gap-4">
@@ -88,6 +89,19 @@ export default async function AdminSettingsPage({
                 required
                 className="mt-1 block w-32 rounded-xl border border-slate-200 px-3 py-2 text-sm"
               />
+            </label>
+            <label className="block">
+              <span className="text-sm font-medium text-slate-600">Default scoring cadence</span>
+              <select
+                name="defaultReviewFrequency"
+                defaultValue={policy.defaultReviewFrequency}
+                className="mt-1 block w-40 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              >
+                <option value="WEEKLY">Weekly</option>
+                <option value="MONTHLY">Monthly</option>
+                <option value="QUARTERLY">Quarterly</option>
+                <option value="ANNUAL">Annual</option>
+              </select>
             </label>
             <Button type="submit">Save</Button>
           </form>

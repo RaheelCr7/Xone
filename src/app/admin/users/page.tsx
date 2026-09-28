@@ -45,6 +45,7 @@ export default async function AdminUsersPage({
         isActive: true,
         isSuspended: true,
         roleId: true,
+        jobTitle: true,
         departmentId: true,
         discipline: true,
         reportsToId: true,
@@ -78,6 +79,7 @@ export default async function AdminUsersPage({
     isSuspended: u.isSuspended,
     roleId: u.roleId,
     roleName: u.roleId ? rolesById.get(u.roleId)?.name ?? null : null,
+    jobTitle: u.jobTitle,
     departmentId: u.departmentId,
     discipline: u.discipline,
     departmentName: u.departmentId ? departmentsById.get(u.departmentId)?.name ?? null : null,
@@ -153,7 +155,12 @@ export default async function AdminUsersPage({
                 minLength={8}
                 className="rounded-full border border-slate-200 px-3 py-1.5 text-sm"
               />
-              <SearchableSelect name="roleId" placeholder="Staff role" options={roleOptionsForAdd} />
+              <SearchableSelect name="roleId" placeholder="Staff role (Level — admin-only visibility)" options={roleOptionsForAdd} />
+              <input
+                name="jobTitle"
+                placeholder="Job title (shown to everyone, e.g. Sr Software Engineer)"
+                className="rounded-full border border-slate-200 px-3 py-1.5 text-sm"
+              />
               <SearchableSelect name="discipline" placeholder="Discipline" emptyOptionLabel="(none)" options={DISCIPLINES.map((d) => ({ value: d.value, label: d.label }))} />
               <SearchableSelect name="departmentId" placeholder="Department (optional)" options={departmentOptions} />
               <SearchableSelect

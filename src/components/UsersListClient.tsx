@@ -23,6 +23,7 @@ export interface UserRow {
   isSuspended: boolean;
   roleId: number | null;
   roleName: string | null;
+  jobTitle: string | null;
   departmentId: number | null;
   departmentName: string | null;
   discipline: string | null;
@@ -248,7 +249,19 @@ export default function UsersListClient({
                       <form id={formId} action={updateUserAction}>
                         <input type="hidden" name="userId" value={u.id} />
                       </form>
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-5">
+                        <div>
+                          <label className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
+                            Job title
+                          </label>
+                          <input
+                            form={formId}
+                            name="jobTitle"
+                            defaultValue={u.jobTitle ?? ""}
+                            placeholder="Shown to everyone"
+                            className="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-1.5 text-sm"
+                          />
+                        </div>
                         <div>
                           <label className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
                             Discipline
@@ -264,7 +277,7 @@ export default function UsersListClient({
                         </div>
                         <div>
                           <label className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                            Staff role
+                            Staff role (Level — admin-only)
                           </label>
                           <SearchableSelect
                             form={formId}

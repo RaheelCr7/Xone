@@ -34,6 +34,7 @@ export async function createUserAction(formData: FormData) {
   const departmentIdRaw = formData.get("departmentId");
   const departmentIdInput = departmentIdRaw ? Number(departmentIdRaw) : null;
   const discipline = parseDiscipline(formData.get("discipline"));
+  const jobTitle = String(formData.get("jobTitle") ?? "").trim() || null;
   const reportsToIdRaw = formData.get("reportsToId");
   const reportsToId = reportsToIdRaw ? Number(reportsToIdRaw) : null;
 
@@ -67,6 +68,7 @@ export async function createUserAction(formData: FormData) {
         roleId: role.id,
         departmentId,
         discipline,
+        jobTitle,
         reportsToId: role.isTopOfHierarchy ? null : reportsToId,
         isAdmin: false,
       },
@@ -105,6 +107,7 @@ export async function updateUserAction(formData: FormData) {
   const departmentIdRaw = formData.get("departmentId");
   const departmentIdInput = departmentIdRaw ? Number(departmentIdRaw) : null;
   const discipline = parseDiscipline(formData.get("discipline"));
+  const jobTitle = String(formData.get("jobTitle") ?? "").trim() || null;
   const reportsToIdRaw = formData.get("reportsToId");
   const reportsToId = reportsToIdRaw ? Number(reportsToIdRaw) : null;
 
@@ -136,12 +139,13 @@ export async function updateUserAction(formData: FormData) {
       roleId: role.id,
       departmentId,
       discipline,
+      jobTitle,
       reportsToId: role.isTopOfHierarchy ? null : reportsToId,
       },
     });
     await writeOperationalAudit(tx, {
       category: "ADMIN", actorId: admin.id, action: "USER_UPDATED", targetUserId: userId,
-      details: `Set staff role "${role.name}", discipline, department, and manager for ${target.fullName}.`,
+      details: `Set staff role "${role.name}", job title, discipline, department, and manager for ${target.fullName}.`,
     });
   });
 
