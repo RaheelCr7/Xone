@@ -147,7 +147,7 @@ export default async function HomePage() {
                      {home.responsibilities.data.performanceApprovalsWaiting > 0 && <li>Reviews awaiting my approval: <Link href="/approvals" className="font-semibold text-sky-700">{home.responsibilities.data.performanceApprovalsWaiting}</Link></li>}
                      {home.responsibilities.data.leaveApprovalsWaiting > 0 && <li>Leave requests awaiting my decision: <Link href="/leave/approvals" className="font-semibold text-sky-700">{home.responsibilities.data.leaveApprovalsWaiting}</Link></li>}
                      {home.responsibilities.data.managedProjects.map((project) => (
-                        <li key={project.projectId}>Project <Link href={`/resources/my-projects/${project.projectId}`} className="font-semibold text-sky-700">{project.name}</Link>: <Badge variant={project.state === "READY" ? "success" : project.state === "READY_WITH_GAPS" ? "warning" : "danger"} className="">{project.state.replace(/_/g, " ")}</Badge>{project.blockers.length > 0 && <span className="text-slate-500"> {project.blockers.join(" ")}</span>}</li>
+                        <li key={project.projectId}>Project <Link href={`/resources/my-projects/${project.projectId}`} className="font-semibold text-sky-700">{project.name}</Link>: <Badge variant={project.state === "READY" ? "success" : "danger"} className="">{project.state}</Badge>{project.blockers.length > 0 && <span className="text-slate-500"> {project.blockers.join(" ")}</span>}</li>
                      ))}
                   </ul>
                </div>

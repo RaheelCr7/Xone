@@ -13,7 +13,6 @@ import { findCurrentReviewPeriod } from "@/lib/scoring";
 import { getScoringWork } from "@/lib/performance/scoringQueue";
 import { getAttentionCentre, type AttentionItem } from "@/lib/insights/attentionCentre";
 import { getProjectReadiness } from "@/lib/project/readiness";
-import type { ReadinessState } from "@/lib/project/readinessCore";
 import { available, type ModuleAvailability } from "@/lib/insights/availability";
 
 export interface HomeWork {
@@ -32,7 +31,7 @@ export interface HomeResponsibilities {
    scoringDue: number | null;
    leaveApprovalsWaiting: number;
    performanceApprovalsWaiting: number;
-   managedProjects: { projectId: number; name: string; state: ReadinessState; blockers: string[] }[];
+   managedProjects: { projectId: number; name: string; state: "READY" | "BLOCKED"; blockers: string[] }[];
 }
 
 export interface EmployeeHome {

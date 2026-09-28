@@ -5,12 +5,14 @@ import {
   resolveAuthorityChain,
   chainToHierarchy,
   isReportingAuthorityError,
+  reportingReadinessFromOutcome,
   type AuthorityCandidate,
   type ReportingAuthorityOutcome,
   type HierarchyRung,
+  type ReportingReadinessState,
 } from "@/lib/reporting/authorityCore";
 
-export type { ReportingAuthorityOutcome, ReportingAuthorityResult, ReportingAuthorityError, AuthorityType, AuthorityLevel } from "@/lib/reporting/authorityCore";
+export type { ReportingAuthorityOutcome, ReportingAuthorityResult, ReportingAuthorityError, AuthorityType, AuthorityLevel, ReportingReadinessState } from "@/lib/reporting/authorityCore";
 export { isReportingAuthorityError } from "@/lib/reporting/authorityCore";
 
 function activePersonOccupant(person: { isActive: boolean; isSuspended: boolean } | null | undefined, userId: number | null): boolean {
@@ -134,6 +136,9 @@ export interface ProjectReportingContext {
   immediateAuthority: ReportingAuthorityOutcome;
   fallbackUsed: boolean;
   fallbackDepth: number | null;
+  /** READY/READY_WITH_GAPS/BLOCKED for THIS person's reporting chain only -- unrelated to F4's
+   * project operational readiness (F2 scoring eligibility), which has no such fallback. */
+  readinessState: ReportingReadinessState;
 }
 
 /** Richer read contract for UI: the full hierarchy list (including missing rungs), not just the winner. */
@@ -151,5 +156,6 @@ export async function resolveProjectReportingContext(userId: number, projectId: 
     immediateAuthority: outcome,
     fallbackUsed: !isReportingAuthorityError(outcome) && outcome.fallbackDepth > 0,
     fallbackDepth: !isReportingAuthorityError(outcome) ? outcome.fallbackDepth : null,
+    readinessState: reportingReadinessFromOutcome(outcome),
   };
 }

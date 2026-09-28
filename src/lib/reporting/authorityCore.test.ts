@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveAuthorityChain, chainToHierarchy, type AuthorityCandidate } from "@/lib/reporting/authorityCore";
+import { resolveAuthorityChain, chainToHierarchy, reportingReadinessFromOutcome, type AuthorityCandidate } from "@/lib/reporting/authorityCore";
 
 const active = (level: AuthorityCandidate["level"], type: AuthorityCandidate["type"], userId: number | null, departmentId?: number): AuthorityCandidate =>
   ({ level, type, userId, isActive: true, ...(departmentId !== undefined ? { departmentId } : {}) });
@@ -113,6 +113,21 @@ describe("Shared-function fallback (section 45/17)", () => {
     const result = resolveAuthorityChain([inactive("DEPARTMENT_HOD", "FUNCTIONAL", 500)]);
     expect(result).toEqual({ error: "NO_FUNCTIONAL_AUTHORITY" });
   });
+});
+
+describe("reportingReadinessFromOutcome (section 35-36) -- reporting-chain readiness only, never F4's scoring-readiness gate", () => {
+   it("READY when the nearest rung resolves with no fallback", () => {
+      expect(reportingReadinessFromOutcome(resolveAuthorityChain([active("TEAM_LEAD", "PROJECT", 10)]))).toBe("READY");
+   });
+
+   it("READY_WITH_GAPS when a higher rung had to stand in but an authority was still found", () => {
+      const outcome = resolveAuthorityChain([missing("TEAM_LEAD", "PROJECT"), active("DEVELOPMENT_MANAGER", "PROJECT", 20)]);
+      expect(reportingReadinessFromOutcome(outcome)).toBe("READY_WITH_GAPS");
+   });
+
+   it("BLOCKED when the whole chain is exhausted", () => {
+      expect(reportingReadinessFromOutcome(resolveAuthorityChain([missing("DEPARTMENT_HOD", "FUNCTIONAL")]))).toBe("BLOCKED");
+   });
 });
 
 describe("chainToHierarchy", () => {

@@ -20,9 +20,6 @@ export default async function ProjectReadinessPage({ searchParams }: { searchPar
    const all = await getProjectReadiness();
    const rows = filterId ? all.filter((row) => row.projectId === filterId) : all;
    const blocked = all.filter((row) => row.state === "BLOCKED").length;
-   const readyWithGaps = all.filter((row) => row.state === "READY_WITH_GAPS").length;
-   const STATE_BADGE = { READY: "success", READY_WITH_GAPS: "warning", BLOCKED: "danger" } as const;
-   const STATE_LABEL = { READY: "READY", READY_WITH_GAPS: "READY (GAPS)", BLOCKED: "BLOCKED" } as const;
    const returnTo = filterId ? `/admin/project-readiness?project=${filterId}` : "/admin/project-readiness";
 
    return (
@@ -34,10 +31,9 @@ export default async function ProjectReadinessPage({ searchParams }: { searchPar
          {sp.done && <div role="status" className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700" data-testid="readiness-done">Responsible Team Lead set on {sp.done} assignment{sp.done === "1" ? "" : "s"}.{sp.skipped ? ` ${sp.skipped} skipped: no Team Lead chosen.` : ""}</div>}
          {sp.failed && <div role="alert" className="mt-4 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800" data-testid="readiness-failed">Some assignments were not changed: {sp.failed}</div>}
 
-         <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-4">
+         <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3">
             <Card><p className="text-sm text-slate-500">Projects</p><p className="mt-1 text-xl font-bold text-[#16213e]" data-testid="readiness-total">{all.length}</p></Card>
-            <Card><p className="text-sm text-slate-500">Ready</p><p className="mt-1 text-xl font-bold text-emerald-600" data-testid="readiness-ready">{all.length - blocked - readyWithGaps}</p></Card>
-            <Card><p className="text-sm text-slate-500">Ready (gaps)</p><p className="mt-1 text-xl font-bold text-amber-600" data-testid="readiness-gaps">{readyWithGaps}</p></Card>
+            <Card><p className="text-sm text-slate-500">Ready</p><p className="mt-1 text-xl font-bold text-emerald-600" data-testid="readiness-ready">{all.length - blocked}</p></Card>
             <Card><p className="text-sm text-slate-500">Blocked</p><p className="mt-1 text-xl font-bold text-rose-600" data-testid="readiness-blocked">{blocked}</p></Card>
          </div>
 
@@ -61,13 +57,11 @@ export default async function ProjectReadinessPage({ searchParams }: { searchPar
                         <Link href={`/admin/projects/${row.projectId}`} className="text-lg font-semibold text-sky-700 hover:text-sky-900">{row.name}</Link>
                         <p className="text-xs text-slate-400"><span className="font-mono">{row.projectCode}</span> &middot; {row.status.replace(/_/g, " ").toLowerCase()}</p>
                      </div>
-                     <Badge variant={STATE_BADGE[row.state]}>{STATE_LABEL[row.state]}</Badge>
+                     <Badge variant={row.state === "READY" ? "success" : "danger"} className="" >{row.state === "READY" ? "READY" : "BLOCKED"}</Badge>
                   </div>
                   <p className="mt-2 text-sm text-slate-600">Development Manager: <strong>{row.developmentManager?.fullName ?? "not set"}</strong> &middot; Team Leads ({row.teamLeads.length}): <strong>{row.teamLeads.map((lead) => lead.fullName).join(", ") || "none"}</strong></p>
                   {row.blockers.length > 0 && (
-                     <ul className={`mt-2 list-disc pl-5 text-sm ${row.state === "READY_WITH_GAPS" ? "text-amber-700" : "text-rose-700"}`} data-testid="readiness-blockers">
-                        {row.blockers.map((blocker) => <li key={blocker.code}>{blocker.message}{blocker.hasFallback ? " (covered by fallback authority for now)" : ""}</li>)}
-                     </ul>
+                     <ul className="mt-2 list-disc pl-5 text-sm text-rose-700" data-testid="readiness-blockers">{row.blockers.map((blocker) => <li key={blocker.code}>{blocker.message}</li>)}</ul>
                   )}
                </div>
                {row.problemAssignments.length > 0 && (

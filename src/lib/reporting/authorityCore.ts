@@ -78,3 +78,20 @@ export interface HierarchyRung {
 export function chainToHierarchy(chain: AuthorityCandidate[]): HierarchyRung[] {
   return chain.map((rung) => ({ level: rung.level, userId: rung.userId }));
 }
+
+/**
+ * Section 35-36's READY | READY_WITH_GAPS | BLOCKED, but scoped ENTIRELY to whether a reporting
+ * authority resolves -- this has no relationship to F4's project operational readiness
+ * (src/lib/project/readinessCore.ts), which gates F2 scoring eligibility and has no such fallback
+ * (a missing responsible Team Lead there is never covered by the Development Manager; it requires
+ * an explicit admin backfill). Conflating the two would silently soften a real F2-scoring release
+ * blocker into a "gap" -- exactly what the spec's F2 non-interference constraint forbids.
+ * READY: the nearest rung resolved with no fallback. READY_WITH_GAPS: some rung above it had to
+ * stand in, but a valid authority was still found. BLOCKED: the whole chain is exhausted.
+ */
+export type ReportingReadinessState = "READY" | "READY_WITH_GAPS" | "BLOCKED";
+
+export function reportingReadinessFromOutcome(outcome: ReportingAuthorityOutcome): ReportingReadinessState {
+  if (isReportingAuthorityError(outcome)) return "BLOCKED";
+  return outcome.fallbackDepth === 0 ? "READY" : "READY_WITH_GAPS";
+}
