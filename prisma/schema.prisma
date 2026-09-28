@@ -298,6 +298,8 @@ model User {
    projectsAsDevelopmentManager Project[]           @relation("DevelopmentManager")
    developmentManagerPeriods ProjectDevelopmentManagerPeriod[] @relation("DevelopmentManagerPeriodUser")
    developmentManagerChanges ProjectDevelopmentManagerPeriod[] @relation("DevelopmentManagerPeriodChangedBy")
+   projectsAsHop      Project[]                  @relation("ProjectHop")
+   departmentsHeaded  Department[]               @relation("DepartmentHod")
    assignmentsAsTeamLead ProjectResourceAssignment[] @relation("AssignmentTeamLead")
    assignmentsCreated ProjectResourceAssignment[] @relation("AssignedBy")
    releasesScheduled  ProjectResourceAssignment[] @relation("ReleaseScheduledBy")
@@ -323,15 +325,58 @@ model User {
   @@index([adminRoleId])
 }
 
+// Which hierarchy a Department participates in, for the reporting-authority resolver
+// (src/lib/reporting/*). Chosen explicitly by an admin, never inferred from the name string --
+// real department names vary by organization and must not be pattern-matched. Existing
+// departments keep `kind = null` until an admin classifies them (additive; nothing is inferred
+// or fabricated during migration).
+enum DepartmentKind {
+  DEVELOPMENT
+  PMO
+  SHARED_FUNCTION
+}
+
 model Department {
   id   Int    @id @default(autoincrement())
   name String @unique
 
+  // A Department has exactly one HOD (a scalar FK already guarantees that) but the same User
+  // may head multiple Departments (hodId is deliberately NOT unique). Nullable: additive
+  // migration, no HOD is fabricated for existing departments -- see the readiness report instead.
+  hodId Int?
+  hod   User? @relation("DepartmentHod", fields: [hodId], references: [id], onDelete: SetNull)
+  // Soft on/off switch, independent of whether it currently has staff -- "for an ACTIVE
+  // Department, exactly one effective HOD must exist" is enforced by readiness reporting,
+  // not a DB constraint (immediate NOT NULL would be unsafe for existing data).
+  active Boolean @default(true)
+  kind   DepartmentKind?
+
   users User[]
   roles Role[]
+  projects ProjectDepartment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([hodId])
+}
+
+// Which Department(s)/function(s) participate in a Project -- distinct from Department.hodId
+// (who heads the department organizationally). Removing a Department from a Project never
+// touches Department.hodId, and never deletes the Department or any User.
+model ProjectDepartment {
+  id           Int        @id @default(autoincrement())
+  projectId    Int
+  project      Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  departmentId Int
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  active       Boolean    @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([projectId, departmentId])
+  @@index([departmentId])
 }
 
 model Kpi {
@@ -748,6 +793,10 @@ model Project {
    // ProjectDevelopmentManagerPeriod so past assignments keep their context.
    developmentManagerUserId Int?
    developmentManager       User? @relation("DevelopmentManager", fields: [developmentManagerUserId], references: [id])
+   // PMO hierarchy's project-level Head of Projects -- same shape/precedent as projectManagerUserId
+   // and deliveryManagerUserId above (live field, no effective-dated history, matching them).
+   hopUserId Int?
+   hop       User? @relation("ProjectHop", fields: [hopUserId], references: [id])
 
    startDate       DateTime?
    expectedEndDate DateTime?
@@ -760,6 +809,7 @@ model Project {
    requests    ResourceRequest[]
    developmentManagerPeriods ProjectDevelopmentManagerPeriod[]
    userScopeOverrides UserProjectScope[] @relation("UserProjectScopeProject")
+   departments ProjectDepartment[]
 
    createdBy Int?
    updatedBy Int?
@@ -770,6 +820,7 @@ model Project {
    @@index([projectManagerUserId])
    @@index([deliveryManagerUserId])
    @@index([developmentManagerUserId])
+   @@index([hopUserId])
    @@index([status])
 }
 

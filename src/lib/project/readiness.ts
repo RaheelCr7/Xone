@@ -43,6 +43,10 @@ export async function getProjectReadiness(projectId?: number, now: Date = new Da
          id: true, projectCode: true, name: true, status: true,
          developmentManager: { select: { id: true, fullName: true } },
          teams: { where: { active: true, teamLeadUserId: { not: null } }, select: { teamLead: { select: { id: true, fullName: true, isActive: true, isSuspended: true } } } },
+         departments: {
+            where: { active: true, department: { kind: "DEVELOPMENT" } },
+            select: { department: { select: { hodId: true, hod: { select: { isActive: true, isSuspended: true } } } } },
+         },
       },
       orderBy: { name: "asc" },
    });
@@ -76,10 +80,15 @@ export async function getProjectReadiness(projectId?: number, now: Date = new Da
             currentTeamLead: ownership.responsibleTeamLead?.fullName ?? null,
          });
       }
+      // Any participating Development-kind Department with an active HOD is a valid fallback --
+      // a project can only have one active DEVELOPMENT ProjectDepartment in practice, but this
+      // stays a some() rather than assuming that to avoid a false negative if two ever exist.
+      const hasDepartmentHodFallback = project.departments.some((row) => row.department.hodId != null && row.department.hod?.isActive && !row.department.hod.isSuspended);
       const readiness = evaluateOperationalReadiness({
          developmentManagerUserId: project.developmentManager?.id ?? null,
          activeTeamLeadIds: [...leads.keys()],
          assignmentIssues: problems.map((problem) => problem.issue),
+         hasDepartmentHodFallback,
       });
       return {
          projectId: project.id, projectCode: project.projectCode, name: project.name, status: project.status,
