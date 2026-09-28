@@ -14,6 +14,7 @@ vi.mock("@/lib/prisma", () => ({
       approvalStep: { findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
       skill: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn() },
       userSkill: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn() },
+      userProjectScope: { findUnique: vi.fn(), findMany: vi.fn().mockResolvedValue([]), create: vi.fn(), createMany: vi.fn(), deleteMany: vi.fn() },
       projectResourceAssignment: { findMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), count: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
       department: { findFirst: vi.fn(), findUnique: vi.fn() },
       role: { findFirst: vi.fn() },

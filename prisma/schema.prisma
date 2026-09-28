@@ -307,6 +307,8 @@ model User {
     candidates         ResourceRequestCandidate[]  @relation("CandidateUser")
    candidatesProposed ResourceRequestCandidate[]  @relation("ProposedBy")
    skills             UserSkill[]                 @relation("UserSkillUser")
+   projectScopeOverrides        UserProjectScope[] @relation("UserProjectScopeUser")
+   projectScopeOverridesCreated UserProjectScope[] @relation("UserProjectScopeCreatedBy")
    aiInteractions     AIInteraction[]             @relation("AIActor")
    resourceNotes      ResourceNote[]              @relation("ResourceNoteUser")
    notesWritten       ResourceNote[]              @relation("ResourceNoteAuthor")
@@ -757,6 +759,7 @@ model Project {
    assignments ProjectResourceAssignment[]
    requests    ResourceRequest[]
    developmentManagerPeriods ProjectDevelopmentManagerPeriod[]
+   userScopeOverrides UserProjectScope[] @relation("UserProjectScopeProject")
 
    createdBy Int?
    updatedBy Int?
@@ -768,6 +771,25 @@ model Project {
    @@index([deliveryManagerUserId])
    @@index([developmentManagerUserId])
    @@index([status])
+}
+
+// Per-user override that narrows an org-wide-default viewer (Management-tier capabilities like
+// canViewAllResources/canManagePerformance) down to specific project(s). No rows = unrestricted
+// (today's default behavior). Never used to grant access beyond what the viewer's capabilities
+// already allow — only to reduce it.
+model UserProjectScope {
+   id        Int     @id @default(autoincrement())
+   userId    Int
+   user      User    @relation("UserProjectScopeUser", fields: [userId], references: [id], onDelete: Cascade)
+   projectId Int
+   project   Project @relation("UserProjectScopeProject", fields: [projectId], references: [id], onDelete: Cascade)
+
+   createdByUserId Int?
+   createdBy       User? @relation("UserProjectScopeCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+   createdAt DateTime @default(now())
+
+   @@unique([userId, projectId])
+   @@index([projectId])
 }
 
 // Effective-dated Development Manager history. At most one open period

@@ -8,11 +8,15 @@ import {
    type ProjectViewScope,
    type ViewerRelationship,
 } from "@/lib/projectAccessRules";
+import { getUserProjectScopeOverride } from "@/lib/projectScope";
 
 export type { ProjectViewScope };
 
-function hasOrganizationView(actor: UserWithRole): boolean {
-   return hasCapability(actor, "canViewAllResources") || hasCapability(actor, "canViewProjects");
+/** Org-wide-view capability, narrowed by the viewer's own UserProjectScope override if they have one. */
+async function hasOrganizationView(actor: UserWithRole, projectId: number): Promise<boolean> {
+   if (!hasCapability(actor, "canViewAllResources") && !hasCapability(actor, "canViewProjects")) return false;
+   const override = await getUserProjectScopeOverride(actor.id);
+   return override === null || override.includes(projectId);
 }
 
 export interface MyProjectSummary {
@@ -138,7 +142,7 @@ export async function getProjectViewForActor(actor: UserWithRole, projectId: num
 
    const rel: ViewerRelationship = {
       userId: actor.id,
-      hasOrganizationView: hasOrganizationView(actor),
+      hasOrganizationView: await hasOrganizationView(actor, projectId),
       isDevelopmentManager: project.developmentManagerUserId === actor.id,
       ledTeamIds: project.teams.filter((team) => team.teamLeadUserId === actor.id).map((team) => team.id),
    };

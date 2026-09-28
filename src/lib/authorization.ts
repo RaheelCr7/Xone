@@ -5,6 +5,12 @@ import { hasCapability, isSuperAdmin } from "@/lib/auth";
 import { getAllDescendants } from "@/lib/hierarchy";
 import { prisma } from "@/lib/prisma";
 import { isAssignmentEffective } from "@/lib/resourceAllocationMath";
+import { getAccessibleProjectIds, userIdsAssignedToProjects } from "@/lib/projectScope";
+
+async function allActiveUserIds(): Promise<number[]> {
+  const rows = await prisma.user.findMany({ where: { isActive: true }, select: { id: true } });
+  return rows.map((row) => row.id);
+}
 
 /**
  * F1 ownership: people currently (or in future) assigned to work this user owns as the responsible Team Lead
@@ -25,13 +31,20 @@ export async function getOwnedResourceIds(userId: number, now: Date = new Date()
   return [...new Set(rows.filter((row) => isAssignmentEffective(row, now) || row.startDate.getTime() > now.getTime()).map((row) => row.userId))];
 }
 
-/** Domain authorization is deliberately independent: resource access never grants KPI access. */
+/**
+ * Domain authorization is deliberately independent: plain hierarchy-based resource access never
+ * grants KPI access. Project leadership (Team Lead/Development Manager) is the one exception —
+ * see getPerformanceScope below.
+ */
 export async function getResourceScope(user: UserWithRole): Promise<number[]> {
-  if (isSuperAdmin(user) || hasCapability(user, "canViewAllResources")) {
-    const rows = await prisma.user.findMany({ where: { isActive: true }, select: { id: true } });
-    return rows.map((row) => row.id);
+  if (isSuperAdmin(user)) return allActiveUserIds();
+  if (hasCapability(user, "canViewAllResources")) {
+    const projectIds = await getAccessibleProjectIds(user, { hasOrgWideDefault: true, includePM: true });
+    return projectIds === null ? allActiveUserIds() : userIdsAssignedToProjects(projectIds);
   }
   if (hasCapability(user, "canViewResources")) {
+    // Unchanged: getOwnedResourceIds already IS the Team Lead/Development Manager project-
+    // assignment grant for this domain.
     const [descendants, owned] = await Promise.all([getAllDescendants(user.id), getOwnedResourceIds(user.id)]);
     return [...new Set([user.id, ...descendants.map((row) => row.id), ...owned])];
   }
@@ -39,13 +52,18 @@ export async function getResourceScope(user: UserWithRole): Promise<number[]> {
 }
 
 export async function getPerformanceScope(user: UserWithRole): Promise<number[]> {
-  if (isSuperAdmin(user) || hasCapability(user, "canManagePerformance")) {
-    const rows = await prisma.user.findMany({ where: { isActive: true }, select: { id: true } });
-    return rows.map((row) => row.id);
+  if (isSuperAdmin(user)) return allActiveUserIds();
+  if (hasCapability(user, "canManagePerformance")) {
+    const projectIds = await getAccessibleProjectIds(user, { hasOrgWideDefault: true });
+    return projectIds === null ? allActiveUserIds() : userIdsAssignedToProjects(projectIds);
   }
   if (hasCapability(user, "canViewPerformanceDetail")) {
-    const descendants = await getAllDescendants(user.id);
-    return [user.id, ...descendants.map((row) => row.id)];
+    // Project leadership grants KPI visibility for that project's people (a Team Lead/Development
+    // Manager can see their team's scores), same ownership rule as the resource domain — but a
+    // Project Manager does NOT get this (their assignment isn't included: getOwnedResourceIds is
+    // DM/Team-Lead only, unlike getResourceScope's PM-inclusive project lookup above).
+    const [descendants, owned] = await Promise.all([getAllDescendants(user.id), getOwnedResourceIds(user.id)]);
+    return [...new Set([user.id, ...descendants.map((row) => row.id), ...owned])];
   }
   return [user.id];
 }
