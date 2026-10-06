@@ -39,7 +39,7 @@ export default async function DashboardDetailPage({
       <div className="flex items-center gap-3">
         <Avatar name={target.fullName} size={40} imageUrl={avatarUrl(target)} />
         <div>
-          <h1 className="text-2xl font-bold text-[#16213e]">{target.fullName}</h1>
+          <h1 className="text-2xl font-bold text-ink">{target.fullName}</h1>
           <WarningBadge status={warningStatus} />
         </div>
       </div>

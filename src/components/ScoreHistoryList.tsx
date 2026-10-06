@@ -62,7 +62,7 @@ export default async function ScoreHistoryList({
         <Card key={score.id} className="p-0">
           <details>
             <summary className="flex cursor-pointer items-center justify-between p-5">
-              <span className="text-sm font-semibold text-[#16213e]">{scorePeriodLabel(score)}</span>
+              <span className="text-sm font-semibold text-ink">{scorePeriodLabel(score)}</span>
               <span className="flex items-center gap-2">
                 <span className="text-sm font-medium text-slate-600">
                   {Math.round(score.averagePercent)}%

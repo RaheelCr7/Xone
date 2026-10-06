@@ -76,7 +76,7 @@ export default async function RequestDetailPage({
 
          <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
             <div>
-               <h1 className="text-3xl font-bold text-[#16213e]">Resource Request #{request.id}</h1>
+               <h1 className="text-3xl font-bold text-ink">Resource Request #{request.id}</h1>
                <p className="mt-1 text-sm text-slate-500">
                   {request.project.name} &middot; {request.projectTeam?.name ?? "—"} &middot; {request.requestedBy.fullName}
                </p>
@@ -90,19 +90,19 @@ export default async function RequestDetailPage({
          <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-4">
             <Card>
                <p className="text-sm font-medium text-slate-500">Required</p>
-               <p className="mt-1 text-sm font-semibold text-[#16213e]">{request.numberOfResources} resources</p>
+               <p className="mt-1 text-sm font-semibold text-ink">{request.numberOfResources} resources</p>
             </Card>
             <Card>
                <p className="text-sm font-medium text-slate-500">Allocated</p>
-               <p className="mt-1 text-sm font-semibold text-[#16213e]">{request.assignments.length}</p>
+               <p className="mt-1 text-sm font-semibold text-ink">{request.assignments.length}</p>
             </Card>
             <Card>
                <p className="text-sm font-medium text-slate-500">Remaining</p>
-               <p className="mt-1 text-sm font-semibold text-[#16213e]">{Math.max(0, request.numberOfResources - request.assignments.length)}</p>
+               <p className="mt-1 text-sm font-semibold text-ink">{Math.max(0, request.numberOfResources - request.assignments.length)}</p>
             </Card>
             <Card>
                <p className="text-sm font-medium text-slate-500">Allocation</p>
-               <p className="mt-1 text-sm font-semibold text-[#16213e]">{request.allocationPercentage}%</p>
+               <p className="mt-1 text-sm font-semibold text-ink">{request.allocationPercentage}%</p>
             </Card>
          </div>
 
@@ -110,11 +110,11 @@ export default async function RequestDetailPage({
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
                <div>
                   <p className="text-sm font-medium text-slate-500">Role</p>
-                  <p className="text-sm font-semibold text-[#16213e]">{request.requiredStaffRole?.name ?? "—"}</p>
+                  <p className="text-sm font-semibold text-ink">{request.requiredStaffRole?.name ?? "—"}</p>
                </div>
                <div>
                   <p className="text-sm font-medium text-slate-500">Dates</p>
-                  <p className="text-sm font-semibold text-[#16213e]">
+                  <p className="text-sm font-semibold text-ink">
                      {request.requiredFromDate.toLocaleDateString()} &rarr; {request.requiredUntilDate.toLocaleDateString()}
                   </p>
                </div>
@@ -127,7 +127,7 @@ export default async function RequestDetailPage({
                {request.reason && (
                   <div className="col-span-full">
                      <p className="text-sm font-medium text-slate-500">Reason</p>
-                     <p className="text-sm text-[#16213e]">{request.reason}</p>
+                     <p className="text-sm text-ink">{request.reason}</p>
                   </div>
                )}
                </div>
@@ -136,11 +136,11 @@ export default async function RequestDetailPage({
             {/* Required Skills */}
             {hasRequiredSkills && (
                <Card className="mt-4">
-                  <p className="text-sm font-semibold text-[#16213e]">Required Skills</p>
+                  <p className="text-sm font-semibold text-ink">Required Skills</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                      {request.requiredSkills!.map((rs) => (
                         <div key={rs.id} className="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5">
-                           <span className="text-xs font-medium text-[#16213e]">{rs.skill.name}</span>
+                           <span className="text-xs font-medium text-ink">{rs.skill.name}</span>
                            <Badge variant={rs.requirementType === "REQUIRED" ? "danger" : "warning"}>
                               {rs.requirementType === "REQUIRED" ? "Req" : "Pref"}
                            </Badge>
@@ -164,7 +164,7 @@ export default async function RequestDetailPage({
          {/* Assigned Resources */}
          {request.assignments.length > 0 && (
             <div className="mt-6">
-               <h2 className="text-lg font-semibold text-[#16213e]">Allocated Resources</h2>
+               <h2 className="text-lg font-semibold text-ink">Allocated Resources</h2>
                <Card className="mt-3 overflow-x-auto p-0">
                   <table className="w-full text-left text-sm">
                      <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">
@@ -178,7 +178,7 @@ export default async function RequestDetailPage({
                      <tbody>
                         {request.assignments.map((a) => (
                            <tr key={a.id} className="border-b border-slate-50 last:border-0">
-                              <td className="px-5 py-3 font-medium text-[#16213e]">{a.user.fullName}</td>
+                              <td className="px-5 py-3 font-medium text-ink">{a.user.fullName}</td>
                               <td className="px-5 py-3 text-center">{a.allocationPercentage}%</td>
                               <td className="px-5 py-3 text-slate-500">{a.startDate.toLocaleDateString()}</td>
                               <td className="px-5 py-3 text-slate-500">
@@ -195,7 +195,7 @@ export default async function RequestDetailPage({
          {/* Existing Candidates */}
          {request.candidates && request.candidates.length > 0 && (
             <div className="mt-6">
-               <h2 className="text-lg font-semibold text-[#16213e]">Proposed Candidates</h2>
+               <h2 className="text-lg font-semibold text-ink">Proposed Candidates</h2>
                <Card className="mt-3 overflow-x-auto p-0">
                   <table className="w-full text-left text-sm">
                      <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">
@@ -212,7 +212,7 @@ export default async function RequestDetailPage({
                      <tbody>
                         {request.candidates.map((c) => (
                            <tr key={c.id} className="border-b border-slate-50 transition-colors last:border-0 hover:bg-slate-50">
-                              <td className="px-5 py-3 font-medium text-[#16213e]">{c.user.fullName}</td>
+                              <td className="px-5 py-3 font-medium text-ink">{c.user.fullName}</td>
                               <td className="px-5 py-3 text-center">{c.proposedAllocationPercentage}%</td>
                               <td className="px-5 py-3 text-slate-500">{c.proposedStartDate?.toLocaleDateString() ?? "—"}</td>
                               <td className="px-5 py-3 text-slate-500">{c.proposedEndDate?.toLocaleDateString() ?? "—"}</td>
@@ -229,12 +229,12 @@ export default async function RequestDetailPage({
                                           <form action={allocateCandidateAction}>
                                              <input type="hidden" name="candidateId" value={c.id} />
                                              <input type="hidden" name="resourceRequestId" value={reqId} />
-                                             <Button type="submit" variant="secondary" className="!px-2 !py-1 !text-xs">Allocate</Button>
+                                             <Button type="submit" variant="secondary" size="sm">Allocate</Button>
                                           </form>
                                           <form action={rejectCandidateAction}>
                                              <input type="hidden" name="candidateId" value={c.id} />
                                              <input type="hidden" name="resourceRequestId" value={reqId} />
-                                             <Button type="submit" variant="secondary" className="!px-2 !py-1 !text-xs">Reject</Button>
+                                             <Button type="submit" variant="secondary" size="sm">Reject</Button>
                                           </form>
                                        </div>
                                     )}
@@ -250,7 +250,7 @@ export default async function RequestDetailPage({
          {/* Candidate Matching */}
          {canProposeToRequest(user, request) && (
             <div className="mt-6">
-               <h2 className="text-lg font-semibold text-[#16213e]">Candidate Matching</h2>
+               <h2 className="text-lg font-semibold text-ink">Candidate Matching</h2>
                {sp.confirmPropose && (
                   <Card className="mt-3">
                      <div className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
@@ -289,7 +289,7 @@ export default async function RequestDetailPage({
                                <td className="px-5 py-3">
                                   <div className="flex items-center gap-2">
                                      <Avatar name={c.fullName} size={24} />
-                                     <span className="font-medium text-[#16213e]">{c.fullName}</span>
+                                     <span className="font-medium text-ink">{c.fullName}</span>
                                   </div>
                                </td>
                                <td className="px-5 py-3 text-slate-500">{c.roleName ?? "—"}</td>
@@ -337,7 +337,7 @@ export default async function RequestDetailPage({
                                        <input type="hidden" name="proposedAllocationPercentage" value={request.allocationPercentage} />
                                        <input type="hidden" name="proposedStartDate" value={request.requiredFromDate.toISOString().slice(0, 10)} />
                                        <input type="hidden" name="proposedEndDate" value={request.requiredUntilDate.toISOString().slice(0, 10)} />
-                                       <Button type="submit" variant="secondary" className="!px-2 !py-1 !text-xs">Propose</Button>
+                                       <Button type="submit" variant="secondary" size="sm">Propose</Button>
                                     </form>
                                  )}
                               </td>
@@ -355,7 +355,7 @@ export default async function RequestDetailPage({
          {/* Reject Request */}
          {canManage && request.status !== "REJECTED" && request.status !== "CANCELLED" && request.status !== "FULFILLED" && (
             <Card className="mt-6">
-               <p className="text-sm font-semibold text-[#16213e]">Reject Request</p>
+               <p className="text-sm font-semibold text-ink">Reject Request</p>
                <form action={rejectRequestAction} className="mt-2 flex flex-wrap items-end gap-3">
                   <input type="hidden" name="requestId" value={reqId} />
                   <label className="block flex-1">

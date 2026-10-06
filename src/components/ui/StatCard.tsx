@@ -54,7 +54,7 @@ export default function StatCard({
         )}
       </div>
       <p
-        className={`mt-2 text-2xl font-bold ${dark ? "text-white" : TINT_ACCENT[tint]}`}
+        className={`tabular mt-2 text-3xl font-bold tracking-tight ${dark ? "text-white" : TINT_ACCENT[tint]}`}
       >
         {value}
       </p>

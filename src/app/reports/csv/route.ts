@@ -18,9 +18,17 @@ export async function GET() {
     include: { targetUser: true, scorer: true, reviewPeriod: { select: { label: true } } },
   });
 
+  const assignments = await prisma.projectResourceAssignment.findMany({
+    where: { userId: { in: scopeIds }, status: { not: "CANCELLED" } },
+    select: { userId: true, project: { select: { name: true } } },
+  });
+  const projectsByUser = new Map<number, Set<string>>();
+  for (const a of assignments) projectsByUser.set(a.userId, (projectsByUser.get(a.userId) ?? new Set()).add(a.project.name));
+
   const rows = scores.map((score) => [
     score.targetUser.fullName,
     score.targetUser.username,
+    [...(projectsByUser.get(score.targetUserId) ?? [])].join("; "),
     scorePeriodLabel(score),
     score.status,
     Math.round(score.averagePercent),
@@ -29,7 +37,7 @@ export async function GET() {
   ]);
 
   const csv = toCsv(
-    ["Name", "Username", "Review Period", "Status", "Average %", "Scored By", "Comment"],
+    ["Name", "Username", "Project", "Review Period", "Status", "Average %", "Scored By", "Comment"],
     rows,
   );
 

@@ -7,6 +7,7 @@ import Avatar from "@/components/ui/Avatar";
 import Button from "@/components/ui/Button";
 import { updateProfileAction, saveNotificationPreferencesAction } from "./actions";
 import { getNotificationPreferences } from "@/lib/notificationPrefs";
+import { accountLabel } from "@/lib/accountLabel";
 
 export default async function ProfilePage({
   searchParams,
@@ -27,7 +28,7 @@ export default async function ProfilePage({
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <h1 className="text-2xl font-bold text-[#16213e]">Personal details</h1>
+      <h1 className="text-2xl font-bold text-ink">Personal details</h1>
       <p className="mt-1 text-sm text-slate-500">
         Manage your profile picture and contact details. Job title and reporting line are set by
         your admin.
@@ -62,12 +63,12 @@ export default async function ProfilePage({
             <ReadOnlyField label="Username" value={user.username} />
             <ReadOnlyField
               label="Job title"
-              value={user.jobTitle ?? <Badge variant="neutral">{user.role?.name ?? "Super Admin"}</Badge>}
+              value={user.jobTitle ?? <Badge variant="neutral">{accountLabel(user)}</Badge>}
             />
             {showLevel && (
               <ReadOnlyField
                 label="Level (admin-only)"
-                value={<Badge variant="neutral">{user.role?.name ?? "Super Admin"}</Badge>}
+                value={<Badge variant="neutral">{accountLabel(user)}</Badge>}
               />
             )}
             <EditField label="Full name" name="fullName" defaultValue={user.fullName} required />
@@ -87,7 +88,7 @@ export default async function ProfilePage({
 
       <Card className="mt-6">
         <div data-testid="notification-prefs"></div>
-        <h2 className="text-lg font-semibold text-[#16213e]">Email notifications</h2>
+        <h2 className="text-lg font-semibold text-ink">Email notifications</h2>
         <p className="mt-1 text-sm text-slate-500">
           Choose which events email you. You still see every update in the bell inside XOne, and account-security emails are always sent.
         </p>

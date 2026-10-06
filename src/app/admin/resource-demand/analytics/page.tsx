@@ -52,7 +52,7 @@ export default async function DemandAnalyticsPage() {
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">Demand Analytics</h1>
+         <h1 className="text-3xl font-bold text-ink">Demand Analytics</h1>
          <p className="mt-1 text-sm text-slate-500">
             Demand aging, fulfillment lead times, and utilization metrics.
          </p>
@@ -77,7 +77,7 @@ export default async function DemandAnalyticsPage() {
 
          {/* Demand Aging Table */}
          <div className="mt-6">
-            <h2 className="text-lg font-semibold text-[#16213e]">Open Request Aging</h2>
+            <h2 className="text-lg font-semibold text-ink">Open Request Aging</h2>
             <Card className="mt-3 overflow-x-auto p-0">
                <table className="w-full text-left text-sm">
                   <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">
@@ -93,7 +93,7 @@ export default async function DemandAnalyticsPage() {
                   <tbody>
                      {agingEntries.map((entry) => (
                         <tr key={entry.requestId} className="border-b border-slate-50 transition-colors last:border-0 hover:bg-slate-50">
-                           <td className="px-5 py-3 font-medium text-[#16213e]">{entry.projectName}</td>
+                           <td className="px-5 py-3 font-medium text-ink">{entry.projectName}</td>
                            <td className="px-5 py-3 text-slate-500">{entry.roleName ?? "—"}</td>
                            <td className="px-5 py-3 text-center">{entry.numberOfResources}</td>
                            <td className="px-5 py-3 text-slate-500">{entry.ageDays}d</td>

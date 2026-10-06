@@ -56,6 +56,7 @@ export interface RoleBreakdown {
    totalAllocation: number;
    availableCapacity: number;
    openDemand: number;
+   avgKpi: number | null;
 }
 
 export interface TeamLeadComparison {
@@ -69,10 +70,7 @@ export interface TeamLeadComparison {
    pendingReviews: number;
 }
 
-/**
- * Get Management 360 organization summary.
- */
-export async function getManagement360(actor: UserWithRole): Promise<{
+export interface Management360Result {
    status: "AVAILABLE" | "PARTIAL" | "UNAVAILABLE";
    availability: Record<"resource" | "performance" | "demand" | "team", { status: "AVAILABLE" } | { status: "UNAVAILABLE"; reason: string }>;
    summary: Management360Summary;
@@ -80,7 +78,12 @@ export async function getManagement360(actor: UserWithRole): Promise<{
    departmentBreakdown: DepartmentBreakdown[];
    roleBreakdown: RoleBreakdown[];
    teamLeadComparison: TeamLeadComparison[];
-}> {
+}
+
+/**
+ * Get Management 360 organization summary.
+ */
+export async function getManagement360(actor: UserWithRole): Promise<Management360Result> {
    if (!hasCapability(actor, "canManagePerformance") || !(hasCapability(actor, "canViewForecast") || hasCapability(actor, "canViewCapacity"))) {
       throw new Error("Management 360 access denied.");
    }
@@ -165,7 +168,7 @@ export async function getManagement360(actor: UserWithRole): Promise<{
    const roleMap = new Map<string, RoleBreakdown>();
    for (const user of users) {
       const roleName = user.role?.name ?? "Unassigned";
-      const role = roleMap.get(roleName) ?? { roleName, resources: 0, totalAllocation: 0, availableCapacity: 0, openDemand: 0 };
+      const role = roleMap.get(roleName) ?? { roleName, resources: 0, totalAllocation: 0, availableCapacity: 0, openDemand: 0, avgKpi: null };
       role.resources++;
       const allocation = allocationByUser.get(user.id) ?? 0;
       role.totalAllocation += allocation;
@@ -186,6 +189,20 @@ export async function getManagement360(actor: UserWithRole): Promise<{
    for (const dept of deptMap.values()) {
       const scored = scoreByDepartment.get(dept.departmentName);
       dept.avgKpi = scored ? Math.round(scored.total / scored.count) : null;
+   }
+   const scoreByRole = new Map<string, { total: number; count: number }>();
+   for (const user of users) {
+      const score = performanceByUser.get(user.id)?.currentScore;
+      if (score === null || score === undefined) continue;
+      const name = user.role?.name ?? "Unassigned";
+      const value = scoreByRole.get(name) ?? { total: 0, count: 0 };
+      value.total += score;
+      value.count++;
+      scoreByRole.set(name, value);
+   }
+   for (const role of roleMap.values()) {
+      const scored = scoreByRole.get(role.roleName);
+      role.avgKpi = scored ? Math.round(scored.total / scored.count) : null;
    }
 
    const openRequests = demandResult.status === "AVAILABLE" ? demandResult.data.openRequests : [];

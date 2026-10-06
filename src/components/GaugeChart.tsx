@@ -35,7 +35,7 @@ export default function GaugeChart({
         </RadialBarChart>
       </ResponsiveContainer>
       <div className="absolute inset-x-0 bottom-2 flex flex-col items-center">
-        <span className="text-2xl font-bold text-[#16213e]">{centerValue}</span>
+        <span className="text-2xl font-bold text-ink">{centerValue}</span>
         <span className="text-xs text-slate-400">{centerLabel}</span>
       </div>
     </div>

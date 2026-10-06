@@ -6,18 +6,15 @@ export const ADMIN_TABS: { href: string; label: string; capabilities: AdminCapab
       label: "User Management",
       capabilities: ["canManageUsers", "canSuspendUsers", "canResetPasswords", "canManageAdminRoles"],
    },
+   { href: "/admin/units", label: "Units", capabilities: ["canManageDepartments"] },
    { href: "/admin/departments", label: "Departments", capabilities: ["canManageDepartments"] },
-   { href: "/admin/roles", label: "Staff Roles & KPIs", capabilities: ["canManageStaffRoles"] },
+   { href: "/admin/roles", label: "Staff Roles", capabilities: ["canManageStaffRoles"] },
+   { href: "/admin/kpis", label: "KPIs & Reviews", capabilities: ["canManageStaffRoles"] },
    { href: "/admin/admin-roles", label: "Admin Roles", capabilities: ["canManageAdminRoles"] },
    {
       href: "/admin/projects",
       label: "Projects",
       capabilities: ["canViewProjects", "canCreateProjects", "canEditProjects", "canManageProjectTeams"],
-   },
-   {
-      href: "/admin/project-readiness",
-      label: "Project readiness",
-      capabilities: ["canViewProjects", "canEditAssignment", "canManagePerformance"],
    },
    {
       href: "/admin/resource-demand",

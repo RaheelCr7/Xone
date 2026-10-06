@@ -44,7 +44,10 @@ export interface UserProjectRelation {
   allocationPercentage: number | null;
   startDate: Date | null;
   plannedReleaseDate: Date | null;
+  actualReleaseDate: Date | null;
   status: string | null;
+  /** True for a resource assignment that has ended (released). Leadership rows are never "ended". */
+  ended: boolean;
 }
 
 /**
@@ -62,7 +65,7 @@ export async function getUserProjectRelations(userId: number): Promise<UserProje
     prisma.projectResourceAssignment.findMany({
       where: { userId, status: { not: "CANCELLED" } },
       select: {
-        allocationPercentage: true, startDate: true, plannedReleaseDate: true, status: true,
+        allocationPercentage: true, startDate: true, plannedReleaseDate: true, actualReleaseDate: true, status: true,
         project: { select: { id: true, name: true, projectCode: true } },
       },
       orderBy: { startDate: "desc" },
@@ -71,17 +74,17 @@ export async function getUserProjectRelations(userId: number): Promise<UserProje
 
   const rows: UserProjectRelation[] = [];
   for (const project of led) {
-    if (project.developmentManagerUserId === userId) rows.push({ projectId: project.id, projectName: project.name, projectCode: project.projectCode, relation: "DEVELOPMENT_MANAGER", allocationPercentage: null, startDate: null, plannedReleaseDate: null, status: null });
-    if (project.projectManagerUserId === userId) rows.push({ projectId: project.id, projectName: project.name, projectCode: project.projectCode, relation: "PROJECT_MANAGER", allocationPercentage: null, startDate: null, plannedReleaseDate: null, status: null });
+    if (project.developmentManagerUserId === userId) rows.push({ projectId: project.id, projectName: project.name, projectCode: project.projectCode, relation: "DEVELOPMENT_MANAGER", allocationPercentage: null, startDate: null, plannedReleaseDate: null, actualReleaseDate: null, status: null, ended: false });
+    if (project.projectManagerUserId === userId) rows.push({ projectId: project.id, projectName: project.name, projectCode: project.projectCode, relation: "PROJECT_MANAGER", allocationPercentage: null, startDate: null, plannedReleaseDate: null, actualReleaseDate: null, status: null, ended: false });
   }
   const ledTeamProjectIds = new Set(led.filter((p) => p.developmentManagerUserId !== userId && p.projectManagerUserId !== userId).map((p) => p.id));
   for (const project of led) {
-    if (ledTeamProjectIds.has(project.id)) rows.push({ projectId: project.id, projectName: project.name, projectCode: project.projectCode, relation: "TEAM_LEAD", allocationPercentage: null, startDate: null, plannedReleaseDate: null, status: null });
+    if (ledTeamProjectIds.has(project.id)) rows.push({ projectId: project.id, projectName: project.name, projectCode: project.projectCode, relation: "TEAM_LEAD", allocationPercentage: null, startDate: null, plannedReleaseDate: null, actualReleaseDate: null, status: null, ended: false });
   }
   for (const a of assignments) {
-    rows.push({ projectId: a.project.id, projectName: a.project.name, projectCode: a.project.projectCode, relation: "RESOURCE", allocationPercentage: a.allocationPercentage, startDate: a.startDate, plannedReleaseDate: a.plannedReleaseDate, status: a.status });
+    rows.push({ projectId: a.project.id, projectName: a.project.name, projectCode: a.project.projectCode, relation: "RESOURCE", allocationPercentage: a.allocationPercentage, startDate: a.startDate, plannedReleaseDate: a.plannedReleaseDate, actualReleaseDate: a.actualReleaseDate, status: a.status, ended: a.status === "RELEASED" || (a.actualReleaseDate !== null && a.actualReleaseDate.getTime() <= Date.now()) });
   }
-  return rows.sort((a, b) => a.projectName.localeCompare(b.projectName));
+  return rows.sort((a, b) => Number(a.ended) - Number(b.ended) || a.projectName.localeCompare(b.projectName));
 }
 
 /** Active-assignment people on any of these projects (never empty-array-means-everyone: an empty `projectIds` yields no rows). */

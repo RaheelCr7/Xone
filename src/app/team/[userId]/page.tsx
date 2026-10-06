@@ -63,7 +63,7 @@ export default async function ScoreTeamMemberPage({
          <div className="flex items-center gap-3">
             <Avatar name={target.fullName} size={40} imageUrl={avatarUrl(target)} />
             <div>
-               <h1 className="text-2xl font-bold text-[#16213e]">{target.fullName}</h1>
+               <h1 className="text-2xl font-bold text-ink">{target.fullName}</h1>
             <p className="text-sm text-slate-500">{reviewPeriod.label} · {template.version ? `KPI template v${template.version}` : ""}</p>
             <p className="text-xs text-slate-400" data-testid="ownership-reason">Scorer: {user.fullName} · Reason: {ownerReason}</p>
             </div>
@@ -76,19 +76,19 @@ export default async function ScoreTeamMemberPage({
                <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-4">
                   <div>
                      <p className="text-xs text-slate-400">Total Allocation</p>
-                     <p className="text-sm font-semibold text-[#16213e]">{resourceCtx.totalAllocation}%</p>
+                     <p className="text-sm font-semibold text-ink">{resourceCtx.totalAllocation}%</p>
                   </div>
                   <div>
                      <p className="text-xs text-slate-400">Available</p>
-                     <p className="text-sm font-semibold text-[#16213e]">{resourceCtx.availableCapacity}%</p>
+                     <p className="text-sm font-semibold text-ink">{resourceCtx.availableCapacity}%</p>
                   </div>
                   <div>
                      <p className="text-xs text-slate-400">Projects</p>
-                     <p className="text-sm font-semibold text-[#16213e]">{resourceCtx.currentAssignments.length}</p>
+                     <p className="text-sm font-semibold text-ink">{resourceCtx.currentAssignments.length}</p>
                   </div>
                   <div>
                      <p className="text-xs text-slate-400">Upcoming Release</p>
-                     <p className="text-sm font-semibold text-[#16213e]">{resourceCtx.upcomingReleases.length > 0 ? resourceCtx.upcomingReleases[0].releaseDate.toLocaleDateString() : "—"}</p>
+                     <p className="text-sm font-semibold text-ink">{resourceCtx.upcomingReleases.length > 0 ? resourceCtx.upcomingReleases[0].releaseDate.toLocaleDateString() : "—"}</p>
                   </div>
                </div>
                <div className="mt-2 flex flex-wrap gap-2">
@@ -163,7 +163,7 @@ export default async function ScoreTeamMemberPage({
                       defaultChecked={ratingByKpiId.get(kpi.id) === option}
                       className="peer sr-only"
                     />
-                    <span className="inline-flex cursor-pointer items-center rounded-full border border-slate-200 px-3.5 py-1.5 text-sm font-medium text-slate-600 transition peer-checked:border-transparent peer-checked:bg-gradient-to-r peer-checked:from-[#38bdf8] peer-checked:to-[#14b8a6] peer-checked:text-white peer-disabled:cursor-not-allowed peer-disabled:opacity-50">
+                    <span className="inline-flex cursor-pointer items-center rounded-full border border-slate-200 px-3.5 py-1.5 text-sm font-medium text-slate-600 transition peer-checked:border-transparent peer-checked:bg-primary peer-checked:text-white peer-disabled:cursor-not-allowed peer-disabled:opacity-50">
                       {RATING_LABEL[option]}
                     </span>
                   </label>
@@ -177,7 +177,7 @@ export default async function ScoreTeamMemberPage({
           ))}
           {template.items.length === 0 && (
             <Card className="text-sm text-slate-400">
-              This staff role has no KPIs yet. Add some from Admin → Staff Roles &amp; KPIs.
+              This staff role has no KPIs yet. Add some from Admin → KPIs &amp; Reviews.
             </Card>
           )}
         </div>

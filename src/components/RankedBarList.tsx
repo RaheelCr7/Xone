@@ -36,7 +36,7 @@ export default function RankedBarList({
                 <span className="mr-1.5 text-slate-300">{index + 1}.</span>
                 {item.name}
               </span>
-              <span className="shrink-0 font-semibold text-[#16213e]">
+              <span className="shrink-0 font-semibold text-ink">
                 {Math.round(item.value)}
                 {valueSuffix}
                 {item.caption ? <span className="ml-1 font-normal text-slate-400">{item.caption}</span> : null}

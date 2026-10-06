@@ -136,7 +136,7 @@ export async function getRequestsForTeamLead(userId: number) {
    return prisma.resourceRequest.findMany({
       where: { requestedByUserId: userId },
       include: {
-         project: { select: { id: true, name: true, projectCode: true } },
+         project: { select: { id: true, name: true, projectCode: true, unitId: true } },
          projectTeam: { select: { id: true, name: true } },
          requiredStaffRole: { select: { id: true, name: true } },
          _count: { select: { candidates: true, assignments: true } },
@@ -161,6 +161,8 @@ export async function getAllRequests(filters?: {
          projectTeam: { select: { id: true, name: true } },
          requestedBy: { select: { id: true, fullName: true } },
          requiredStaffRole: { select: { id: true, name: true } },
+         requiredSkills: { select: { skill: { select: { name: true } } } },
+         candidates: { where: { status: { in: ["PROPOSED", "SELECTED"] } }, select: { id: true } },
          _count: { select: { assignments: true } },
       },
       orderBy: [{ priority: "desc" }, { createdAt: "asc" }],

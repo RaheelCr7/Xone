@@ -58,30 +58,30 @@ export default function RoleKpiChipEditor({
 
       <div className="space-y-2">
         {rows.map((row, index) => (
-          <div key={row.id} className="flex items-center gap-2">
+          <div key={row.id} className="flex flex-wrap items-center gap-2">
             <span className="w-5 shrink-0 text-xs text-slate-400">{index + 1}.</span>
             <input
               value={row.text}
               onChange={(e) => setText(row.id, e.target.value)}
-              className="flex-1 rounded-full border border-slate-200 px-3 py-1.5 text-sm"
+              className="min-w-[10rem] flex-1 rounded-full border border-slate-200 px-3 py-1.5 text-sm"
             />
             <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-1.5 py-1">
               <button
                 type="button"
                 onClick={() => adjust(row.id, -1)}
                 disabled={row.weight <= 0}
-                className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-sm font-medium text-slate-500 shadow-sm disabled:opacity-30"
+                className="flex h-6 w-6 items-center justify-center rounded-full bg-surface text-sm font-medium text-slate-500 shadow-sm disabled:opacity-30"
               >
                 −
               </button>
-              <span className="w-12 text-center text-sm font-semibold text-[#16213e]">
+              <span className="w-12 text-center text-sm font-semibold text-ink">
                 {Math.round(row.weight * 10) / 10}%
               </span>
               <button
                 type="button"
                 onClick={() => adjust(row.id, 1)}
                 disabled={remaining <= 0}
-                className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-sm font-medium text-slate-500 shadow-sm disabled:opacity-30"
+                className="flex h-6 w-6 items-center justify-center rounded-full bg-surface text-sm font-medium text-slate-500 shadow-sm disabled:opacity-30"
               >
                 +
               </button>

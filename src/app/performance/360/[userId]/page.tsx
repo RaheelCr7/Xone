@@ -47,13 +47,13 @@ export default async function Performance360Page({
          <div className="flex items-center gap-4">
             <Avatar name={perfSummary?.fullName ?? "Unknown"} size={56} />
             <div className="flex-1">
-               <h1 className="text-3xl font-bold text-[#16213e]">{perfSummary?.fullName ?? "Unknown"}</h1>
+               <h1 className="text-3xl font-bold text-ink">{perfSummary?.fullName ?? "Unknown"}</h1>
                <p className="mt-1 text-sm text-slate-500">Performance 360</p>
             </div>
             {perfSummary && (
                <div className="text-right">
                   <p className="text-xs text-slate-400">Current Score</p>
-                  <p className="text-2xl font-bold text-[#16213e]">{perfSummary.currentScore ?? "—"}%</p>
+                  <p className="text-2xl font-bold text-ink">{perfSummary.currentScore ?? "—"}%</p>
                </div>
             )}
          </div>
@@ -75,7 +75,7 @@ export default async function Performance360Page({
          {/* Performance Trend */}
          {perfSummary && perfSummary.weeklyTrend.length > 0 && (
             <Card className="mt-6">
-               <h2 className="text-sm font-semibold text-[#16213e]">Performance Trend (Last 12 Periods)</h2>
+               <h2 className="text-sm font-semibold text-ink">Performance Trend (Last 12 Periods)</h2>
                <div className="mt-3 flex items-end gap-1">
                   {perfSummary.weeklyTrend.slice(-12).map((point, i) => (
                      <div key={i} className="flex flex-1 flex-col items-center gap-1">
@@ -90,7 +90,7 @@ export default async function Performance360Page({
          {/* Review History */}
          {perfHistory.length > 0 && (
             <Card className="mt-6 overflow-x-auto p-0">
-               <h2 className="px-5 pt-4 text-sm font-semibold text-[#16213e]">Review History</h2>
+               <h2 className="px-5 pt-4 text-sm font-semibold text-ink">Review History</h2>
                <table className="w-full text-left text-sm">
                   <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">
                      <tr>
@@ -102,7 +102,7 @@ export default async function Performance360Page({
                   <tbody>
                      {perfHistory.slice(-10).reverse().map((entry, i) => (
                         <tr key={i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50">
-                           <td className="px-5 py-3 font-medium text-[#16213e]">{entry.isoWeek}</td>
+                           <td className="px-5 py-3 font-medium text-ink">{entry.isoWeek}</td>
                            <td className="px-5 py-3 text-center">{Math.round(entry.averagePercent)}%</td>
                            <td className="px-5 py-3"><Badge variant={entry.status === "APPROVED" ? "success" : entry.status === "PENDING" ? "warning" : "danger"}>{entry.status}</Badge></td>
                         </tr>
@@ -115,23 +115,23 @@ export default async function Performance360Page({
          {/* Resource Context (optional) */}
          {resourceCtx && (
             <Card className="mt-6">
-               <h2 className="text-sm font-semibold text-[#16213e]">Resource Context</h2>
+               <h2 className="text-sm font-semibold text-ink">Resource Context</h2>
                <div className="mt-3 grid grid-cols-2 gap-4 md:grid-cols-4">
                   <div>
                      <p className="text-xs text-slate-400">Total Allocation</p>
-                     <p className="text-sm font-semibold text-[#16213e]">{resourceCtx.totalAllocation}%</p>
+                     <p className="text-sm font-semibold text-ink">{resourceCtx.totalAllocation}%</p>
                   </div>
                   <div>
                      <p className="text-xs text-slate-400">Available</p>
-                     <p className="text-sm font-semibold text-[#16213e]">{resourceCtx.availableCapacity}%</p>
+                     <p className="text-sm font-semibold text-ink">{resourceCtx.availableCapacity}%</p>
                   </div>
                   <div>
                      <p className="text-xs text-slate-400">Projects</p>
-                     <p className="text-sm font-semibold text-[#16213e]">{resourceCtx.currentAssignments.length}</p>
+                     <p className="text-sm font-semibold text-ink">{resourceCtx.currentAssignments.length}</p>
                   </div>
                   <div>
                      <p className="text-xs text-slate-400">Upcoming Release</p>
-                     <p className="text-sm font-semibold text-[#16213e]">{resourceCtx.upcomingReleases.length > 0 ? resourceCtx.upcomingReleases[0].releaseDate.toLocaleDateString() : "—"}</p>
+                     <p className="text-sm font-semibold text-ink">{resourceCtx.upcomingReleases.length > 0 ? resourceCtx.upcomingReleases[0].releaseDate.toLocaleDateString() : "—"}</p>
                   </div>
                </div>
             </Card>
@@ -140,7 +140,7 @@ export default async function Performance360Page({
          {/* Skills */}
          {skills.length > 0 && (
             <Card className="mt-6">
-               <h2 className="text-sm font-semibold text-[#16213e]">Skills</h2>
+               <h2 className="text-sm font-semibold text-ink">Skills</h2>
                <div className="mt-3 flex flex-wrap gap-2">
                   {skills.map((s) => (
                      <Badge key={s.skillId} variant={s.isPrimary ? "success" : "neutral"}>

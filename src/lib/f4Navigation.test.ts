@@ -96,15 +96,16 @@ describe("F4 navigation integrity", () => {
       for (const href of ["/admin/users", "/admin/roles", "/admin/admin-roles", "/admin/leave-types", "/admin/skills", "/admin/settings", "/admin/projects"]) expect(hrefs.has(href)).toBe(false);
    });
 
-   it("resource manager gets the resource routes (including readiness) but not KPI administration", async () => {
+   it("resource manager gets the resource routes (readiness is no longer in the sidebar) but not KPI administration", async () => {
       const { hrefs } = await nav(PERSONAS.resourceManager);
-      for (const href of ["/admin/resource-management", "/resources", "/resources/bench", "/admin/resource-demand", "/admin/resource-forecast", "/admin/skills", "/admin/project-readiness", "/admin/projects"]) expect(hrefs.has(href)).toBe(true);
-      for (const href of ["/admin/roles", "/admin/users", "/performance/calibration"]) expect(hrefs.has(href)).toBe(false);
+      for (const href of ["/admin/resource-management", "/resources", "/resources/bench", "/admin/resource-demand", "/admin/resource-forecast", "/admin/skills", "/admin/projects"]) expect(hrefs.has(href)).toBe(true);
+      expect(hrefs.has("/admin/project-readiness")).toBe(false);
+      for (const href of ["/admin/roles", "/admin/kpis", "/admin/users", "/performance/calibration"]) expect(hrefs.has(href)).toBe(false);
    });
 
    it("labels that used to collide are now distinct (score requests vs resource requests)", async () => {
       const { items } = await nav(PERSONAS.teamLead);
       expect(items.find((item) => item.href === "/concerns")?.label).toBe("Score requests");
-      expect(items.find((item) => item.href === "/resources/requests")?.label).toBe("Resource requests");
+      expect(items.find((item) => item.href === "/resources/requests")?.label).toBe("Requests");
    });
 });

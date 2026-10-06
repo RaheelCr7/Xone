@@ -17,7 +17,7 @@ export default async function ApprovalsPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <h1 className="text-3xl font-bold text-[#16213e]">Approvals</h1>
+      <h1 className="text-3xl font-bold text-ink">Approvals</h1>
       <p className="mt-1 text-sm text-slate-500">Scores awaiting your sign-off.</p>
 
       <div className="mt-6 space-y-3">
@@ -28,13 +28,13 @@ export default async function ApprovalsPage() {
                 <div className="flex items-center gap-3">
                   <Avatar name={score.targetUser.fullName} imageUrl={avatarUrl(score.targetUser)} />
                   <div>
-                    <p className="text-sm font-semibold text-[#16213e]">
+                    <p className="text-sm font-semibold text-ink">
                       {score.targetUser.fullName} — {scorePeriodLabel(score)}
                     </p>
                     <p className="mt-0.5 text-xs text-slate-400">Scored by {score.scorer.fullName}</p>
                   </div>
                 </div>
-                <span className="text-sm font-bold text-[#16213e]">
+                <span className="text-sm font-bold text-ink">
                   {Math.round(score.averagePercent)}%
                 </span>
               </div>

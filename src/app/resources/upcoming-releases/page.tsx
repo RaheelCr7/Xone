@@ -21,14 +21,14 @@ export default async function UpcomingReleasesPage() {
    function getAvailabilityAfter(release: (typeof allReleases)[0][number]) {
       const userTotal = allocSummaries.get(release.userId)?.totalAllocation ?? 0;
       // A move / Team Lead change continues the allocation from the release date.
-      const remaining = userTotal - release.allocationPercentage + (release.successorAssignments[0]?.allocationPercentage ?? 0);
+      const remaining = userTotal - release.allocationPercentage + release.successorAssignments.reduce((sum, s) => sum + s.allocationPercentage, 0);
       if (remaining <= 0) return "0%";
       return `${remaining}%`;
    }
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">Upcoming Releases</h1>
+         <h1 className="text-3xl font-bold text-ink">Upcoming Releases</h1>
          <p className="mt-1 text-sm text-slate-500">
             Scheduled resource releases in the coming days.
          </p>
@@ -37,7 +37,7 @@ export default async function UpcomingReleasesPage() {
             const releases = allReleases[idx];
             return (
                <div key={days} className="mt-6">
-                  <h2 className="text-lg font-semibold text-[#16213e]">Next {days} days</h2>
+                  <h2 className="text-lg font-semibold text-ink">Next {days} days</h2>
                   <Card className="mt-3 overflow-x-auto p-0">
                      <table className="w-full text-left text-sm">
                         <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">
@@ -56,10 +56,10 @@ export default async function UpcomingReleasesPage() {
                                  <td className="px-5 py-3">
                                     <div className="flex items-center gap-2">
                                        <Avatar name={r.user.fullName} size={24} />
-                                       <span className="font-medium text-[#16213e]">{r.user.fullName}</span>
+                                       <span className="font-medium text-ink">{r.user.fullName}</span>
                                     </div>
                                  </td>
-                                 <td className="px-5 py-3 font-medium text-[#16213e]">
+                                 <td className="px-5 py-3 font-medium text-ink">
                                     {r.project.name}
                                     {r.successorAssignments[0] && (
                                        <div className="mt-1">
@@ -72,7 +72,7 @@ export default async function UpcomingReleasesPage() {
                                  <td className="px-5 py-3 text-slate-500">{r.teamLead?.fullName ?? r.projectTeam?.name ?? "—"}</td>
                                  <td className="px-5 py-3 text-center font-medium">{r.allocationPercentage}%</td>
                                  <td className="px-5 py-3 text-slate-500">{r.plannedReleaseDate!.toLocaleDateString()}</td>
-                                 <td className="px-5 py-3 text-center font-medium text-[#16213e]">
+                                 <td className="px-5 py-3 text-center font-medium text-ink">
                                     {getAvailabilityAfter(r)}
                                  </td>
                               </tr>

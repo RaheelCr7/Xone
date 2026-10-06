@@ -35,7 +35,7 @@ export default async function ScoreLedgerPage({ searchParams }: { searchParams: 
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">All scores</h1>
+         <h1 className="text-3xl font-bold text-ink">All scores</h1>
          <p className="mt-1 text-sm text-slate-500">Organization-wide scores, who owned scoring for each and why. Open a score to see its history or apply a controlled Management override.</p>
 
          <form className="mt-4 flex items-end gap-3" method="get">
@@ -74,7 +74,7 @@ export default async function ScoreLedgerPage({ searchParams }: { searchParams: 
                <tbody>
                   {scores.map((score) => (
                      <tr key={score.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50" data-testid="ledger-row">
-                        <td className="px-5 py-3 font-medium text-[#16213e]">{score.targetUser.fullName}</td>
+                        <td className="px-5 py-3 font-medium text-ink">{score.targetUser.fullName}</td>
                         <td className="px-5 py-3 text-slate-500">{score.reviewPeriod?.label ?? score.isoWeek}</td>
                         <td className="px-5 py-3 text-slate-600">{score.scorer.fullName}</td>
                         <td className="px-5 py-3 text-slate-500">{describeOwnership({ ownerType: score.scoringOwnerType, resourceState: score.scoringResourceState, projectName: score.scoringProjectName, projectCount: score.scoringProjectCount })}</td>

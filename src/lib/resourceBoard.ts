@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import type { UserWithRole } from "@/lib/auth";
 import { getResourceScope } from "@/lib/authorization";
 import { isAssignmentEffective } from "@/lib/resourceAllocationMath";
+import { resourceGroupFor, type ResourceGroup } from "@/lib/resourceGroups";
 import { getLeaveOverlay, type LeaveOverlay } from "@/lib/leave/resourceOverlay";
 
 export interface BoardRow {
@@ -10,6 +11,11 @@ export interface BoardRow {
    fullName: string;
    roleName: string | null;
    jobTitle: string | null;
+   departmentName: string | null;
+   departmentId: number | null;
+   unitId: number | null;
+   /** Board tab this person belongs to (Development / PMO & PMA / Others). */
+   group: ResourceGroup;
    discipline: string | null;
    projectAllocations: Map<number, number>;
    /** Derived (never stored): two or more effective assignments today. */
@@ -36,7 +42,8 @@ export async function getAllocationBoard(actor?: UserWithRole): Promise<{ rows: 
       select: {
          id: true,
          fullName: true,
-         role: { select: { name: true } },
+         role: { select: { name: true, department: { select: { name: true } } } },
+         department: { select: { id: true, name: true, unitId: true } },
          jobTitle: true,
          discipline: true,
          projectAssignments: {
@@ -112,6 +119,10 @@ export async function getAllocationBoard(actor?: UserWithRole): Promise<{ rows: 
          fullName: user.fullName,
          roleName: user.role?.name ?? null,
          jobTitle: user.jobTitle,
+         departmentName: user.department?.name ?? user.role?.department?.name ?? null,
+         departmentId: user.department?.id ?? null,
+         unitId: user.department?.unitId ?? null,
+         group: resourceGroupFor({ departmentName: user.department?.name ?? user.role?.department?.name ?? null, roleName: user.role?.name ?? null }),
          discipline: user.discipline,
          projectAllocations,
          isShared: effectiveCount >= 2,
@@ -125,9 +136,10 @@ export async function getAllocationBoard(actor?: UserWithRole): Promise<{ rows: 
    return { rows, projects };
 }
 
-export async function getResourceDashboardStats(actor?: UserWithRole) {
+export async function getResourceDashboardStats(actor?: UserWithRole, onlyUserIds?: number[]) {
    const today = new Date();
-   const scopeUserIds = actor ? await getResourceScope(actor) : undefined;
+   const actorScope = actor ? await getResourceScope(actor) : undefined;
+   const scopeUserIds = onlyUserIds ? (actorScope ? onlyUserIds.filter((id) => actorScope.includes(id)) : onlyUserIds) : actorScope;
    const activeUsers = await prisma.user.findMany({
       where: { isActive: true, ...(scopeUserIds ? { id: { in: scopeUserIds } } : {}) },
       select: {

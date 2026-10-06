@@ -196,7 +196,7 @@ export default function AskXOne() {
       return (
          <button
             onClick={() => setIsOpen(true)}
-            className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#38bdf8] to-[#14b8a6] text-white shadow-lg transition hover:scale-105 active:scale-95"
+            className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-hover text-white shadow-lg transition hover:scale-105 active:scale-95"
             title="Ask XOne"
          >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-6 w-6">
@@ -210,13 +210,13 @@ export default function AskXOne() {
    }
 
    return (
-      <div className="fixed bottom-6 right-6 z-50 flex h-[600px] w-[460px] max-w-[calc(100vw-2rem)] flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div className="fixed bottom-6 right-6 z-50 flex h-[600px] w-[460px] max-w-[calc(100vw-2rem)] flex-col rounded-2xl border border-slate-200 bg-surface shadow-2xl">
          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <div className="flex items-center gap-2">
-               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#38bdf8] to-[#14b8a6] text-sm font-bold text-white">
+               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary-hover text-sm font-bold text-white">
                   X
                </span>
-               <span className="text-sm font-semibold text-[#16213e]">Ask XOne</span>
+               <span className="text-sm font-semibold text-ink">Ask XOne</span>
             </div>
             <div className="flex items-center gap-1">
             {messages.length > 0 && (
@@ -236,7 +236,7 @@ export default function AskXOne() {
          <div className="flex-1 overflow-y-auto px-4 py-3">
             {messages.length === 0 && (
                <div className="flex h-full flex-col items-center justify-center text-center">
-                  <p className="text-sm font-medium text-[#16213e]">Ask XOne anything</p>
+                  <p className="text-sm font-medium text-ink">Ask XOne anything</p>
                   <p className="mt-1 text-xs text-slate-400">Resources, projects, demand, performance...</p>
                   <div className="mt-4 flex flex-wrap justify-center gap-2">
                      {SUGGESTED_QUESTIONS.map((q) => (
@@ -257,26 +257,26 @@ export default function AskXOne() {
                   <div
                      className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm ${
                         msg.role === "user"
-                           ? "bg-[#16213e] text-white"
+                           ? "bg-primary text-white"
                            : "bg-slate-100 text-slate-700"
                      }`}
                   >
                      {msg.role === "user" ? <p className="whitespace-pre-wrap">{msg.content}</p> : <SimpleMarkdown text={msg.content} />}
                      {msg.role === "assistant" && msg.failed && msg.id === messages[messages.length - 1]?.id && lastQuestion && !loading && (
-                        <button onClick={() => sendMessage(lastQuestion)} className="mt-2 rounded-full bg-white px-3 py-1 text-xs font-medium text-sky-700 hover:bg-sky-50">Try again</button>
+                        <button onClick={() => sendMessage(lastQuestion)} className="mt-2 rounded-full bg-surface px-3 py-1 text-xs font-medium text-sky-700 hover:bg-sky-50">Try again</button>
                      )}
                      {msg.role === "assistant" && !msg.failed && msg.toolsInvoked && pageLinks(msg.toolsInvoked).length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1.5">
                            {pageLinks(msg.toolsInvoked).map((page) => (
-                              <Link key={page.href} href={page.href} className="rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-sky-700 hover:bg-sky-50">Open {page.label} →</Link>
+                              <Link key={page.href} href={page.href} className="rounded-full bg-surface px-2.5 py-1 text-[11px] font-medium text-sky-700 hover:bg-sky-50">Open {page.label} →</Link>
                            ))}
                         </div>
                      )}
                      {msg.role === "assistant" && msg.interactionId && (
                         <div className="mt-1.5 flex items-center gap-1 text-[11px] text-slate-400">
                            <span>Was this helpful?</span>
-                           <button onClick={() => sendFeedback(msg, "UP")} disabled={!!msg.feedback} aria-label="Helpful" className={`rounded px-1.5 py-0.5 ${msg.feedback === "UP" ? "bg-emerald-100 text-emerald-700" : "hover:bg-white"} disabled:cursor-default`}>Yes</button>
-                           <button onClick={() => sendFeedback(msg, "DOWN")} disabled={!!msg.feedback} aria-label="Not helpful" className={`rounded px-1.5 py-0.5 ${msg.feedback === "DOWN" ? "bg-rose-100 text-rose-700" : "hover:bg-white"} disabled:cursor-default`}>No</button>
+                           <button onClick={() => sendFeedback(msg, "UP")} disabled={!!msg.feedback} aria-label="Helpful" className={`rounded px-1.5 py-0.5 ${msg.feedback === "UP" ? "bg-emerald-100 text-emerald-700" : "hover:bg-surface"} disabled:cursor-default`}>Yes</button>
+                           <button onClick={() => sendFeedback(msg, "DOWN")} disabled={!!msg.feedback} aria-label="Not helpful" className={`rounded px-1.5 py-0.5 ${msg.feedback === "DOWN" ? "bg-rose-100 text-rose-700" : "hover:bg-surface"} disabled:cursor-default`}>No</button>
                         </div>
                      )}
                      {msg.toolsInvoked && msg.toolsInvoked.length > 0 && (
@@ -319,7 +319,7 @@ export default function AskXOne() {
                <button
                   type="submit"
                   disabled={loading || !input.trim()}
-                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#16213e] text-white transition hover:opacity-90 disabled:opacity-40"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-white transition hover:opacity-90 disabled:opacity-40"
                >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
                      <path d="m22 2-7 20-4-9-9-4Z" />

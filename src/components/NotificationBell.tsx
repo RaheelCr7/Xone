@@ -66,7 +66,7 @@ export default function NotificationBell({
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-30 mt-2 w-80 rounded-2xl bg-white p-2 shadow-[0_8px_32px_rgba(15,23,42,0.16)]">
+        <div className="absolute right-0 top-full z-30 mt-2 w-80 rounded-2xl bg-surface p-2 shadow-[0_8px_32px_rgba(15,23,42,0.16)]">
           <div className="max-h-96 overflow-y-auto">
             {notifications.length === 0 && (
               <p className="px-3 py-6 text-center text-sm text-slate-400">No notifications yet.</p>
@@ -74,7 +74,7 @@ export default function NotificationBell({
             {notifications.map((n) => {
               const body = (
                 <div className={`rounded-xl px-3 py-2.5 ${n.readAt ? "" : "bg-sky-50"}`}>
-                  <p className="text-sm font-medium text-[#16213e]">{n.title}</p>
+                  <p className="text-sm font-medium text-ink">{n.title}</p>
                   <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{n.body}</p>
                   <p className="mt-1 text-[11px] text-slate-400">{n.createdAt.toLocaleString()}</p>
                 </div>

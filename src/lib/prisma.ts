@@ -31,6 +31,8 @@ function buildAdapter(): PrismaMariaDb {
     // handshake to a remote gateway (e.g. TiDB Serverless) — without this,
     // the pool fails to even initialize and every query times out.
     connectTimeout: 15000,
+    // TiDB rejects SERIALIZABLE transactions unless this is set; the app requests them in many places.
+    initSql: "SET SESSION tidb_skip_isolation_level_check = 1",
   });
 }
 

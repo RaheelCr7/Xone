@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import type { UserWithRole } from "@/lib/auth";
 import { getResourceScope } from "@/lib/authorization";
 import { isAssignmentEffective } from "@/lib/resourceAllocationMath";
+import { formatCalendarDay } from "@/lib/leave/leaveRules";
+import { resourceGroupFor } from "@/lib/resourceGroups";
 
 export async function getBenchUsers(actor?: UserWithRole) {
    const scopeUserIds = actor ? await getResourceScope(actor) : undefined;
@@ -11,9 +13,9 @@ export async function getBenchUsers(actor?: UserWithRole) {
       select: {
          id: true,
          fullName: true,
-         role: { select: { name: true } },
+         role: { select: { name: true, department: { select: { name: true } } } },
          jobTitle: true,
-         department: { select: { name: true } },
+         department: { select: { id: true, name: true, unitId: true } },
          reportsTo: { select: { id: true, fullName: true } },
          projectAssignments: {
             include: {
@@ -44,16 +46,27 @@ export async function getBenchUsers(actor?: UserWithRole) {
          return total === 0;
       })
       .map((user) => {
-         const lastAssignment = user.projectAssignments[0];
+         let last: { projectName: string; end: Date } | null = null;
+         for (const a of user.projectAssignments) {
+            if (a.status === "CANCELLED") continue;
+            const ends = [a.plannedReleaseDate, a.actualReleaseDate].filter((d): d is Date => d !== null && d.getTime() <= today.getTime());
+            if (ends.length === 0) continue;
+            const end = new Date(Math.min(...ends.map((d) => d.getTime())));
+            if (!last || end.getTime() > last.end.getTime()) last = { projectName: a.project.name, end };
+         }
+         const departmentName = user.department?.name ?? user.role?.department?.name ?? null;
          return {
             id: user.id,
             fullName: user.fullName,
             roleName: user.role?.name ?? null,
             jobTitle: user.jobTitle,
-            departmentName: user.department?.name ?? null,
+            departmentName,
+            departmentId: user.department?.id ?? null,
+            unitId: user.department?.unitId ?? null,
             managerName: user.reportsTo?.fullName ?? null,
-            lastProjectName: lastAssignment?.project?.name ?? null,
-            lastProjectDate: lastAssignment?.startDate ?? null,
+            group: resourceGroupFor({ departmentName, roleName: user.role?.name ?? null }),
+            lastProjectName: last?.projectName ?? null,
+            benchSince: last ? formatCalendarDay(last.end) : null,
          };
       });
 }

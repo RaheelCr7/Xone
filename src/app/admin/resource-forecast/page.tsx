@@ -1,4 +1,5 @@
 import { requireUser, hasCapability } from "@/lib/auth";
+import ResourceWorkspace from "@/components/screen/ResourceWorkspace";
 import { getFullForecast, type ForecastHorizon } from "@/lib/resourceForecastServer";
 import { getDemandStats } from "@/lib/resourceRequests";
 import Card from "@/components/ui/Card";
@@ -36,9 +37,10 @@ export default async function ResourceForecastPage({
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
+         <ResourceWorkspace user={user} active="forecast" />
          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-               <h1 className="text-3xl font-bold text-[#16213e]">Resource Forecast</h1>
+               <h1 className="text-3xl font-bold text-ink">Resource Forecast</h1>
                <p className="mt-1 text-sm text-slate-500">
                   Forward-looking resource planning for {HORIZONS.find((h) => h.value === selectedHorizon)?.label || selectedHorizon}.
                </p>
@@ -50,7 +52,7 @@ export default async function ResourceForecastPage({
                      href={`/admin/resource-forecast?horizon=${h.value}`}
                      className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
                         selectedHorizon === h.value
-                           ? "bg-white text-[#16213e] shadow-sm"
+                           ? "bg-surface text-ink shadow-sm"
                            : "text-slate-500 hover:text-slate-700"
                      }`}
                   >
@@ -90,13 +92,13 @@ export default async function ResourceForecastPage({
 
          {/* Approved leave overlay (does not reduce the capacity figures above) */}
          <div className="mt-6" data-testid="forecast-leave-overlay">
-            <h2 className="text-lg font-semibold text-[#16213e]">Approved leave in this window</h2>
+            <h2 className="text-lg font-semibold text-ink">Approved leave in this window</h2>
             <p className="mt-1 text-xs text-slate-500">Shown as an overlay only. Leave is temporary and is not deducted from capacity, allocation or bench figures.</p>
             <Card className="mt-3 p-0">
                {leaveOverlay.people.length === 0 ? <p className="px-5 py-4 text-sm text-slate-500">No approved leave in this window.</p> : (
                   <ul className="divide-y divide-slate-50">
                      {leaveOverlay.people.map((person) => (
-                        <li key={person.userId} className="flex flex-wrap justify-between gap-2 px-5 py-3 text-sm"><span className="font-medium text-[#16213e]">{person.fullName}</span><span className="text-slate-500">{person.spans.join("; ")}</span></li>
+                        <li key={person.userId} className="flex flex-wrap justify-between gap-2 px-5 py-3 text-sm"><span className="font-medium text-ink">{person.fullName}</span><span className="text-slate-500">{person.spans.join("; ")}</span></li>
                      ))}
                   </ul>
                )}
@@ -105,7 +107,7 @@ export default async function ResourceForecastPage({
 
          {/* Role Capacity Gaps */}
          <div className="mt-6">
-            <h2 className="text-lg font-semibold text-[#16213e]">Role Supply vs Demand</h2>
+            <h2 className="text-lg font-semibold text-ink">Role Supply vs Demand</h2>
             <Card className="mt-3 overflow-x-auto p-0">
                <table className="w-full text-left text-sm">
                   <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">
@@ -120,7 +122,7 @@ export default async function ResourceForecastPage({
                   <tbody>
                      {roleGaps.map((gap) => (
                         <tr key={gap.roleId} className="border-b border-slate-50 transition-colors last:border-0 hover:bg-slate-50">
-                           <td className="px-5 py-3 font-medium text-[#16213e]">{gap.roleName}</td>
+                           <td className="px-5 py-3 font-medium text-ink">{gap.roleName}</td>
                            <td className="px-5 py-3 text-center">{gap.availableCapacity}%</td>
                            <td className="px-5 py-3 text-center">{gap.demand}%</td>
                            <td className="px-5 py-3 text-center">
@@ -146,7 +148,7 @@ export default async function ResourceForecastPage({
          {/* Project Release Risk */}
          {projectRisks.length > 0 && (
             <div className="mt-6">
-               <h2 className="text-lg font-semibold text-[#16213e]">Project Capacity Risk</h2>
+               <h2 className="text-lg font-semibold text-ink">Project Capacity Risk</h2>
                <Card className="mt-3 overflow-x-auto p-0">
                   <table className="w-full text-left text-sm">
                      <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">
@@ -162,7 +164,7 @@ export default async function ResourceForecastPage({
                      <tbody>
                         {projectRisks.map((risk) => (
                            <tr key={risk.projectId} className="border-b border-slate-50 transition-colors last:border-0 hover:bg-slate-50">
-                              <td className="px-5 py-3 font-medium text-[#16213e]">{risk.projectName}</td>
+                              <td className="px-5 py-3 font-medium text-ink">{risk.projectName}</td>
                               <td className="px-5 py-3 text-center">{risk.currentCapacity}%</td>
                               <td className="px-5 py-3 text-center">{risk.releasingCapacity}%</td>
                               <td className="px-5 py-3 text-center">{risk.remainingCapacity}%</td>
@@ -185,7 +187,7 @@ export default async function ResourceForecastPage({
          {/* Future Bench */}
          {futureBench.length > 0 && (
             <div className="mt-6">
-               <h2 className="text-lg font-semibold text-[#16213e]">Future Bench</h2>
+               <h2 className="text-lg font-semibold text-ink">Future Bench</h2>
                <Card className="mt-3 overflow-x-auto p-0">
                   <table className="w-full text-left text-sm">
                      <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">
@@ -202,7 +204,7 @@ export default async function ResourceForecastPage({
                               <td className="px-5 py-3">
                                  <div className="flex items-center gap-2">
                                     <Avatar name={entry.fullName} size={24} />
-                                    <span className="font-medium text-[#16213e]">{entry.fullName}</span>
+                                    <span className="font-medium text-ink">{entry.fullName}</span>
                                  </div>
                               </td>
                               <td className="px-5 py-3 text-slate-500">{entry.currentProject ?? "—"}</td>
@@ -219,7 +221,7 @@ export default async function ResourceForecastPage({
          {/* Future Overallocation */}
          {futureConflicts.length > 0 && (
             <div className="mt-6">
-               <h2 className="text-lg font-semibold text-[#16213e]">Future Allocation Conflicts</h2>
+               <h2 className="text-lg font-semibold text-ink">Future Allocation Conflicts</h2>
                <Card className="mt-3 overflow-x-auto p-0">
                   <table className="w-full text-left text-sm">
                      <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">
@@ -234,7 +236,7 @@ export default async function ResourceForecastPage({
                      <tbody>
                         {futureConflicts.map((conflict) => (
                            <tr key={conflict.userId} className="border-b border-slate-50 transition-colors last:border-0 hover:bg-slate-50">
-                              <td className="px-5 py-3 font-medium text-[#16213e]">{conflict.fullName}</td>
+                              <td className="px-5 py-3 font-medium text-ink">{conflict.fullName}</td>
                               <td className="px-5 py-3 text-slate-500">{conflict.period}</td>
                               <td className="px-5 py-3 text-center font-medium text-rose-600">{conflict.totalAllocation}%</td>
                               <td className="px-5 py-3 text-center">

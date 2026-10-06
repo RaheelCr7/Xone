@@ -1,96 +1,139 @@
-import Link from "next/link";
-import { requireUser, hasCapability, isSuperAdmin } from "@/lib/auth";
+import { requireUser, hasCapability, isSuperAdmin, canViewStaffLevel } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getResourceScope } from "@/lib/authorization";
 import { listApprovedLeave } from "@/lib/leave/availability";
 import { addCalendarDays, daysBetween, formatCalendarDay, localCalendarDay, parseCalendarDay } from "@/lib/leave/leaveRules";
-import Card from "@/components/ui/Card";
+import { isAssignmentEffective } from "@/lib/resourceAllocationMath";
 import NoAccess from "@/components/NoAccess";
+import AssignmentTimeline from "@/components/AssignmentTimeline";
+import PageHeader from "@/components/screen/PageHeader";
+import ResourceWorkspace from "@/components/screen/ResourceWorkspace";
+import {
+   MAX_TIMELINE_PEOPLE,
+   addIsoDays,
+   axisTicks,
+   defaultFrom,
+   freeFromOffset,
+   mondayOnOrBefore,
+   normaliseWeeks,
+   rangeLabel,
+   shiftDays,
+   shortDay,
+   type TimelineData,
+   type TimelineItem,
+   type TimelinePerson,
+} from "@/lib/timelineView";
 
-const COLORS = ["bg-sky-400", "bg-emerald-400", "bg-violet-400", "bg-amber-400", "bg-teal-400", "bg-indigo-400", "bg-fuchsia-400", "bg-lime-500", "bg-orange-400"];
-const WEEK_OPTIONS = [8, 12, 26];
-const MAX_PEOPLE = 80;
+const dayOf = (date: Date) => formatCalendarDay(date);
 
-export default async function TimelinePage({ searchParams }: { searchParams: Promise<{ from?: string; weeks?: string; project?: string }> }) {
+export default async function TimelinePage({ searchParams }: { searchParams: Promise<{ from?: string; weeks?: string; unit?: string; department?: string }> }) {
    const user = await requireUser();
    if (!hasCapability(user, "canViewResources") && !hasCapability(user, "canViewAllResources") && !isSuperAdmin(user)) return <NoAccess />;
    const sp = await searchParams;
-   const weeks = WEEK_OPTIONS.includes(Number(sp.weeks)) ? Number(sp.weeks) : 12;
-   let from = addCalendarDays(localCalendarDay(), -7);
-   try { if (sp.from) from = parseCalendarDay(sp.from); } catch { /* keep default */ }
-   const to = addCalendarDays(from, weeks * 7);
-   const span = daysBetween(from, to);
-   const projectFilter = Number(sp.project) > 0 ? Number(sp.project) : undefined;
 
+   const now = new Date();
+   const today = localCalendarDay(now);
+   const todayIso = dayOf(today);
+   const weeks = normaliseWeeks(Number(sp.weeks));
+   let fromIso = defaultFrom(todayIso);
+   try { if (sp.from) fromIso = mondayOnOrBefore(dayOf(parseCalendarDay(sp.from))); } catch { /* keep default */ }
+   const from = parseCalendarDay(fromIso);
+   const span = weeks * 7;
+   const to = addCalendarDays(from, span);
+   const off = (date: Date) => daysBetween(from, parseCalendarDay(date));
+   const todayOffset = daysBetween(from, today);
+
+   const unitFilter = sp.unit && Number.isInteger(Number(sp.unit)) ? Number(sp.unit) : null;
+   const departmentFilter = sp.department && Number.isInteger(Number(sp.department)) ? Number(sp.department) : null;
    const scope = await getResourceScope(user);
    const rows = await prisma.projectResourceAssignment.findMany({
       where: {
-         userId: { in: scope }, status: { not: "CANCELLED" }, startDate: { lt: to }, ...(projectFilter ? { projectId: projectFilter } : {}),
+         userId: { in: scope }, status: { not: "CANCELLED" }, startDate: { lt: to },
+         ...(unitFilter !== null || departmentFilter !== null ? { user: { department: { ...(departmentFilter !== null ? { id: departmentFilter } : {}), ...(unitFilter !== null ? { unitId: unitFilter } : {}) } } } : {}),
          OR: [{ plannedReleaseDate: null, actualReleaseDate: null }, { plannedReleaseDate: { gt: from } }, { actualReleaseDate: { gt: from } }],
       },
-      select: { id: true, userId: true, projectId: true, allocationPercentage: true, startDate: true, plannedReleaseDate: true, actualReleaseDate: true, project: { select: { projectCode: true, name: true } }, user: { select: { fullName: true, isActive: true } } },
+      select: {
+         id: true, userId: true, projectId: true, allocationPercentage: true, startDate: true, plannedReleaseDate: true, actualReleaseDate: true, status: true,
+         project: { select: { name: true } },
+         teamLead: { select: { fullName: true } },
+         projectTeam: { select: { teamLead: { select: { fullName: true } } } },
+         user: { select: { fullName: true, isActive: true, jobTitle: true, role: { select: { name: true } } } },
+      },
       orderBy: [{ user: { fullName: "asc" } }, { startDate: "asc" }],
    });
-   const projects = await prisma.project.findMany({ where: { status: { notIn: ["COMPLETED", "CANCELLED"] } }, select: { id: true, name: true }, orderBy: { name: "asc" } });
-   const people = new Map<number, { name: string; items: typeof rows }>();
+
+   const showLevel = canViewStaffLevel(user);
+   const grouped = new Map<number, { name: string; subtitle: string; booked: number; items: TimelineItem[]; ends: (number | null)[] }>();
    for (const row of rows) {
       if (!row.user.isActive) continue;
-      const entry = people.get(row.userId) ?? { name: row.user.fullName, items: [] };
-      entry.items.push(row);
-      people.set(row.userId, entry);
+      if (row.status === "RELEASED" && !row.actualReleaseDate) continue;
+      const entry = grouped.get(row.userId) ?? { name: row.user.fullName, subtitle: (showLevel ? row.user.role?.name : row.user.jobTitle) ?? "", booked: 0, items: [], ends: [] };
+      const releases = [row.plannedReleaseDate, row.actualReleaseDate].filter((d): d is Date => d !== null);
+      const end = releases.length > 0 ? new Date(Math.min(...releases.map((d) => d.getTime()))) : null;
+      const startOff = off(row.startDate);
+      const endOff = end ? off(end) : null;
+      entry.items.push({
+         id: row.id,
+         projectId: row.projectId,
+         projectName: row.project.name,
+         percent: row.allocationPercentage,
+         startOff,
+         endOff,
+         startLabel: shortDay(dayOf(row.startDate)),
+         endLabel: end ? shortDay(addIsoDays(dayOf(end), -1)) : null,
+         teamLead: row.teamLead?.fullName ?? row.projectTeam?.teamLead?.fullName ?? null,
+         startsLater: startOff > todayOffset,
+      });
+      entry.ends.push(endOff);
+      if (isAssignmentEffective(row, now)) entry.booked += row.allocationPercentage;
+      grouped.set(row.userId, entry);
    }
-   const listed = [...people.entries()].slice(0, MAX_PEOPLE);
-   const leave = await listApprovedLeave(listed.map(([id]) => id), from, to);
-   const pct = (day: Date) => Math.max(0, Math.min(100, (daysBetween(from, day) / span) * 100));
-   const weekMarks = Array.from({ length: weeks }, (_, i) => addCalendarDays(from, i * 7));
-   const todayPct = pct(localCalendarDay());
-   const colorOf = (projectId: number) => COLORS[projectId % COLORS.length];
+
+   const listed = [...grouped.entries()].slice(0, MAX_TIMELINE_PEOPLE);
+   const leave = await listApprovedLeave(listed.map(([id]) => id), from, addCalendarDays(to, -1));
+   const people: TimelinePerson[] = listed.map(([userId, entry]) => {
+      const free = freeFromOffset(entry.ends, span);
+      return {
+         userId,
+         name: entry.name,
+         subtitle: entry.subtitle,
+         booked: entry.booked,
+         items: entry.items,
+         leave: leave.filter((l) => l.userId === userId).map((l) => ({
+            id: l.leaveRequestId,
+            startOff: off(l.startDate),
+            endOff: off(l.endDate) + 1,
+            label: `${shortDay(dayOf(l.startDate))}${dayOf(l.startDate) === dayOf(l.endDate) ? "" : ` to ${shortDay(dayOf(l.endDate))}`}`,
+         })),
+         freeFromOff: free,
+         freeFromLabel: free === null ? null : shortDay(addIsoDays(fromIso, free)),
+      };
+   });
+
+   const data: TimelineData = {
+      span,
+      todayOff: todayOffset >= 0 && todayOffset < span ? todayOffset : null,
+      ticks: axisTicks(fromIso, weeks),
+      people,
+   };
+
+   const filterQuery = `${unitFilter !== null ? `&unit=${unitFilter}` : ""}${departmentFilter !== null ? `&department=${departmentFilter}` : ""}`;
+   const href = (params: { from?: string; weeks: number }) => `/resources/timeline?weeks=${params.weeks}${params.from ? `&from=${params.from}` : ""}${filterQuery}`;
+   const shift = shiftDays(weeks);
+   const nav = {
+      rangeText: rangeLabel(fromIso, addIsoDays(fromIso, span - 1)),
+      prevHref: href({ from: addIsoDays(fromIso, -shift), weeks }),
+      nextHref: href({ from: addIsoDays(fromIso, shift), weeks }),
+      todayHref: href({ weeks }),
+      onDefaultWindow: fromIso === defaultFrom(todayIso),
+      ranges: [4, 12, 26].map((w) => ({ weeks: w, href: href({ from: fromIso, weeks: w }), active: w === weeks })),
+   };
 
    return (
-      <div className="mx-auto max-w-6xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">Assignment timeline</h1>
-         <p className="mt-1 text-sm text-slate-500">Who is on which project, week by week. Red marks approved leave; leave never changes an assignment.</p>
-
-         <form className="mt-4 flex flex-wrap items-end gap-3" data-testid="timeline-filters">
-            <label className="text-sm text-slate-600">Start<input type="date" name="from" defaultValue={formatCalendarDay(from)} className="mt-1 block rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label>
-            <label className="text-sm text-slate-600">Weeks<select name="weeks" defaultValue={weeks} className="mt-1 block rounded-xl border border-slate-200 px-3 py-2 text-sm">{WEEK_OPTIONS.map((w) => <option key={w} value={w}>{w}</option>)}</select></label>
-            <label className="text-sm text-slate-600">Project<select name="project" defaultValue={sp.project ?? ""} className="mt-1 block rounded-xl border border-slate-200 px-3 py-2 text-sm"><option value="">All</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-            <button type="submit" className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200">Apply</button>
-         </form>
-
-         {listed.length === 0 ? (
-            <Card className="mt-6"><p className="text-sm text-slate-500" data-testid="timeline-empty">No assignments fall inside this window for the people you can see.</p></Card>
-         ) : (
-            <Card className="mt-6 overflow-x-auto p-0">
-               <div className="min-w-[48rem]" data-testid="timeline">
-                  <div className="flex border-b border-slate-100 text-[10px] uppercase text-slate-400">
-                     <div className="w-40 shrink-0 px-4 py-2">Person</div>
-                     <div className="relative h-8 flex-1">{weekMarks.map((mark, i) => <span key={i} className="absolute top-2 -translate-x-1/2 whitespace-nowrap" style={{ left: `${pct(mark)}%` }}>{mark.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}</span>)}</div>
-                  </div>
-                  {listed.map(([userId, person]) => (
-                     <div key={userId} className="flex items-center border-b border-slate-50 last:border-0" data-testid={`timeline-row-${userId}`}>
-                        <div className="w-40 shrink-0 truncate px-4 py-3 text-sm"><Link href={`/resources/${userId}`} className="font-medium text-sky-700 hover:text-sky-900">{person.name}</Link></div>
-                        <div className="relative my-2 h-9 flex-1 rounded bg-slate-50">
-                           <span className="absolute top-0 bottom-0 w-px bg-sky-300" style={{ left: `${todayPct}%` }} title="Today" />
-                           {person.items.map((item, index) => {
-                              const end = item.actualReleaseDate ?? item.plannedReleaseDate ?? to;
-                              const left = pct(item.startDate), right = pct(end);
-                              return (
-                                 <div key={item.id} className={`absolute overflow-hidden rounded px-1 text-[10px] leading-4 text-white ${colorOf(item.projectId)}`} style={{ left: `${left}%`, width: `${Math.max(1, right - left)}%`, top: `${(index % 2) * 50}%`, height: "50%" }} title={`${item.project.name} · ${item.allocationPercentage}%`}>
-                                    {item.project.projectCode} {item.allocationPercentage}%
-                                 </div>
-                              );
-                           })}
-                           {leave.filter((span) => span.userId === userId).map((span) => (
-                              <div key={span.leaveRequestId} className="absolute bottom-0 h-1.5 rounded bg-rose-500" style={{ left: `${pct(span.startDate)}%`, width: `${Math.max(0.8, pct(addCalendarDays(span.endDate, 1)) - pct(span.startDate))}%` }} title="Approved leave" />
-                           ))}
-                        </div>
-                     </div>
-                  ))}
-               </div>
-            </Card>
-         )}
-         {people.size > MAX_PEOPLE && <p className="mt-2 text-xs text-slate-400">Showing the first {MAX_PEOPLE} of {people.size} people; filter by project to narrow it down.</p>}
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+         <ResourceWorkspace user={user} active="timeline" />
+         <PageHeader title="Assignment timeline" subtitle="Who is on which project, week by week. Tap a bar for details." />
+         <AssignmentTimeline data={data} nav={nav} totalPeople={grouped.size} />
       </div>
    );
 }

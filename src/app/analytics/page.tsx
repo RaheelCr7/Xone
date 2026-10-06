@@ -161,7 +161,7 @@ export default async function AnalyticsPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <h1 className="text-3xl font-bold text-[#16213e]">Analytics</h1>
+      <h1 className="text-3xl font-bold text-ink">Analytics</h1>
       <p className="mt-1 text-sm text-slate-500">
         Org-wide patterns across teams, people, and KPIs, based on approved scores.
       </p>
@@ -195,7 +195,7 @@ export default async function AnalyticsPage() {
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
-          <h2 className="text-sm font-semibold text-[#16213e]">Average score by team</h2>
+          <h2 className="text-sm font-semibold text-ink">Average score by team</h2>
           <p className="mt-1 text-xs text-slate-400">
             Each team is a direct report of the top of the org and everyone under them.
           </p>
@@ -205,7 +205,7 @@ export default async function AnalyticsPage() {
         </Card>
 
         <Card>
-          <h2 className="text-sm font-semibold text-[#16213e]">Top individual performers</h2>
+          <h2 className="text-sm font-semibold text-ink">Top individual performers</h2>
           <p className="mt-1 text-xs text-slate-400">Highest most-recent approved score, org-wide.</p>
           <div className="mt-4">
             <RankedBarList items={topPerformers} colorFrom="#4ade80" colorTo="#16a34a" />
@@ -213,7 +213,7 @@ export default async function AnalyticsPage() {
         </Card>
 
         <Card>
-          <h2 className="text-sm font-semibold text-[#16213e]">Best performing KPIs</h2>
+          <h2 className="text-sm font-semibold text-ink">Best performing KPIs</h2>
           <p className="mt-1 text-xs text-slate-400">% rated Met, across approved scores org-wide.</p>
           <div className="mt-4">
             <RankedBarList items={bestKpis} colorFrom="#34d399" colorTo="#059669" />
@@ -221,7 +221,7 @@ export default async function AnalyticsPage() {
         </Card>
 
         <Card>
-          <h2 className="text-sm font-semibold text-[#16213e]">Most commonly failed KPIs</h2>
+          <h2 className="text-sm font-semibold text-ink">Most commonly failed KPIs</h2>
           <p className="mt-1 text-xs text-slate-400">
             % rated Partial or Not met, across approved scores org-wide.
           </p>

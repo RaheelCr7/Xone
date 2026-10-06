@@ -88,7 +88,7 @@ export default function SearchableSelect({
             className="w-full rounded-full border border-slate-200 px-2.5 py-1 text-xs focus:border-sky-300 focus:outline-none"
          />
          {open && (
-            <div className="absolute z-20 mt-1 max-h-56 w-full min-w-[11rem] overflow-y-auto rounded-xl border border-slate-100 bg-white py-1 shadow-[0_8px_30px_rgba(15,23,42,0.12)]">
+            <div className="absolute z-20 mt-1 max-h-56 w-full min-w-[11rem] overflow-y-auto rounded-xl border border-slate-100 bg-surface py-1 shadow-[0_8px_30px_rgba(15,23,42,0.12)]">
                {filtered.length === 0 && <p className="px-3 py-1.5 text-xs text-slate-400">No matches</p>}
                {filtered.map((o) => (
                   <button

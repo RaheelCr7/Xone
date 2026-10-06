@@ -22,6 +22,13 @@ model RateLimitBucket {
   @@index([expiresAt])
 }
 
+enum EmploymentType {
+  PERMANENT
+  PROBATION
+  CONTRACT
+  INTERN
+}
+
 enum Discipline {
   BACKEND
   FRONTEND
@@ -260,6 +267,13 @@ model User {
   // and, from here on, is admin-only visible). Job Title never grants access on its own.
   jobTitle String?
 
+  // HR record fields. employeeNo is the stable key for HR imports; grade (L1-L12) is Super Admin-only.
+  employeeNo     String?         @unique
+  employmentType EmploymentType?
+  grade          String?
+  // Date only (no time zone), from the HR sheet.
+  joiningDate    DateTime?       @db.Date
+
   reportsToId   Int?
   reportsTo     User?  @relation("ReportsTo", fields: [reportsToId], references: [id])
   directReports User[] @relation("ReportsTo")
@@ -300,6 +314,7 @@ model User {
    developmentManagerChanges ProjectDevelopmentManagerPeriod[] @relation("DevelopmentManagerPeriodChangedBy")
    projectsAsHop      Project[]                  @relation("ProjectHop")
    departmentsHeaded  Department[]               @relation("DepartmentHod")
+   unitsHeaded        Unit[]                     @relation("UnitHead")
    assignmentsAsTeamLead ProjectResourceAssignment[] @relation("AssignmentTeamLead")
    assignmentsCreated ProjectResourceAssignment[] @relation("AssignedBy")
    releasesScheduled  ProjectResourceAssignment[] @relation("ReleaseScheduledBy")
@@ -336,6 +351,27 @@ enum DepartmentKind {
   SHARED_FUNCTION
 }
 
+/// A business unit (Project Delivery, Shared Services, Sales, Managed Services, Management).
+/// Departments and projects each belong to one unit; people's units follow their project assignments.
+model Unit {
+  id        Int    @id @default(autoincrement())
+  name      String @unique
+  sortOrder Int    @default(0)
+  /// Colour key used by the UI: indigo, green, coral, pink, gray, amber, blue, violet.
+  tone      String @default("indigo")
+
+  headUserId Int?
+  head       User? @relation("UnitHead", fields: [headUserId], references: [id], onDelete: SetNull)
+
+  departments Department[]
+  projects    Project[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([headUserId])
+}
+
 model Department {
   id   Int    @id @default(autoincrement())
   name String @unique
@@ -350,6 +386,9 @@ model Department {
   // not a DB constraint (immediate NOT NULL would be unsafe for existing data).
   active Boolean @default(true)
   kind   DepartmentKind?
+  // Business unit this department belongs to (Project Delivery, Shared Services, Sales, ...).
+  unitId Int?
+  unit   Unit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
 
   users User[]
   roles Role[]
@@ -359,6 +398,7 @@ model Department {
   updatedAt DateTime @updatedAt
 
   @@index([hodId])
+  @@index([unitId])
 }
 
 // Which Department(s)/function(s) participate in a Project -- distinct from Department.hodId
@@ -810,6 +850,8 @@ model Project {
    developmentManagerPeriods ProjectDevelopmentManagerPeriod[]
    userScopeOverrides UserProjectScope[] @relation("UserProjectScopeProject")
    departments ProjectDepartment[]
+   unitId Int?
+   unit   Unit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
 
    createdBy Int?
    updatedBy Int?
@@ -821,6 +863,7 @@ model Project {
    @@index([deliveryManagerUserId])
    @@index([developmentManagerUserId])
    @@index([hopUserId])
+   @@index([unitId])
    @@index([status])
 }
 

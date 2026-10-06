@@ -27,7 +27,7 @@ export default async function MyScorecardPage({
   if (!user.role || user.role.isTopOfHierarchy) {
     return (
       <div className="mx-auto max-w-6xl px-6 py-8">
-        <h1 className="text-3xl font-bold text-[#16213e]">My scorecard</h1>
+        <h1 className="text-3xl font-bold text-ink">My scorecard</h1>
         <Card className="mt-4">
           <p className="text-sm text-slate-500">
             {user.role
@@ -48,7 +48,7 @@ export default async function MyScorecardPage({
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <h1 className="text-3xl font-bold text-[#16213e]">My scorecard</h1>
+      <h1 className="text-3xl font-bold text-ink">My scorecard</h1>
       <p className="mt-1 text-sm text-slate-500">{user.fullName}</p>
 
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -68,14 +68,14 @@ export default async function MyScorecardPage({
       </div>
 
       <Card className="mt-4">
-        <h2 className="text-sm font-semibold text-[#16213e]">Your score over time</h2>
+        <h2 className="text-sm font-semibold text-ink">Your score over time</h2>
         <div className="mt-3">
           <TrendChart data={weeklyTrend} />
         </div>
       </Card>
 
       <Card className="mt-4">
-        <h2 className="text-sm font-semibold text-[#16213e]">Improvement areas</h2>
+        <h2 className="text-sm font-semibold text-ink">Improvement areas</h2>
         <p className="mt-1 text-xs text-slate-400">
           KPIs most often rated Partial or Not met across your approved scores.
         </p>

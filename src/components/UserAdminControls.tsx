@@ -60,7 +60,7 @@ export function AdminRoleControl({
         options={adminRoleOptions}
         className="w-40"
       />
-      <button type="submit" className="text-xs font-medium text-[#16213e] hover:underline">
+      <button type="submit" className="text-xs font-medium text-ink hover:underline">
         Save
       </button>
     </form>
@@ -176,7 +176,7 @@ export function ProfileEditControl({
         )}
         <button
           type="submit"
-          className="rounded-full bg-gradient-to-r from-[#38bdf8] to-[#14b8a6] px-2.5 py-1 text-xs font-medium text-white"
+          className="rounded-lg bg-primary px-2.5 py-1 text-xs font-medium text-on-primary hover:bg-primary-hover"
         >
           Save profile
         </button>
@@ -223,7 +223,7 @@ export function ResetPasswordControl({
         />
         <button
           type="submit"
-          className="rounded-full bg-gradient-to-r from-[#38bdf8] to-[#14b8a6] px-2.5 py-1 text-xs font-medium text-white"
+          className="rounded-lg bg-primary px-2.5 py-1 text-xs font-medium text-on-primary hover:bg-primary-hover"
         >
           Set password
         </button>

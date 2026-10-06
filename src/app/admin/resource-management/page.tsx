@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import Link from "next/link";
 import { requireUser, hasCapability } from "@/lib/auth";
+import ResourceWorkspace from "@/components/screen/ResourceWorkspace";
 import { getFullForecast } from "@/lib/resourceForecastServer";
 import { getResourceDashboardStats } from "@/lib/resourceBoard";
 import { getDemandStats } from "@/lib/resourceRequests";
@@ -36,7 +37,8 @@ export default async function ResourceManagementHomePage() {
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">Resource Management</h1>
+         <ResourceWorkspace user={user} active="cockpit" />
+         <h1 className="text-3xl font-bold text-ink">Resource Management</h1>
          <p className="mt-1 text-sm text-slate-500">
             Organization-wide resource planning and management cockpit.
          </p>
@@ -90,7 +92,7 @@ export default async function ResourceManagementHomePage() {
          {/* Attention Required */}
          {(futureConflicts.length > 0 || projectRisks.filter(p => p.isHighRisk).length > 0 || metrics.overallocated > 0) && (
             <div className="mt-6">
-               <h2 className="text-lg font-semibold text-[#16213e]">Attention Required</h2>
+               <h2 className="text-lg font-semibold text-ink">Attention Required</h2>
                <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
                   {metrics.overallocated > 0 && (
                      <Card className="border-l-4 border-l-rose-500">
@@ -133,16 +135,16 @@ export default async function ResourceManagementHomePage() {
 
          {/* Quick Links */}
          <div className="mt-6">
-            <h2 className="text-lg font-semibold text-[#16213e]">Quick Navigation</h2>
+            <h2 className="text-lg font-semibold text-ink">Quick Navigation</h2>
             <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
-               <Link href="/resources" className="rounded-xl bg-slate-50 p-4 text-center text-sm font-medium text-[#16213e] transition hover:bg-slate-100">Allocation Board</Link>
-               <Link href="/resources/bench" className="rounded-xl bg-slate-50 p-4 text-center text-sm font-medium text-[#16213e] transition hover:bg-slate-100">Bench</Link>
-               <Link href="/resources/upcoming-releases" className="rounded-xl bg-slate-50 p-4 text-center text-sm font-medium text-[#16213e] transition hover:bg-slate-100">Upcoming Releases</Link>
-               <Link href="/admin/projects" className="rounded-xl bg-slate-50 p-4 text-center text-sm font-medium text-[#16213e] transition hover:bg-slate-100">Projects</Link>
-               <Link href="/admin/resource-demand" className="rounded-xl bg-slate-50 p-4 text-center text-sm font-medium text-[#16213e] transition hover:bg-slate-100">Resource Demand</Link>
-               <Link href="/admin/resource-forecast" className="rounded-xl bg-slate-50 p-4 text-center text-sm font-medium text-[#16213e] transition hover:bg-slate-100">Forecast</Link>
-               <Link href="/admin/skills/matrix" className="rounded-xl bg-slate-50 p-4 text-center text-sm font-medium text-[#16213e] transition hover:bg-slate-100">Skills Matrix</Link>
-               <Link href="/admin/import" className="rounded-xl bg-slate-50 p-4 text-center text-sm font-medium text-[#16213e] transition hover:bg-slate-100">Import Data</Link>
+               <Link href="/resources" className="rounded-xl bg-slate-50 p-4 text-center text-sm font-medium text-ink transition hover:bg-slate-100">Allocation Board</Link>
+               <Link href="/resources/bench" className="rounded-xl bg-slate-50 p-4 text-center text-sm font-medium text-ink transition hover:bg-slate-100">Bench</Link>
+               <Link href="/resources/upcoming-releases" className="rounded-xl bg-slate-50 p-4 text-center text-sm font-medium text-ink transition hover:bg-slate-100">Upcoming Releases</Link>
+               <Link href="/admin/projects" className="rounded-xl bg-slate-50 p-4 text-center text-sm font-medium text-ink transition hover:bg-slate-100">Projects</Link>
+               <Link href="/admin/resource-demand" className="rounded-xl bg-slate-50 p-4 text-center text-sm font-medium text-ink transition hover:bg-slate-100">Resource Demand</Link>
+               <Link href="/admin/resource-forecast" className="rounded-xl bg-slate-50 p-4 text-center text-sm font-medium text-ink transition hover:bg-slate-100">Forecast</Link>
+               <Link href="/admin/skills/matrix" className="rounded-xl bg-slate-50 p-4 text-center text-sm font-medium text-ink transition hover:bg-slate-100">Skills Matrix</Link>
+               <Link href="/admin/import" className="rounded-xl bg-slate-50 p-4 text-center text-sm font-medium text-ink transition hover:bg-slate-100">Import Data</Link>
             </div>
          </div>
       </div>

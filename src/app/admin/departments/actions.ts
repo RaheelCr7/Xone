@@ -6,8 +6,13 @@ import { prisma } from "@/lib/prisma";
 import { requireCapability } from "@/lib/auth";
 import { writeOperationalAudit } from "@/lib/auditLog";
 
-function fail(message: string): never {
-  redirect(`/admin/departments?error=${encodeURIComponent(message)}`);
+function returnPath(formData: FormData): string {
+  const raw = String(formData.get("returnTo") ?? "");
+  return raw.startsWith("/admin/departments") && !raw.includes("//") && !raw.includes("?") ? raw : "/admin/departments";
+}
+
+function fail(message: string, base = "/admin/departments"): never {
+  redirect(`${base}?error=${encodeURIComponent(message)}`);
 }
 
 export async function createDepartmentAction(formData: FormData) {
@@ -62,29 +67,38 @@ const VALID_KINDS = new Set(["DEVELOPMENT", "PMO", "SHARED_FUNCTION"]);
 export async function updateDepartmentAction(formData: FormData) {
   const actor = await requireCapability("canManageDepartments");
   const departmentId = Number(formData.get("departmentId"));
+  const back = returnPath(formData);
   const hodRaw = String(formData.get("hodId") ?? "").trim();
   const hodId = hodRaw ? Number(hodRaw) : null;
   const active = formData.get("active") === "on";
   const kindRaw = String(formData.get("kind") ?? "").trim();
   const kind = kindRaw && VALID_KINDS.has(kindRaw) ? (kindRaw as "DEVELOPMENT" | "PMO" | "SHARED_FUNCTION") : null;
+  const unitRaw = formData.get("unitId");
+  const unitId = unitRaw === null ? undefined : String(unitRaw).trim() ? Number(unitRaw) : null;
 
   if (hodId != null) {
     const candidate = await prisma.user.findUnique({ where: { id: hodId }, select: { id: true, isActive: true, isSuspended: true } });
-    if (!candidate) fail("Selected HOD does not exist.");
-    if (!candidate.isActive || candidate.isSuspended) fail("Selected HOD must be an active, non-suspended user.");
+    if (!candidate) fail("Selected HOD does not exist.", back);
+    if (!candidate.isActive || candidate.isSuspended) fail("Selected HOD must be an active, non-suspended user.", back);
   }
 
   await prisma.$transaction(async (tx) => {
-    const before = await tx.department.findUnique({ where: { id: departmentId }, select: { id: true, name: true, hodId: true, active: true, kind: true } });
+    const before = await tx.department.findUnique({ where: { id: departmentId }, select: { id: true, name: true, hodId: true, active: true, kind: true, unitId: true } });
     if (!before) throw new Error("Department not found.");
 
-    await tx.department.update({ where: { id: departmentId }, data: { hodId, active, kind } });
+    await tx.department.update({ where: { id: departmentId }, data: { hodId, active, kind, ...(unitId !== undefined ? { unitId } : {}) } });
 
     if (before.hodId !== hodId) {
       await writeOperationalAudit(tx, {
         category: "ADMIN", actorId: actor.id, action: before.hodId == null ? "DEPARTMENT_HOD_ASSIGNED" : "DEPARTMENT_HOD_CHANGED",
         targetUserId: hodId ?? undefined,
         details: `Department "${before.name}" (#${departmentId}) HOD: ${JSON.stringify({ before: before.hodId, after: hodId })}`,
+      });
+    }
+    if (unitId !== undefined && before.unitId !== unitId) {
+      await writeOperationalAudit(tx, {
+        category: "ADMIN", actorId: actor.id, action: "DEPARTMENT_UNIT_CHANGED",
+        details: `Department "${before.name}" (#${departmentId}) unit: ${JSON.stringify({ before: before.unitId, after: unitId })}`,
       });
     }
     if (before.active !== active || before.kind !== kind) {
@@ -96,5 +110,6 @@ export async function updateDepartmentAction(formData: FormData) {
   }, { isolationLevel: "Serializable" });
 
   revalidatePath("/admin/departments");
-  redirect("/admin/departments");
+  revalidatePath(back);
+  redirect(back);
 }

@@ -24,7 +24,7 @@ export default async function ProjectReadinessPage({ searchParams }: { searchPar
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">Project Leadership Readiness</h1>
+         <h1 className="text-3xl font-bold text-ink">Project Leadership Readiness</h1>
          <p className="mt-1 text-sm text-slate-500">A project is ready when it has a Development Manager, one to five Team Leads, and every current or future assignment has a valid responsible Team Lead. Nothing is filled in automatically.</p>
 
          {sp.error && <div role="alert" className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700" data-testid="readiness-error">{sp.error}</div>}
@@ -32,7 +32,7 @@ export default async function ProjectReadinessPage({ searchParams }: { searchPar
          {sp.failed && <div role="alert" className="mt-4 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800" data-testid="readiness-failed">Some assignments were not changed: {sp.failed}</div>}
 
          <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3">
-            <Card><p className="text-sm text-slate-500">Projects</p><p className="mt-1 text-xl font-bold text-[#16213e]" data-testid="readiness-total">{all.length}</p></Card>
+            <Card><p className="text-sm text-slate-500">Projects</p><p className="mt-1 text-xl font-bold text-ink" data-testid="readiness-total">{all.length}</p></Card>
             <Card><p className="text-sm text-slate-500">Ready</p><p className="mt-1 text-xl font-bold text-emerald-600" data-testid="readiness-ready">{all.length - blocked}</p></Card>
             <Card><p className="text-sm text-slate-500">Blocked</p><p className="mt-1 text-xl font-bold text-rose-600" data-testid="readiness-blocked">{blocked}</p></Card>
          </div>
@@ -75,7 +75,7 @@ export default async function ProjectReadinessPage({ searchParams }: { searchPar
                            {row.problemAssignments.map((assignment) => (
                               <tr key={assignment.assignmentId} className="border-b border-slate-50 last:border-0" data-testid={`readiness-assignment-${assignment.assignmentId}`}>
                                  {canEdit && <td className="px-5 py-3">{assignment.issue === "MISSING_TEAM_LEAD" && <input type="checkbox" name="assignmentId" value={assignment.assignmentId} aria-label={`Select ${assignment.fullName}`} />}</td>}
-                                 <td className="px-5 py-3 font-medium text-[#16213e]">{assignment.fullName}</td>
+                                 <td className="px-5 py-3 font-medium text-ink">{assignment.fullName}</td>
                                  <td className="px-5 py-3">{assignment.allocationPercentage}%</td>
                                  <td className="px-5 py-3 text-slate-500">{assignment.startDate.toLocaleDateString()} → {assignment.plannedReleaseDate ? assignment.plannedReleaseDate.toLocaleDateString() : "open"}{assignment.isFuture ? " (future)" : ""}</td>
                                  <td className="px-5 py-3 text-slate-600">{ISSUE_LABEL[assignment.issue]}{assignment.currentTeamLead ? ` (${assignment.currentTeamLead})` : ""}</td>

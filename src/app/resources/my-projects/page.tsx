@@ -19,7 +19,7 @@ export default async function MyProjectsPage() {
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">My projects</h1>
+         <h1 className="text-3xl font-bold text-ink">My projects</h1>
          <p className="mt-1 text-sm text-slate-500">Projects you are assigned to, lead, or manage as Development Manager.</p>
 
          {projects.length === 0 && (
@@ -55,7 +55,7 @@ export default async function MyProjectsPage() {
                               <tr key={assignment.assignmentId} className="border-b border-slate-50 last:border-0">
                                  <td className="px-5 py-3 text-slate-600" data-testid="my-project-tl">{assignment.teamLeadName ?? "—"}</td>
                                  <td className="px-5 py-3 text-slate-500">{assignment.projectRole ?? "—"}</td>
-                                 <td className="px-5 py-3 text-center font-medium text-[#16213e]">{assignment.allocationPercentage}%</td>
+                                 <td className="px-5 py-3 text-center font-medium text-ink">{assignment.allocationPercentage}%</td>
                                  <td className="px-5 py-3 text-slate-500">{assignment.startDate.toLocaleDateString()}</td>
                                  <td className="px-5 py-3 text-slate-500">{assignment.plannedReleaseDate ? assignment.plannedReleaseDate.toLocaleDateString() : "—"}</td>
                                  <td className="px-5 py-3"><Badge variant={assignment.status === "ACTIVE" ? "success" : "neutral"}>{STATUS_LABEL[assignment.status] ?? assignment.status}</Badge></td>

@@ -19,13 +19,13 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">Company holidays</h1>
+         <h1 className="text-3xl font-bold text-ink">Company holidays</h1>
          <p className="mt-1 text-sm text-slate-500">Holidays and weekends are not counted against leave allowances. Working week: <strong>{weekdays.map((day) => DAY_NAMES[day]).join(", ")}</strong> (set with the <code>WORKING_DAYS</code> environment variable).</p>
          {sp.error && <div role="alert" className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700" data-testid="leave-error">{sp.error}</div>}
          {(sp.added || sp.removed) && <div className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700" data-testid="leave-success">{sp.added ? "Holiday added." : "Holiday removed."}</div>}
 
          <Card className="mt-6">
-            <h2 className="text-lg font-semibold text-[#16213e]">Add a holiday</h2>
+            <h2 className="text-lg font-semibold text-ink">Add a holiday</h2>
             <form action={addHolidayAction} className="mt-3 grid gap-3 sm:grid-cols-4">
                <label className="text-sm text-slate-600">Date<input type="date" name="date" required className={input} /></label>
                <label className="text-sm text-slate-600 sm:col-span-2">Name<input name="name" required maxLength={80} className={input} placeholder="Eid al-Fitr" /></label>
@@ -35,7 +35,7 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
 
          <div className="mt-6 flex items-center gap-3 text-sm">
             <a href={`/admin/holidays?year=${year - 1}`} className="text-sky-700">&larr; {year - 1}</a>
-            <strong className="text-[#16213e]">{year}</strong>
+            <strong className="text-ink">{year}</strong>
             <a href={`/admin/holidays?year=${year + 1}`} className="text-sky-700">{year + 1} &rarr;</a>
          </div>
          <Card className="mt-3 p-0">
@@ -47,7 +47,7 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
                         <tr key={holiday.id} className="border-b border-slate-50 last:border-0">
                            <td className="px-5 py-3 font-mono text-xs">{formatCalendarDay(holiday.date)}</td>
                            <td className="px-5 py-3 text-slate-500">{DAY_NAMES[holiday.date.getUTCDay() === 0 ? 7 : holiday.date.getUTCDay()]}</td>
-                           <td className="px-5 py-3 font-medium text-[#16213e]">{holiday.name}</td>
+                           <td className="px-5 py-3 font-medium text-ink">{holiday.name}</td>
                            <td className="px-5 py-3 text-right"><form action={removeHolidayAction}><input type="hidden" name="id" value={holiday.id} /><SubmitButton variant="danger" pendingLabel="Removing…">Remove</SubmitButton></form></td>
                         </tr>
                      ))}

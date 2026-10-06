@@ -24,8 +24,8 @@ export function buildSetupSteps(findings: Finding[], extras: { holidaysThisYear:
       step("hod", "One Head of Delivery", "/admin/users", pick((f) => f.area === "hierarchy" && /Head of Delivery/.test(f.message))),
       step("leadership", "Every project has a Development Manager and Team Leads", "/admin/projects", pick((f) => f.area === "projects" && /Development Manager|Team Lead\b|more than/.test(f.message) && !/assignment/.test(f.message) && !/BLOCKED/.test(f.message))),
       step("owners", "Every assignment has a responsible Team Lead", "/admin/project-readiness", pick((f) => (f.area === "projects" && /assignment/.test(f.message)) || (f.area === "performance" && /Team Lead ownership/.test(f.message)))),
-      step("templates", "KPI templates for every scored role", "/admin/roles", pick((f) => /KPI template/.test(f.message))),
-      step("period", "An open review period", "/admin/roles", pick((f) => f.area === "performance" && /review period/i.test(f.message))),
+      step("templates", "KPI templates for every scored role", "/admin/kpis", pick((f) => /KPI template/.test(f.message))),
+      step("period", "An open review period", "/admin/kpis", pick((f) => f.area === "performance" && /review period/i.test(f.message))),
       step("capability", "Scoring owners can open their scoring work", "/admin/admin-roles", pick((f) => /Performance capability/.test(f.message))),
       step("leave", "Leave types and company holidays", "/admin/holidays", pick((f) => f.area === "leave"), extras.holidaysThisYear === 0 ? "No company holidays are set for this year." : undefined),
    ];

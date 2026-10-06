@@ -43,8 +43,8 @@ export default function Avatar({
 
   return (
     <div
-      className="flex shrink-0 items-center justify-center rounded-full font-semibold text-white"
-      style={{ width: size, height: size, fontSize: size * 0.4, backgroundColor: colorFor(name) }}
+      className="flex shrink-0 items-center justify-center rounded-full font-semibold text-white ring-2 ring-surface"
+      style={{ width: size, height: size, fontSize: size * 0.4, backgroundImage: `linear-gradient(135deg, ${colorFor(name)}, color-mix(in srgb, ${colorFor(name)} 70%, #4f46e5))` }}
     >
       {initialsOf(name)}
     </div>

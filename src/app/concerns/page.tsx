@@ -38,7 +38,7 @@ export default async function ConcernsPage({
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <h1 className="text-3xl font-bold text-[#16213e]">Requests</h1>
+      <h1 className="text-3xl font-bold text-ink">Requests</h1>
       <p className="mt-1 text-sm text-slate-500">
         Raise a request about your own score from your scorecard history, or review requests raised
         by your reports here.
@@ -60,7 +60,7 @@ export default async function ConcernsPage({
 
       {(isTopOfHierarchy || received.length > 0) && (
         <section className="mt-8">
-          <h2 className="text-sm font-semibold text-[#16213e]">Needs your attention</h2>
+          <h2 className="text-sm font-semibold text-ink">Needs your attention</h2>
           <div className="mt-3 space-y-3">
             {received.map((concern) => (
               <Card key={concern.id}>
@@ -68,7 +68,7 @@ export default async function ConcernsPage({
                   <div className="flex items-center gap-2.5">
                     <Avatar name={concern.raisedBy.fullName} size={32} imageUrl={avatarUrl(concern.raisedBy)} />
                     <div>
-                      <p className="text-sm font-semibold text-[#16213e]">{concern.raisedBy.fullName}</p>
+                      <p className="text-sm font-semibold text-ink">{concern.raisedBy.fullName}</p>
                       <p className="text-xs text-slate-400">
                         {scorePeriodLabel(concern.weeklyScore)} — {Math.round(concern.weeklyScore.averagePercent)}%
                       </p>
@@ -121,12 +121,12 @@ export default async function ConcernsPage({
       )}
 
       <section className="mt-8">
-        <h2 className="text-sm font-semibold text-[#16213e]">Requests you&apos;ve raised</h2>
+        <h2 className="text-sm font-semibold text-ink">Requests you&apos;ve raised</h2>
         <div className="mt-3 space-y-3">
           {ownRaised.map((concern) => (
             <Card key={concern.id}>
               <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-[#16213e]">
+                <p className="text-sm font-semibold text-ink">
                   {scorePeriodLabel(concern.weeklyScore)} — {Math.round(concern.weeklyScore.averagePercent)}%
                 </p>
                 <Badge variant={concern.status === "OPEN" ? "warning" : "success"}>

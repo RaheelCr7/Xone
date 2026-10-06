@@ -47,7 +47,7 @@ export default async function TeamLeadRequestDetailPage({
          {proposed && <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">Candidate proposed for Resource Manager review.</p>}
          {error && <p className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
          <div className="mt-5 flex items-center justify-between gap-3">
-            <h1 className="text-3xl font-bold text-[#16213e]">Resource Request #{request.id}</h1>
+            <h1 className="text-3xl font-bold text-ink">Resource Request #{request.id}</h1>
             <Badge variant={request.status === "FULFILLED" ? "success" : request.status === "REJECTED" || request.status === "CANCELLED" ? "danger" : "warning"}>
                {REQUEST_STATUS_LABEL[request.status]}
             </Badge>
@@ -67,7 +67,7 @@ export default async function TeamLeadRequestDetailPage({
          </Card>
          {proposals.length > 0 && (
             <Card className="mt-6">
-               <h2 className="text-lg font-semibold text-[#16213e]">Proposed candidates</h2>
+               <h2 className="text-lg font-semibold text-ink">Proposed candidates</h2>
                <ul className="mt-3 space-y-2 text-sm">
                   {proposals.map((candidate) => (
                      <li key={candidate.id} className="flex justify-between gap-3 border-b border-slate-100 pb-2 last:border-0">
@@ -80,7 +80,7 @@ export default async function TeamLeadRequestDetailPage({
          )}
          {canPropose && (
             <Card className="mt-6">
-               <h2 className="text-lg font-semibold text-[#16213e]">Propose a candidate</h2>
+               <h2 className="text-lg font-semibold text-ink">Propose a candidate</h2>
                <p className="mt-1 text-sm text-slate-500">Choose an available resource for Resource Manager review. Proposing does not allocate the resource.</p>
                {selectable.length > 0 ? (
                   <form action={proposeCandidateAction} className="mt-4 flex flex-wrap items-end gap-3">

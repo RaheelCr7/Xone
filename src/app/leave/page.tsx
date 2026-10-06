@@ -28,7 +28,7 @@ export default async function MyLeavePage({ searchParams }: { searchParams: Prom
       <div className="mx-auto max-w-6xl px-6 py-8">
          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-               <h1 className="text-3xl font-bold text-[#16213e]">My Leave</h1>
+               <h1 className="text-3xl font-bold text-ink">My Leave</h1>
                <p className="mt-1 text-sm text-slate-500">Request time off and track approvals. Your availability is derived from approved leave.</p>
             </div>
             <Link href="/leave/team" className="text-sm font-medium text-sky-700 hover:text-sky-900">Team leave calendar</Link>
@@ -43,7 +43,7 @@ export default async function MyLeavePage({ searchParams }: { searchParams: Prom
             <div data-testid="my-availability">
                <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">My availability</h2>
                <div className="mt-3 flex items-center gap-2"><AvailabilityBadge status={availability.status} /></div>
-               <p className="mt-2 text-lg font-semibold text-[#16213e]" data-testid="my-availability-headline">{headline}</p>
+               <p className="mt-2 text-lg font-semibold text-ink" data-testid="my-availability-headline">{headline}</p>
                <p className="mt-3 text-sm text-slate-500" data-testid="my-next-leave">
                   {availability.nextApprovedLeave
                      ? `Next approved leave: ${formatLeaveRange({ startDate: availability.nextApprovedLeave.startDate, endDate: availability.nextApprovedLeave.endDate, startPortion: availability.nextApprovedLeave.startPortion, endPortion: "FULL_DAY" })} (${availability.nextApprovedLeave.leaveType})`
@@ -59,7 +59,7 @@ export default async function MyLeavePage({ searchParams }: { searchParams: Prom
                      <ul className="mt-3 space-y-3">
                         {balances.map((balance) => (
                            <li key={balance.leaveTypeId} className="text-sm">
-                              <div className="flex justify-between"><span className="font-medium text-[#16213e]">{balance.name}</span><span className="text-slate-500"><strong className="text-[#16213e]">{balance.left}</strong> of {balance.allowance} days left</span></div>
+                              <div className="flex justify-between"><span className="font-medium text-ink">{balance.name}</span><span className="text-slate-500"><strong className="text-ink">{balance.left}</strong> of {balance.allowance} days left</span></div>
                               <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-sky-400" style={{ width: `${Math.min(100, ((balance.used + balance.pending) / Math.max(1, balance.allowance)) * 100)}%` }} /></div>
                               <p className="mt-0.5 text-xs text-slate-400">{balance.used} used{balance.pending > 0 ? `, ${balance.pending} awaiting approval` : ""}</p>
                            </li>
@@ -71,7 +71,7 @@ export default async function MyLeavePage({ searchParams }: { searchParams: Prom
             </Card>
 
             <Card className="lg:col-span-2">
-               <h2 className="text-lg font-semibold text-[#16213e]">Request leave</h2>
+               <h2 className="text-lg font-semibold text-ink">Request leave</h2>
                <form action={submitLeaveAction} className="mt-4 grid gap-4 sm:grid-cols-2" data-testid="leave-form">
                   <label className="text-sm text-slate-600">Leave type
                      <select name="leaveTypeId" required className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
@@ -104,7 +104,7 @@ export default async function MyLeavePage({ searchParams }: { searchParams: Prom
          </div>
 
          <Card className="mt-6 p-0">
-            <h2 className="px-5 pt-4 text-lg font-semibold text-[#16213e]">My requests</h2>
+            <h2 className="px-5 pt-4 text-lg font-semibold text-ink">My requests</h2>
             {requests.length === 0 ? <p className="px-5 py-4 text-sm text-slate-500">You have not requested any leave yet.</p> : (
                <div className="overflow-x-auto">
                   <table className="mt-3 w-full text-left text-sm" data-testid="my-leave-table">
@@ -114,7 +114,7 @@ export default async function MyLeavePage({ searchParams }: { searchParams: Prom
                      <tbody>
                         {requests.map((row) => (
                            <tr key={row.id} className="border-b border-slate-50 last:border-0" data-testid={`leave-row-${row.id}`}>
-                              <td className="px-5 py-3 text-[#16213e]">{rangeText(row)}</td>
+                              <td className="px-5 py-3 text-ink">{rangeText(row)}</td>
                               <td className="px-5 py-3 text-slate-600" data-testid={`leave-days-${row.id}`}>{daysFor(row)}</td>
                               <td className="px-5 py-3 text-slate-600">{row.leaveType}</td>
                               <td className="px-5 py-3"><LeaveStatusBadge status={row.status} /></td>

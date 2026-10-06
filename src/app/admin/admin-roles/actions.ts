@@ -7,8 +7,9 @@ import { requireCapability } from "@/lib/auth";
 import { CAPABILITY_KEYS, type AdminCapability } from "@/lib/capabilities";
 import { writeOperationalAudit } from "@/lib/auditLog";
 
-function fail(message: string): never {
-  redirect(`/admin/admin-roles?error=${encodeURIComponent(message)}`);
+function fail(message: string, roleId?: number): never {
+  const role = roleId && Number.isInteger(roleId) ? `&role=${roleId}` : "";
+  redirect(`/admin/admin-roles?error=${encodeURIComponent(message)}${role}`);
 }
 
 function capabilityFlags(formData: FormData) {
@@ -20,11 +21,12 @@ export async function createAdminRoleAction(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim();
   if (!name) fail("Admin Role name is required.");
 
+  let createdId: number;
   try {
-    await prisma.$transaction(async (tx) => {
+    createdId = await prisma.$transaction(async (tx) => {
       const role = await tx.adminRole.create({ data: { name, ...capabilityFlags(formData) } });
       await writeOperationalAudit(tx, { category: "ADMIN", actorId: admin.id, action: "ADMIN_ROLE_CREATED", details: `Created Admin Role "${role.name}".` });
-      return role;
+      return role.id;
     });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
@@ -34,14 +36,14 @@ export async function createAdminRoleAction(formData: FormData) {
   }
 
   revalidatePath("/admin/admin-roles");
-  redirect("/admin/admin-roles");
+  redirect(`/admin/admin-roles?role=${createdId}&saved=1`);
 }
 
 export async function updateAdminRoleAction(formData: FormData) {
   const admin = await requireCapability("canManageAdminRoles");
   const adminRoleId = Number(formData.get("adminRoleId"));
   const name = String(formData.get("name") ?? "").trim();
-  if (!name) fail("Admin Role name is required.");
+  if (!name) fail("Admin Role name is required.", adminRoleId);
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -51,14 +53,14 @@ export async function updateAdminRoleAction(formData: FormData) {
     });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
-      fail("An Admin Role with that name already exists.");
+      fail("An Admin Role with that name already exists.", adminRoleId);
     }
     throw error;
   }
 
   revalidatePath("/admin/admin-roles");
   revalidatePath("/admin/users");
-  redirect("/admin/admin-roles");
+  redirect(`/admin/admin-roles?role=${adminRoleId}&saved=1`);
 }
 
 export async function deleteAdminRoleAction(formData: FormData) {
@@ -67,7 +69,7 @@ export async function deleteAdminRoleAction(formData: FormData) {
 
   const usersWithRole = await prisma.user.count({ where: { adminRoleId, isActive: true } });
   if (usersWithRole > 0) {
-    fail("Reassign users off this Admin Role before deleting it.");
+    fail("Reassign users off this Admin Role before deleting it.", adminRoleId);
   }
 
   const target = await prisma.adminRole.findUnique({ where: { id: adminRoleId } });

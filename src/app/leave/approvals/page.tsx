@@ -32,21 +32,21 @@ export default async function LeaveApprovalsPage({ searchParams }: { searchParam
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">Leave Approvals</h1>
+         <h1 className="text-3xl font-bold text-ink">Leave Approvals</h1>
          <p className="mt-1 text-sm text-slate-500">Requests from people who report to you. Rejecting requires a reason.</p>
          {error && <div role="alert" className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700" data-testid="leave-error">{error}</div>}
          {approved && <div className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700" data-testid="leave-success">Leave approved.</div>}
          {rejected && <div className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700" data-testid="leave-success">Leave rejected.</div>}
          {reassigned && <div className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700" data-testid="leave-success">Request handed to the new approver.</div>}
 
-         <h2 className="mt-8 text-lg font-semibold text-[#16213e]">Waiting for you ({pending.length})</h2>
+         <h2 className="mt-8 text-lg font-semibold text-ink">Waiting for you ({pending.length})</h2>
          {pending.length === 0 && <Card className="mt-3"><p className="text-sm text-slate-500" data-testid="no-pending-leave">Nothing is waiting for your decision.</p></Card>}
          {pending.map((row) => (
             <Card key={row.id} className="mt-3">
             <div data-testid={`approval-${row.id}`}>
                <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                     <p className="font-semibold text-[#16213e]">{row.userName}</p>
+                     <p className="font-semibold text-ink">{row.userName}</p>
                      <p className="text-sm text-slate-600">{row.leaveType} &middot; {rangeText(row)}</p>
                      {row.reason && <p className="mt-2 text-sm text-slate-500" data-testid="approval-reason">Reason: {row.reason}</p>}
                   </div>
@@ -67,12 +67,12 @@ export default async function LeaveApprovalsPage({ searchParams }: { searchParam
 
          {isLeaveAdmin && stuck.length > 0 && (
             <>
-               <h2 className="mt-8 text-lg font-semibold text-[#16213e]">Stuck with an approver who is no longer active ({stuck.length})</h2>
+               <h2 className="mt-8 text-lg font-semibold text-ink">Stuck with an approver who is no longer active ({stuck.length})</h2>
                <p className="text-xs text-slate-500">As a leave administrator you can hand these to a new approver.</p>
                {stuck.map((row) => (
                   <Card key={row.id} className="mt-3">
                      <div data-testid={`stuck-${row.id}`}>
-                        <p className="font-semibold text-[#16213e]">{row.user.fullName}</p>
+                        <p className="font-semibold text-ink">{row.user.fullName}</p>
                         <p className="text-sm text-slate-600">{row.leaveType.name} &middot; {rangeText(row)} &middot; approver: {row.approver?.fullName ?? "none"}</p>
                         {handover(row.id, row.user.id)}
                      </div>
@@ -81,7 +81,7 @@ export default async function LeaveApprovalsPage({ searchParams }: { searchParam
             </>
          )}
 
-         <h2 className="mt-8 text-lg font-semibold text-[#16213e]">Recently decided</h2>
+         <h2 className="mt-8 text-lg font-semibold text-ink">Recently decided</h2>
          <Card className="mt-3 p-0">
             {recent.length === 0 ? <p className="px-5 py-4 text-sm text-slate-500">No decisions yet.</p> : (
                <div className="overflow-x-auto">

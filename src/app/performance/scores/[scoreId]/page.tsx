@@ -49,7 +49,7 @@ export default async function ScoreDetailPage({
    return (
       <div className="mx-auto max-w-4xl px-6 py-8">
          <Link href="/performance/scores" className="text-sm font-medium text-sky-600 hover:text-sky-800">&larr; All scores</Link>
-         <h1 className="mt-3 text-2xl font-bold text-[#16213e]">{score.targetUser.fullName} — {score.reviewPeriod?.label ?? score.isoWeek}</h1>
+         <h1 className="mt-3 text-2xl font-bold text-ink">{score.targetUser.fullName} — {score.reviewPeriod?.label ?? score.isoWeek}</h1>
          <p className="mt-1 text-sm text-slate-500">
             <span data-testid="detail-score">{Math.round(score.averagePercent)}%</span> · {STATUS_LABEL[score.status]} · revision {score.revision}
          </p>
@@ -59,7 +59,7 @@ export default async function ScoreDetailPage({
 
          <Card className="mt-4">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Scoring owner</h2>
-            <p className="mt-1 text-sm text-[#16213e]" data-testid="detail-owner">Scorer: {score.scorer.fullName}</p>
+            <p className="mt-1 text-sm text-ink" data-testid="detail-owner">Scorer: {score.scorer.fullName}</p>
             <p className="text-sm text-slate-500" data-testid="detail-owner-reason">Reason: {reason}</p>
             {score.scoringOwnershipDate && <p className="text-xs text-slate-400">Ownership evaluated as of {score.scoringOwnershipDate.toLocaleDateString()} (end of the review period). This never changes when resources move later.</p>}
             {score.lastOverriddenAt && (
@@ -79,7 +79,7 @@ export default async function ScoreDetailPage({
 
          <form action={overrideScoreAction} className="mt-4 space-y-3">
             <input type="hidden" name="weeklyScoreId" value={score.id} />
-            <h2 className="text-lg font-semibold text-[#16213e]">Ratings and Management override</h2>
+            <h2 className="text-lg font-semibold text-ink">Ratings and Management override</h2>
             {score.scoreItems.map((item, index) => (
                <Card key={item.id}>
                   <p className="text-sm text-slate-800"><span className="mr-1 text-slate-400">{index + 1}.</span>{item.kpiText} <span className="text-xs text-slate-400">({Math.round(item.weight * 10) / 10}%)</span></p>
@@ -87,7 +87,7 @@ export default async function ScoreDetailPage({
                      {OPTIONS.map((option) => (
                         <label key={option}>
                            <input type="radio" name={`kpi-${item.templateItemId}`} value={option} defaultChecked={item.rating === option} className="peer sr-only" />
-                           <span className="inline-flex cursor-pointer items-center rounded-full border border-slate-200 px-3.5 py-1.5 text-sm font-medium text-slate-600 peer-checked:border-transparent peer-checked:bg-gradient-to-r peer-checked:from-[#38bdf8] peer-checked:to-[#14b8a6] peer-checked:text-white">
+                           <span className="inline-flex cursor-pointer items-center rounded-full border border-slate-200 px-3.5 py-1.5 text-sm font-medium text-slate-600 peer-checked:border-transparent peer-checked:bg-primary peer-checked:text-white">
                               {RATING_LABEL[option]}
                            </span>
                         </label>
@@ -109,10 +109,10 @@ export default async function ScoreDetailPage({
             </Card>
          </form>
 
-         <h2 className="mt-8 text-lg font-semibold text-[#16213e]">History</h2>
+         <h2 className="mt-8 text-lg font-semibold text-ink">History</h2>
          <div className="mt-3 space-y-3" data-testid="revision-history">
             <Card>
-               <p className="text-sm font-medium text-[#16213e]">Revision {score.revision} — current</p>
+               <p className="text-sm font-medium text-ink">Revision {score.revision} — current</p>
                <p className="text-xs text-slate-500">{Math.round(score.averagePercent)}% · {STATUS_LABEL[score.status]}</p>
             </Card>
             {[...history].reverse().map((entry, index) => (
@@ -133,7 +133,7 @@ export default async function ScoreDetailPage({
                      </div>
                   ) : (
                      <div>
-                        <p className="text-sm font-medium text-[#16213e]">Earlier submission — revision {entry.revision}</p>
+                        <p className="text-sm font-medium text-ink">Earlier submission — revision {entry.revision}</p>
                         <p className="text-xs text-slate-500">{Math.round(entry.averagePercent ?? 0)}% · {entry.status ? STATUS_LABEL[entry.status] ?? entry.status : ""}{entry.rejectionNote ? ` · Changes requested: ${entry.rejectionNote}` : ""}</p>
                      </div>
                   )}

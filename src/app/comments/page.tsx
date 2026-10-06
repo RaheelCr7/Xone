@@ -39,7 +39,7 @@ export default async function CommentsPage({
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <h1 className="text-3xl font-bold text-[#16213e]">Announcements</h1>
+      <h1 className="text-3xl font-bold text-ink">Announcements</h1>
       <p className="mt-1 text-sm text-slate-500">
         The org-wide wall — post updates, photos, or call out a colleague for appreciation.
       </p>
@@ -87,7 +87,7 @@ export default async function CommentsPage({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <Avatar name={post.author.fullName} size={32} imageUrl={avatarUrl(post.author)} />
-                  <span className="text-sm font-semibold text-[#16213e]">{post.author.fullName}</span>
+                  <span className="text-sm font-semibold text-ink">{post.author.fullName}</span>
                 </div>
                 <span className="text-xs text-slate-400">{post.createdAt.toLocaleString()}</span>
               </div>
@@ -116,7 +116,7 @@ export default async function CommentsPage({
                     type="submit"
                     className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                       hasAppreciated
-                        ? "bg-gradient-to-r from-[#38bdf8] to-[#14b8a6] text-white"
+                        ? "bg-primary text-white"
                         : "border border-slate-200 text-slate-600 hover:bg-slate-50"
                     }`}
                   >

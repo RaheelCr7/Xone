@@ -17,7 +17,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <h1 className="text-3xl font-bold text-[#16213e]">Dashboard</h1>
+      <h1 className="text-3xl font-bold text-ink">Dashboard</h1>
       <p className="mt-1 text-sm text-slate-500">
         Team performance across your scope — filter by manager, spot best and worst performers.
       </p>

@@ -18,8 +18,8 @@ function inline(text: string, keyBase: string): ReactNode[] {
          // Only in-app paths become links; anything else is shown as plain text (no external or script URLs).
          if (link && /^\/(?!\/)[A-Za-z0-9/_\-?=&%.]*$/.test(link[2])) parts.push(<Link key={key} href={link[2]} className="font-medium text-sky-700 underline decoration-sky-300 hover:text-sky-900">{link[1]}</Link>);
          else parts.push(link ? link[1] : token);
-      } else if (token.startsWith("**")) parts.push(<strong key={key} className="font-semibold text-[#16213e]">{token.slice(2, -2)}</strong>);
-      else if (token.startsWith("`")) parts.push(<code key={key} className="rounded bg-white/70 px-1 text-[0.85em]">{token.slice(1, -1)}</code>);
+      } else if (token.startsWith("**")) parts.push(<strong key={key} className="font-semibold text-ink">{token.slice(2, -2)}</strong>);
+      else if (token.startsWith("`")) parts.push(<code key={key} className="rounded bg-surface/70 px-1 text-[0.85em]">{token.slice(1, -1)}</code>);
       else parts.push(<em key={key}>{token.slice(1, -1)}</em>);
       last = match.index + token.length;
    }
@@ -45,7 +45,7 @@ export default function SimpleMarkdown({ text }: { text: string }) {
          i += 2;
          while (i < lines.length && isTableRow(lines[i])) { rows.push(cells(lines[i])); i++; }
          blocks.push(
-            <div key={`t${i}`} className="my-2 overflow-x-auto rounded-lg bg-white">
+            <div key={`t${i}`} className="my-2 overflow-x-auto rounded-lg bg-surface">
                <table className="min-w-full text-left text-xs">
                   <thead className="border-b border-slate-200 text-slate-500"><tr>{header.map((h, c) => <th key={c} className="px-2 py-1.5 font-medium">{inline(h, `th${c}`)}</th>)}</tr></thead>
                   <tbody>{rows.map((row, r) => <tr key={r} className="border-b border-slate-100 last:border-0">{row.map((cell, c) => <td key={c} className="px-2 py-1.5">{inline(cell, `td${r}-${c}`)}</td>)}</tr>)}</tbody>
@@ -56,7 +56,7 @@ export default function SimpleMarkdown({ text }: { text: string }) {
       }
 
       const heading = /^#{1,4}\s+(.*)$/.exec(line);
-      if (heading) { blocks.push(<p key={`h${i}`} className="mt-2 mb-1 font-semibold text-[#16213e]">{inline(heading[1], `h${i}`)}</p>); i++; continue; }
+      if (heading) { blocks.push(<p key={`h${i}`} className="mt-2 mb-1 font-semibold text-ink">{inline(heading[1], `h${i}`)}</p>); i++; continue; }
 
       if (/^\s*([-*•])\s+/.test(line) || /^\s*\d+[.)]\s+/.test(line)) {
          const ordered = /^\s*\d+[.)]\s+/.test(line);

@@ -176,7 +176,7 @@ export default function DashboardClient({
       </div>
 
       <Card className="mt-4">
-        <h2 className="text-sm font-semibold text-[#16213e]">Average score over time</h2>
+        <h2 className="text-sm font-semibold text-ink">Average score over time</h2>
         <div className="mt-3">
           <TrendChart data={weeklyTrend} />
         </div>
@@ -184,13 +184,13 @@ export default function DashboardClient({
 
       <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card>
-          <h2 className="text-sm font-semibold text-[#16213e]">Best performers</h2>
+          <h2 className="text-sm font-semibold text-ink">Best performers</h2>
           <div className="mt-3">
             <PerformersChart items={best} colorFrom="#4ade80" colorTo="#16a34a" />
           </div>
         </Card>
         <Card>
-          <h2 className="text-sm font-semibold text-[#16213e]">Needs attention</h2>
+          <h2 className="text-sm font-semibold text-ink">Needs attention</h2>
           <div className="mt-3">
             <PerformersChart items={worst} colorFrom="#fb7185" colorTo="#e11d48" />
           </div>
@@ -220,7 +220,7 @@ export default function DashboardClient({
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-2.5">
                       <Avatar name={person.fullName} size={28} imageUrl={person.imageUrl} />
-                      <span className="font-medium text-[#16213e]">
+                      <span className="font-medium text-ink">
                         {person.fullName}
                         {person.id === currentUserId && (
                           <span className="ml-1 text-xs font-normal text-slate-400">(you)</span>

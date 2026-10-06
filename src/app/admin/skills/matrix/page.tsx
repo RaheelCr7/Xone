@@ -13,7 +13,7 @@ export default async function SkillsMatrixPage() {
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">Skills Matrix</h1>
+         <h1 className="text-3xl font-bold text-ink">Skills Matrix</h1>
          <p className="mt-1 text-sm text-slate-500">
             Organization-wide skill proficiency overview.
          </p>
@@ -22,7 +22,7 @@ export default async function SkillsMatrixPage() {
             <table className="w-full text-left text-sm">
                <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">
                   <tr>
-                     <th className="sticky left-0 bg-white px-5 py-3">Resource</th>
+                     <th className="sticky left-0 bg-surface px-5 py-3">Resource</th>
                      <th className="px-2 py-3">Role</th>
                      {skills.slice(0, 15).map((skill) => (
                         <th key={skill.id} className="px-2 py-3 text-center" title={skill.name}>
@@ -35,7 +35,7 @@ export default async function SkillsMatrixPage() {
                <tbody>
                   {users.map((u) => (
                      <tr key={u.id} className="border-b border-slate-50 transition-colors last:border-0 hover:bg-slate-50">
-                        <td className="sticky left-0 bg-white px-5 py-3 font-medium text-[#16213e]">{u.fullName}</td>
+                        <td className="sticky left-0 bg-surface px-5 py-3 font-medium text-ink">{u.fullName}</td>
                         <td className="px-2 py-3 text-xs text-slate-500">{u.roleName ?? "—"}</td>
                         {skills.slice(0, 15).map((skill) => {
                            const userSkill = u.skillMap.get(skill.id);

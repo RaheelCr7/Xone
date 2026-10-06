@@ -25,6 +25,8 @@ import {
  * starts on that same instant, linked through predecessorAssignmentId.
  * Boundary rule (existing interval semantics): plannedReleaseDate is the first
  * instant NOT effective, so predecessor [start, E) and successor [E, ...) never overlap.
+ * A partial move (entered share below the current one) also starts a "remainder" successor on the
+ * old project for the share that is left, so the person keeps working there at the difference.
  */
 
 export type RevisionMode = "MOVE" | "TEAM_LEAD_CHANGE";
@@ -47,7 +49,7 @@ export interface RevisionCommand {
    now?: Date;
 }
 
-export type RevisionResult = AssignmentConfirmationResult & { outgoing?: ProjectResourceAssignment };
+export type RevisionResult = AssignmentConfirmationResult & { outgoing?: ProjectResourceAssignment; remainder?: ProjectResourceAssignment };
 
 function iso(date: Date | null | undefined): string | null {
    return date ? date.toISOString() : null;
@@ -89,6 +91,10 @@ export async function reviseAssignment(command: RevisionCommand): Promise<Revisi
       ? command.plannedReleaseDate
       : command.mode === "TEAM_LEAD_CHANGE" ? plan.previousPlannedRelease : null;
 
+   const remainderPercent = command.mode === "MOVE" ? Math.max(0, current.allocationPercentage - allocationPercentage) : 0;
+   const keepsRemainder = remainderPercent > 0
+      && (plan.previousPlannedRelease === null || plan.previousPlannedRelease.getTime() > plan.successorStart.getTime());
+
    await validateAssignmentCommand({
       projectId: command.targetProjectId,
       projectTeamId: owner.projectTeamId,
@@ -107,14 +113,21 @@ export async function reviseAssignment(command: RevisionCommand): Promise<Revisi
    const outgoingAfter = (a: ProjectResourceAssignment) => ({ ...a, plannedReleaseDate: plan.closeAt, status: "RELEASE_SCHEDULED" as const });
    const capacityFor = async (db: { projectResourceAssignment: typeof prisma.projectResourceAssignment }) => {
       const all = await db.projectResourceAssignment.findMany({ where: { userId: current.userId } });
-      return assessIntervalCapacity(all.map((a) => (a.id === current.id ? outgoingAfter(a) : a)), successorInterval);
+      const others = all.map((a) => (a.id === current.id ? outgoingAfter(a) : a));
+      if (keepsRemainder) {
+         others.push({
+            ...current, id: -1, allocationPercentage: remainderPercent, startDate: plan.successorStart,
+            plannedReleaseDate: plan.previousPlannedRelease, actualReleaseDate: null, status: plan.successorStatus,
+         });
+      }
+      return assessIntervalCapacity(others, successorInterval);
    };
 
    const input = JSON.stringify({
       mode: command.mode, assignmentId: current.id, updatedAt: current.updatedAt.toISOString(),
       targetProjectId: command.targetProjectId, teamLeadUserId: owner.teamLeadUserId,
       projectRole, allocationPercentage, effectiveDate: iso(plan.successorStart),
-      plannedReleaseDate: iso(successorPlannedRelease), notes: command.notes ?? null,
+      plannedReleaseDate: iso(successorPlannedRelease), notes: command.notes ?? null, remainderPercent: keepsRemainder ? remainderPercent : 0,
    });
    const approvedMaximum = command.confirmed
       ? approvedAllocationMaximum(command.confirmationToken, { kind: "MOVE", actorId: command.actorId, subjectId: current.id, input })
@@ -125,7 +138,7 @@ export async function reviseAssignment(command: RevisionCommand): Promise<Revisi
       return reconfirmationResult("MOVE", command.actorId, current.id, input, precheck, Boolean(command.confirmed));
    }
 
-   let outcome: { outgoing: ProjectResourceAssignment; successor: ProjectResourceAssignment; maximum: number };
+   let outcome: { outgoing: ProjectResourceAssignment; successor: ProjectResourceAssignment; remainder: ProjectResourceAssignment | null; maximum: number };
    try {
       outcome = await prisma.$transaction(async (tx) => {
          const latest = await tx.projectResourceAssignment.findUnique({ where: { id: current.id } });
@@ -162,6 +175,24 @@ export async function reviseAssignment(command: RevisionCommand): Promise<Revisi
                notes: command.notes ?? null,
             },
          });
+         const remainder = keepsRemainder
+            ? await tx.projectResourceAssignment.create({
+               data: {
+                  projectId: current.projectId,
+                  projectTeamId: current.projectTeamId,
+                  teamLeadUserId: current.teamLeadUserId,
+                  predecessorAssignmentId: current.id,
+                  userId: current.userId,
+                  projectRole: current.projectRole,
+                  allocationPercentage: remainderPercent,
+                  startDate: plan.successorStart,
+                  plannedReleaseDate: plan.previousPlannedRelease,
+                  status: plan.successorStatus,
+                  assignedByUserId: command.actorId,
+                  notes: null,
+               },
+            })
+            : null;
          await writeOperationalAudit(tx, {
             category: "ADMIN",
             actorId: command.actorId,
@@ -178,11 +209,12 @@ export async function reviseAssignment(command: RevisionCommand): Promise<Revisi
                   assignmentId: successor.id, projectId: command.targetProjectId, teamLeadUserId: owner.teamLeadUserId,
                   allocationPercentage, startDate: iso(plan.successorStart), plannedReleaseDate: iso(successorPlannedRelease),
                   outgoingPlannedReleaseDate: iso(plan.closeAt),
+                  ...(remainder ? { remainderAssignmentId: remainder.id, remainderAllocationPercentage: remainder.allocationPercentage } : {}),
                },
                overallocatedTo: capacity.isOverallocated ? capacity.maximumResultingAllocation : undefined,
             }),
          });
-         return { outgoing: { ...current, plannedReleaseDate: plan.closeAt, status: "RELEASE_SCHEDULED" }, successor, maximum: capacity.maximumResultingAllocation };
+         return { outgoing: { ...current, plannedReleaseDate: plan.closeAt, status: "RELEASE_SCHEDULED" }, successor, remainder, maximum: capacity.maximumResultingAllocation };
       }, { isolationLevel: "Serializable" });
    } catch (error) {
       if (error instanceof AllocationReconfirmationError) {
@@ -191,17 +223,18 @@ export async function reviseAssignment(command: RevisionCommand): Promise<Revisi
       throw error;
    }
 
-   const [resource, targetProject, newLead] = await Promise.all([
+   const [resource, targetProject, newLead, oldProject] = await Promise.all([
       prisma.user.findUnique({ where: { id: current.userId }, select: { email: true } }),
       prisma.project.findUnique({ where: { id: command.targetProjectId }, select: { name: true } }),
       prisma.user.findUnique({ where: { id: owner.teamLeadUserId as number }, select: { email: true, fullName: true } }),
+      outcome.remainder ? prisma.project.findUnique({ where: { id: current.projectId }, select: { name: true } }) : Promise.resolve(null),
    ]);
    const when = plan.successorStart.toISOString().slice(0, 10);
    if (command.mode === "MOVE") {
       await notify("RESOURCE_MOVED", {
          userId: current.userId, to: resource?.email,
          subject: `You are moving to ${targetProject?.name ?? "another project"}`,
-         text: `You are scheduled to move to ${targetProject?.name ?? "another project"} on ${when} at ${allocationPercentage}% allocation.`,
+         text: `You are scheduled to move to ${targetProject?.name ?? "another project"} on ${when} at ${allocationPercentage}% allocation.${outcome.remainder ? ` You stay on ${oldProject?.name ?? "your current project"} at ${outcome.remainder.allocationPercentage}%.` : ""}`,
          link: "/resources/my-projects",
          idempotencyKey: `resource-revision:${outcome.successor.id}:resource`,
       });
@@ -222,7 +255,7 @@ export async function reviseAssignment(command: RevisionCommand): Promise<Revisi
       idempotencyKey: `resource-revision:${outcome.successor.id}:teamlead`,
    });
 
-   return { assignment: outcome.successor, outgoing: outcome.outgoing, requiresConfirmation: false };
+   return { assignment: outcome.successor, outgoing: outcome.outgoing, ...(outcome.remainder ? { remainder: outcome.remainder } : {}), requiresConfirmation: false };
 }
 
 export function moveResource(command: Omit<RevisionCommand, "mode">): Promise<RevisionResult> {
@@ -239,28 +272,32 @@ export function changeAssignmentTeamLead(
 }
 
 /**
- * Undoes a scheduled move / Team Lead change that has not started yet: the successor is
- * cancelled (history is kept, not deleted) and the outgoing assignment resumes its previous
- * shape (a Team Lead change hands back the inherited planned release; a move clears it).
+ * Undoes a scheduled move / Team Lead change that has not started yet: every live successor
+ * (the new assignment and, for a partial move, the remainder on the old project) is cancelled
+ * (history is kept, not deleted) and the outgoing assignment resumes its previous shape (a Team
+ * Lead change or a partial move hands back the inherited planned release; a full move clears it).
  */
 export async function cancelScheduledTransfer(assignmentId: number, actorId: number, now: Date = new Date()): Promise<ProjectResourceAssignment> {
    const outgoing = await prisma.projectResourceAssignment.findUnique({
       where: { id: assignmentId },
-      include: { successorAssignments: { where: { status: { not: "CANCELLED" } } } },
+      include: { successorAssignments: { where: { status: { not: "CANCELLED" } }, orderBy: { id: "asc" } } },
    });
    if (!outgoing) throw new ResourceCommandError("Assignment not found.");
-   const successor = outgoing.successorAssignments[0];
-   if (!successor) throw new ResourceCommandError("This assignment has no scheduled move or Team Lead change to cancel.");
-   if (successor.status !== "PLANNED" || successor.startDate.getTime() <= now.getTime()) {
+   const successors = outgoing.successorAssignments;
+   if (successors.length === 0) throw new ResourceCommandError("This assignment has no scheduled move or Team Lead change to cancel.");
+   if (successors.some((s) => s.status !== "PLANNED" || s.startDate.getTime() <= now.getTime())) {
       throw new ResourceCommandError("The change has already started and can no longer be cancelled.");
    }
-   const restoredRelease = successor.projectId === outgoing.projectId ? successor.plannedReleaseDate : null;
+   const staysOnProject = successors.find((s) => s.projectId === outgoing.projectId) ?? null;
+   const restoredRelease = staysOnProject ? staysOnProject.plannedReleaseDate : null;
    return prisma.$transaction(async (tx) => {
-      const cancelled = await tx.projectResourceAssignment.updateMany({
-         where: { id: successor.id, status: "PLANNED", updatedAt: successor.updatedAt },
-         data: { status: "CANCELLED" },
-      });
-      if (cancelled.count !== 1) throw new ResourceCommandError("The scheduled change was modified; reload and try again.");
+      for (const successor of successors) {
+         const cancelled = await tx.projectResourceAssignment.updateMany({
+            where: { id: successor.id, status: "PLANNED", updatedAt: successor.updatedAt },
+            data: { status: "CANCELLED" },
+         });
+         if (cancelled.count !== 1) throw new ResourceCommandError("The scheduled change was modified; reload and try again.");
+      }
       const restored = await tx.projectResourceAssignment.update({
          where: { id: outgoing.id },
          data: {
@@ -273,7 +310,7 @@ export async function cancelScheduledTransfer(assignmentId: number, actorId: num
       await writeOperationalAudit(tx, {
          category: "ADMIN", actorId, action: "RESOURCE_TRANSFER_CANCELLED", targetUserId: outgoing.userId,
          details: JSON.stringify({
-            before: { assignmentId: outgoing.id, plannedReleaseDate: iso(outgoing.plannedReleaseDate), status: outgoing.status, successorAssignmentId: successor.id },
+            before: { assignmentId: outgoing.id, plannedReleaseDate: iso(outgoing.plannedReleaseDate), status: outgoing.status, successorAssignmentIds: successors.map((s) => s.id) },
             after: { assignmentId: outgoing.id, plannedReleaseDate: iso(restoredRelease), status: restored.status, successorStatus: "CANCELLED" },
          }),
       });

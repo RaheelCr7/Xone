@@ -31,7 +31,7 @@ export default async function TeamLead360Page() {
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">My Team</h1>
+         <h1 className="text-3xl font-bold text-ink">My Team</h1>
          <p className="mt-1 text-sm text-slate-500">Team Lead operational workspace.</p>
          {Object.entries(availability).filter(([, result]) => result.status === "UNAVAILABLE").map(([module, result]) => (
             <p key={module} role="status" className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{module}: {result.status === "UNAVAILABLE" ? result.reason : ""}</p>
@@ -48,7 +48,7 @@ export default async function TeamLead360Page() {
          <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-5">
             <Card>
                <p className="text-sm font-medium text-slate-500">Reviews to score{scoringPeriod ? ` (${scoringPeriod})` : ""}</p>
-               <p className="mt-1 text-xl font-bold text-[#16213e]" data-testid="tl360-scoring-due">{scoringDue === null ? "—" : <Link href="/team" className="text-sky-700">{scoringDue}</Link>}</p>
+               <p className="mt-1 text-xl font-bold text-ink" data-testid="tl360-scoring-due">{scoringDue === null ? "—" : <Link href="/team" className="text-sky-700">{scoringDue}</Link>}</p>
             </Card>
             <Card>
                <p className="text-sm font-medium text-slate-500">Upcoming Releases</p>
@@ -64,13 +64,13 @@ export default async function TeamLead360Page() {
             </Card>
             <Card>
                <p className="text-sm font-medium text-slate-500">Team KPI Avg</p>
-               <p className="mt-1 text-xl font-bold text-[#16213e]">{availability.performance.status === "UNAVAILABLE" ? "Unavailable" : summary.teamKpiAverage === null ? "—" : `${summary.teamKpiAverage}%`}</p>
+               <p className="mt-1 text-xl font-bold text-ink">{availability.performance.status === "UNAVAILABLE" ? "Unavailable" : summary.teamKpiAverage === null ? "—" : `${summary.teamKpiAverage}%`}</p>
             </Card>
          </div>
 
          {attentionItems.length > 0 && (
             <div className="mt-6">
-               <h2 className="text-lg font-semibold text-[#16213e]">Attention Required</h2>
+               <h2 className="text-lg font-semibold text-ink">Attention Required</h2>
                <div className="mt-3 space-y-2">
                   {attentionItems.map((item, i) => (
                      <div key={i} className={`rounded-xl px-4 py-3 ${
@@ -107,7 +107,7 @@ export default async function TeamLead360Page() {
          </div>
 
          <Card className="mt-6 hidden overflow-x-auto p-0 md:block">
-            <h2 className="px-5 pt-4 text-sm font-semibold text-[#16213e]">Team Members</h2>
+            <h2 className="px-5 pt-4 text-sm font-semibold text-ink">Team Members</h2>
             <table className="w-full text-left text-sm">
                <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">
                   <tr>

@@ -34,7 +34,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <h1 className="text-3xl font-bold text-[#16213e]">My scoring work</h1>
+      <h1 className="text-3xl font-bold text-ink">My scoring work</h1>
       <p className="mt-1 text-sm text-slate-500">
         {reviewPeriod.label} — people whose score you own this period: the responsible Team Lead for someone on one project, the Head of Delivery for someone shared across projects.
       </p>
@@ -63,7 +63,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-2.5">
                       <Avatar name={report.fullName} size={28} />
-                      <span className="font-medium text-[#16213e]">{report.fullName}</span>
+                      <span className="font-medium text-ink">{report.fullName}</span>
                     </div>
                   </td>
                   <td className="px-5 py-3 text-slate-500" data-testid="scoring-reason">{report.reason}</td>

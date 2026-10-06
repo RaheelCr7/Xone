@@ -1,4 +1,5 @@
 import { requireUser, hasCapability } from "@/lib/auth";
+import ResourceWorkspace from "@/components/screen/ResourceWorkspace";
 import { getAllSkills, SKILL_CATEGORY_LABEL } from "@/lib/resourceSkills";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
@@ -32,9 +33,10 @@ export default async function SkillsPage({
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
+         <ResourceWorkspace user={user} active="skills" />
          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-               <h1 className="text-3xl font-bold text-[#16213e]">Skills Catalog</h1>
+               <h1 className="text-3xl font-bold text-ink">Skills Catalog</h1>
                <p className="mt-1 text-sm text-slate-500">
                   Manage the organization&apos;s skill master data.
                </p>
@@ -48,7 +50,7 @@ export default async function SkillsPage({
          {/* Create skill form */}
          {canManage && (
             <Card className="mt-6">
-               <p className="text-sm font-semibold text-[#16213e]">Add skill</p>
+               <p className="text-sm font-semibold text-ink">Add skill</p>
                <form action={createSkillAction} className="mt-2 flex flex-wrap items-end gap-3">
                   <label className="block">
                      <span className="text-xs text-slate-500">Code</span>
@@ -89,7 +91,7 @@ export default async function SkillsPage({
                   {skills.map((skill) => (
                      <tr key={skill.id} className="border-b border-slate-50 transition-colors last:border-0 hover:bg-slate-50">
                         <td className="px-5 py-3 font-mono text-xs text-slate-500">{skill.code}</td>
-                        <td className="px-5 py-3 font-medium text-[#16213e]">{skill.name}</td>
+                        <td className="px-5 py-3 font-medium text-ink">{skill.name}</td>
                         <td className="px-5 py-3">
                            <Badge variant={CATEGORY_VARIANT[skill.category] ?? "neutral"}>
                               {SKILL_CATEGORY_LABEL[skill.category]}

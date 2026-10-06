@@ -46,7 +46,7 @@ export default async function WorkforcePerformancePage({
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">Workforce Analytics</h1>
+         <h1 className="text-3xl font-bold text-ink">Workforce Analytics</h1>
          <p className="mt-1 text-sm text-slate-500">Cross-module analysis of workforce allocation and performance.</p>
          {Object.entries(availability).filter(([, result]) => result.status === "UNAVAILABLE").map(([module, result]) => (
             <p key={module} role="status" className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{module}: {result.status === "UNAVAILABLE" ? result.reason : ""}</p>
@@ -96,7 +96,7 @@ export default async function WorkforcePerformancePage({
 
          {/* Results Table */}
          <Card className="mt-6 overflow-x-auto p-0">
-            <h2 className="px-5 pt-4 text-sm font-semibold text-[#16213e]">Results</h2>
+            <h2 className="px-5 pt-4 text-sm font-semibold text-ink">Results</h2>
             <table className="w-full text-left text-sm">
                <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">
                   <tr>
@@ -145,7 +145,7 @@ export default async function WorkforcePerformancePage({
          {/* Department Breakdown */}
          {departmentBreakdown.length > 0 && (
             <Card className="mt-6 overflow-x-auto p-0">
-               <h2 className="px-5 pt-4 text-sm font-semibold text-[#16213e]">Department Breakdown</h2>
+               <h2 className="px-5 pt-4 text-sm font-semibold text-ink">Department Breakdown</h2>
                <table className="w-full text-left text-sm">
                   <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">
                      <tr>
@@ -159,7 +159,7 @@ export default async function WorkforcePerformancePage({
                   <tbody>
                      {departmentBreakdown.map((dept) => (
                         <tr key={dept.departmentName} className="border-b border-slate-50 last:border-0 hover:bg-slate-50">
-                           <td className="px-5 py-3 font-medium text-[#16213e]">{dept.departmentName}</td>
+                           <td className="px-5 py-3 font-medium text-ink">{dept.departmentName}</td>
                            <td className="px-5 py-3 text-center">{dept.resources}</td>
                            <td className="px-5 py-3 text-center">{dept.avgAllocation}%</td>
                            <td className="px-5 py-3 text-center">{dept.availableCapacity}%</td>

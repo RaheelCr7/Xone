@@ -25,10 +25,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
    return (
       <div className="mx-auto max-w-3xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">Search</h1>
+         <h1 className="text-3xl font-bold text-ink">Search</h1>
          <form action="/search" className="mt-4 flex gap-2">
             <input name="q" defaultValue={query} autoFocus placeholder="People, projects, requests…" className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-400 focus:outline-none" data-testid="search-input" />
-            <button type="submit" className="rounded-xl bg-[#16213e] px-4 py-2 text-sm font-medium text-white">Search</button>
+            <button type="submit" className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-white">Search</button>
          </form>
          <p className="mt-1 text-xs text-slate-400">Results only include things you are allowed to open.</p>
          {query.length < 2 && <p className="mt-6 text-sm text-slate-500" data-testid="search-hint">Type at least two letters of a name, project or request number.</p>}

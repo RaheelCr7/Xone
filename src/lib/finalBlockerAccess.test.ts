@@ -15,6 +15,7 @@ vi.mock("@/lib/auth", () => ({
    hasCapability: vi.fn((user: { isSuperAdmin?: boolean; adminRole?: Record<string, boolean> }, key: string) =>
       user.isSuperAdmin === true || user.adminRole?.[key] === true),
 }));
+vi.mock("@/components/screen/ResourceWorkspace", () => ({ default: () => null }));
 vi.mock("@/lib/hierarchy", () => ({ hasActiveDirectReports: vi.fn(async () => false), isSelfOrDescendant: vi.fn(async () => false) }));
 vi.mock("@/lib/email", () => ({ notify: vi.fn(async () => undefined) }));
 vi.mock("next/navigation", () => ({

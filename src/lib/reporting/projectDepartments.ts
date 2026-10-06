@@ -90,3 +90,47 @@ export async function listProjectDepartments(projectId: number): Promise<Project
       hodId: row.department.hodId, hodName: row.department.hod?.fullName ?? null,
    }));
 }
+
+export interface ProjectDepartmentHeadRow extends ProjectDepartmentRow {
+   peopleOnProject: number;
+}
+
+/** Departments that matter to this project: each person's home department (leadership + current assignees) plus any explicitly linked department. */
+export async function getProjectDepartmentHeads(projectId: number): Promise<ProjectDepartmentHeadRow[]> {
+   const project = await prisma.project.findUnique({
+      where: { id: projectId },
+      select: {
+         developmentManagerUserId: true, projectManagerUserId: true, hopUserId: true,
+         teams: { where: { active: true }, select: { teamLeadUserId: true } },
+         assignments: { where: { status: { in: ["PLANNED", "ACTIVE", "RELEASE_SCHEDULED"] } }, select: { userId: true } },
+      },
+   });
+   if (!project) return [];
+
+   const personIds = new Set<number>();
+   for (const id of [project.developmentManagerUserId, project.projectManagerUserId, project.hopUserId]) if (id != null) personIds.add(id);
+   for (const team of project.teams) if (team.teamLeadUserId != null) personIds.add(team.teamLeadUserId);
+   for (const assignment of project.assignments) personIds.add(assignment.userId);
+
+   const [people, linked] = await Promise.all([
+      prisma.user.findMany({ where: { id: { in: [...personIds] }, departmentId: { not: null } }, select: { departmentId: true } }),
+      listProjectDepartments(projectId),
+   ]);
+
+   const counts = new Map<number, number>();
+   for (const person of people) counts.set(person.departmentId!, (counts.get(person.departmentId!) ?? 0) + 1);
+
+   const departmentIds = new Set<number>([...counts.keys(), ...linked.map((row) => row.departmentId)]);
+   if (departmentIds.size === 0) return [];
+
+   const departments = await prisma.department.findMany({
+      where: { id: { in: [...departmentIds] }, active: true },
+      select: { id: true, name: true, kind: true, hodId: true, hod: { select: { fullName: true } } },
+      orderBy: { name: "asc" },
+   });
+   return departments.map((department) => ({
+      id: department.id, departmentId: department.id, name: department.name, kind: department.kind,
+      hodId: department.hodId, hodName: department.hod?.fullName ?? null,
+      peopleOnProject: counts.get(department.id) ?? 0,
+   }));
+}

@@ -57,7 +57,7 @@ describe("P3C persona navigation", () => {
 
    it("gives a performance manager reviews, templates, calibration, and analytics", async () => {
       const paths = await links(user({ canViewPerformanceSummary: true, canManagePerformance: true, canManageStaffRoles: true }));
-      for (const route of ["/analytics", "/approvals", "/admin/roles", "/performance/calibration", "/attention"]) expect(paths.has(route)).toBe(true);
+      for (const route of ["/analytics", "/approvals", "/admin/roles", "/admin/kpis", "/performance/calibration", "/attention"]) expect(paths.has(route)).toBe(true);
    });
 
    it("gives management the guarded 360 and cross-module routes", async () => {

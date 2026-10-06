@@ -33,8 +33,8 @@ export default function Toggle({
           className="peer sr-only"
           {...valueProps}
         />
-        <span className="absolute inset-0 rounded-full bg-slate-200 transition-colors duration-200 ease-out peer-checked:bg-gradient-to-r peer-checked:from-[#38bdf8] peer-checked:to-[#14b8a6]" />
-        <span className="pointer-events-none absolute left-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out peer-checked:translate-x-5" />
+        <span className="absolute inset-0 rounded-full bg-slate-200 transition-colors duration-200 ease-out peer-checked:bg-primary" />
+        <span className="pointer-events-none absolute left-0.5 h-5 w-5 rounded-full bg-surface shadow-sm transition-transform duration-200 ease-out peer-checked:translate-x-5" />
       </span>
       {label && <span className="text-xs text-slate-500">{label}</span>}
     </label>

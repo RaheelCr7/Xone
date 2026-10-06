@@ -152,7 +152,7 @@ export async function getProjectViewForActor(actor: UserWithRole, projectId: num
          user: { select: { id: true, fullName: true, role: { select: { name: true } } } },
          teamLead: { select: { id: true, fullName: true } },
          projectTeam: { select: { teamLead: { select: { id: true, fullName: true } } } },
-         successorAssignments: { select: { projectId: true, startDate: true } },
+         successorAssignments: { orderBy: { id: "asc" }, select: { projectId: true, startDate: true } },
       },
       orderBy: [{ startDate: "desc" }],
    });

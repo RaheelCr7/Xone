@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Avatar from "@/components/ui/Avatar";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default function NavUserMenu({
   fullName,
@@ -37,7 +38,7 @@ export default function NavUserMenu({
       >
         <Avatar name={fullName} imageUrl={imageUrl} />
         <div className="hidden text-right leading-tight lg:block">
-          <p className="text-sm font-semibold text-[#16213e]">{fullName}</p>
+          <p className="text-sm font-semibold text-ink">{fullName}</p>
           <p className="text-xs text-slate-400">{roleLabel}</p>
         </div>
         <svg
@@ -54,9 +55,9 @@ export default function NavUserMenu({
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-30 mt-2 w-56 rounded-2xl bg-white p-2 shadow-[0_8px_32px_rgba(15,23,42,0.16)]">
+        <div className="absolute right-0 top-full z-30 mt-2 w-56 rounded-2xl bg-surface p-2 shadow-[0_8px_32px_rgba(15,23,42,0.16)]">
           <div className="px-3 py-2 lg:hidden">
-            <p className="text-sm font-semibold text-[#16213e]">{fullName}</p>
+            <p className="text-sm font-semibold text-ink">{fullName}</p>
             <p className="text-xs text-slate-400">{roleLabel}</p>
           </div>
           <Link
@@ -66,6 +67,10 @@ export default function NavUserMenu({
           >
             Personal details
           </Link>
+          <div className="px-3 pb-2 pt-1">
+            <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Appearance</p>
+            <ThemeToggle />
+          </div>
           <form action={logoutAction}>
             <button
               type="submit"

@@ -48,7 +48,7 @@ export default async function TeamLeavePage({ searchParams }: { searchParams: Pr
    const sel = "mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm";
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">Team leave</h1>
+         <h1 className="text-3xl font-bold text-ink">Team leave</h1>
          <p className="mt-1 text-sm text-slate-500">
             {calendar?.orgWide ? "Organization-wide leave." : "Leave for people you lead or manage, and requests routed to you."} Reasons are private to the requester and approver.
          </p>
@@ -76,13 +76,13 @@ export default async function TeamLeavePage({ searchParams }: { searchParams: Pr
          {error && <div role="alert" className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
 
          <div className="mt-4 flex flex-wrap items-center gap-2 text-sm" data-testid="leave-view-toggle">
-            <a href="/leave/team" className={`rounded-full px-3 py-1 ${view === "list" ? "bg-[#16213e] text-white" : "bg-slate-100 text-slate-600"}`}>List</a>
-            <a href="/leave/team?view=month" className={`rounded-full px-3 py-1 ${view === "month" ? "bg-[#16213e] text-white" : "bg-slate-100 text-slate-600"}`}>Month</a>
+            <a href="/leave/team" className={`rounded-full px-3 py-1 ${view === "list" ? "bg-primary text-white" : "bg-slate-100 text-slate-600"}`}>List</a>
+            <a href="/leave/team?view=month" className={`rounded-full px-3 py-1 ${view === "month" ? "bg-primary text-white" : "bg-slate-100 text-slate-600"}`}>Month</a>
             <a href={`/leave/team/export?${new URLSearchParams(Object.entries({ from, to, ...(q.projectId ? { projectId: q.projectId } : {}), ...(q.departmentId ? { departmentId: q.departmentId } : {}), ...(q.leaveTypeId ? { leaveTypeId: q.leaveTypeId } : {}), ...(q.status ? { status: q.status } : {}) })).toString()}`} className="ml-auto rounded-full bg-slate-100 px-3 py-1 text-slate-600 hover:bg-slate-200" data-testid="export-leave">Export CSV</a>
             {view === "month" && (
                <span className="ml-2 flex items-center gap-2">
                   <a href={`/leave/team?view=month&month=${formatCalendarDay(new Date(Date.UTC(monthYear, monthNumber - 2, 1))).slice(0, 7)}`} className="text-sky-700">&larr;</a>
-                  <strong className="text-[#16213e]" data-testid="leave-month-label">{monthStart.toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}</strong>
+                  <strong className="text-ink" data-testid="leave-month-label">{monthStart.toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}</strong>
                   <a href={`/leave/team?view=month&month=${formatCalendarDay(new Date(Date.UTC(monthYear, monthNumber, 1))).slice(0, 7)}`} className="text-sky-700">&rarr;</a>
                </span>
             )}
@@ -103,7 +103,7 @@ export default async function TeamLeavePage({ searchParams }: { searchParams: Pr
                      const list = [...people.values()];
                      const isToday = day.getTime() === today.getTime();
                      return (
-                        <div key={i} className={`min-h-[5rem] bg-white px-2 py-1.5 ${isToday ? "ring-2 ring-inset ring-sky-300" : ""}`} data-testid={`leave-day-${formatCalendarDay(day)}`}>
+                        <div key={i} className={`min-h-[5rem] bg-surface px-2 py-1.5 ${isToday ? "ring-2 ring-inset ring-sky-300" : ""}`} data-testid={`leave-day-${formatCalendarDay(day)}`}>
                            <div className="text-slate-400">{i + 1}</div>
                            {list.slice(0, 3).map((person) => <div key={person.name} className={`mt-0.5 truncate rounded px-1 ${person.status === "APPROVED" ? "bg-sky-100 text-sky-800" : "bg-amber-50 text-amber-700"}`} title={`${person.name} (${person.status.toLowerCase()})`}>{person.name}</div>)}
                            {list.length > 3 && <div className="mt-0.5 text-slate-400">+{list.length - 3} more</div>}
@@ -127,7 +127,7 @@ export default async function TeamLeavePage({ searchParams }: { searchParams: Pr
                            <tbody>
                               {calendar.rows.map((row) => (
                                  <tr key={row.id} className="border-b border-slate-50 last:border-0">
-                                    <td className="px-5 py-3 font-medium text-[#16213e]">{row.userName}</td>
+                                    <td className="px-5 py-3 font-medium text-ink">{row.userName}</td>
                                     <td className="px-5 py-3">{rangeText(row)}</td>
                                     <td className="px-5 py-3 text-slate-600">{row.leaveType}</td>
                                     <td className="px-5 py-3"><LeaveStatusBadge status={row.status} /></td>

@@ -4,11 +4,15 @@ import { prisma } from "@/lib/prisma";
 import { logoutAction } from "@/app/actions";
 import { ADMIN_TABS } from "@/lib/adminNav";
 import SidebarShell, { type SidebarGroup } from "@/components/SidebarShell";
+import { accountLabel } from "@/lib/accountLabel";
+import { visibleWorkspaceTabs, type WorkspaceTabKey } from "@/lib/resourceWorkspace";
 
 const ADMIN_ICONS: Record<string, string> = {
    "/admin/users": "team",
+   "/admin/units": "building",
    "/admin/departments": "building",
    "/admin/roles": "sliders",
+   "/admin/kpis": "analytics",
    "/admin/admin-roles": "admin",
    "/admin/projects": "project",
    "/admin/resource-demand": "demand",
@@ -21,6 +25,18 @@ const ADMIN_ICONS: Record<string, string> = {
    "/admin/project-readiness": "approvals",
    "/admin/settings": "cog",
    "/admin/audit-log": "clock",
+};
+
+const WORKSPACE_ICONS: Record<WorkspaceTabKey, string> = {
+   overview: "dashboard",
+   cockpit: "building",
+   allocation: "allocation",
+   timeline: "calendar",
+   bench: "bench",
+   requests: "requests",
+   demand: "demand",
+   forecast: "forecast",
+   skills: "skills",
 };
 
 export default async function Nav({ children }: { children: ReactNode }) {
@@ -59,14 +75,13 @@ export default async function Nav({ children }: { children: ReactNode }) {
 
   const groups: SidebarGroup[] = [];
   const canViewResources = hasCapability(user, "canViewResources");
-  const canViewBench = hasCapability(user, "canViewBench");
   const canCreateRequest = hasCapability(user, "canCreateRequest");
   const adminTabs = ADMIN_TABS.filter((tab) => tab.capabilities.some((c) => hasCapability(user, c)));
   const toItem = (tab: (typeof ADMIN_TABS)[number]) => ({ href: tab.href, label: tab.label, icon: ADMIN_ICONS[tab.href] ?? "admin" });
   // Resource-planning pages live under "Resources"; everything else stays under "Administration".
   const RESOURCE_TAB_HREFS = ["/admin/resource-management", "/admin/resource-demand", "/admin/resource-forecast", "/admin/skills"];
 
-  groups.push({ label: "Home", items: [
+  groups.push({ label: "Home", icon: "dashboard", items: [
     { href: "/home", label: "Home", icon: "dashboard" },
     { href: "/attention", label: "Attention", icon: "clock" },
   ] });
@@ -78,7 +93,7 @@ export default async function Nav({ children }: { children: ReactNode }) {
     { href: `/performance/360/${user.id}`, label: "My Performance", icon: "scorecard" },
     { href: "/leave", label: "My Leave", icon: "calendar" },
   ];
-  groups.push({ label: "My Work", items: myWork });
+  groups.push({ label: "My Work", icon: "project", items: myWork });
 
   const team: SidebarGroup["items"] = [];
   if (pendingLeaveApprovals > 0) team.push({ href: "/leave/approvals", label: "Leave Approvals", icon: "approvals", badge: pendingLeaveApprovals });
@@ -89,31 +104,29 @@ export default async function Nav({ children }: { children: ReactNode }) {
     team.push({ href: "/approvals", label: "Reviews & approvals", icon: "approvals", badge: pendingApprovalCount ?? undefined });
   }
   if (canViewResources || canCreateRequest) team.push({ href: "/team/360", label: "Team Lead 360", icon: "team" });
-  groups.push({ label: "Team", items: team });
+  groups.push({ label: "Team", icon: "team", items: team });
 
-  const resourceItems: SidebarGroup["items"] = [];
-  adminTabs.filter((tab) => tab.href === "/admin/resource-management").forEach((tab) => resourceItems.push(toItem(tab)));
-  if (canViewResources) resourceItems.push({ href: "/resources", label: "Allocation Board", icon: "allocation" });
-  if (canViewResources) resourceItems.push({ href: "/resources/timeline", label: "Timeline", icon: "calendar" });
-  if (canViewBench) resourceItems.push({ href: "/resources/bench", label: "Bench", icon: "bench" });
-  if (canCreateRequest) resourceItems.push({ href: "/resources/requests", label: "Resource requests", icon: "requests" });
-  // Upcoming Releases: disabled per owner request 2026-09-28 (not needed for now). Page and data
-  // stay intact, just no nav entry point; re-enable by restoring this line.
-  adminTabs.filter((tab) => RESOURCE_TAB_HREFS.includes(tab.href) && tab.href !== "/admin/resource-management").forEach((tab) => resourceItems.push(toItem(tab)));
-  if (resourceItems.length > 0) groups.push({ label: "Resources", items: resourceItems });
+  const workspaceTabs = visibleWorkspaceTabs((capability) => hasCapability(user, capability));
+  if (workspaceTabs.length > 0) {
+    groups.push({
+      label: "Resources",
+      icon: "allocation",
+      items: workspaceTabs.map((tab) => ({ href: tab.href, label: tab.label, icon: WORKSPACE_ICONS[tab.key], exact: tab.key === "allocation", carry: tab.filters ? (tab.departments ? ["unit", "department"] : ["unit"]) : undefined })),
+    });
+  }
 
   const performanceItems: SidebarGroup["items"] = [];
   if (hasTeamDashboard) performanceItems.push({ href: "/dashboard", label: "Dashboard", icon: "dashboard" });
   performanceItems.push({ href: "/reports", label: "Reports", icon: "reports" });
   if (hasCapability(user, "canManagePerformance")) performanceItems.push({ href: "/performance/scores", label: "All scores", icon: "reports" });
   if (hasCapability(user, "canManagePerformance")) performanceItems.push({ href: "/performance/calibration", label: "Calibration", icon: "analytics" });
-  groups.push({ label: "Performance", items: performanceItems });
+  groups.push({ label: "Performance", icon: "scorecard", items: performanceItems });
 
   const insightItems: SidebarGroup["items"] = [];
   if (hasCapability(user, "canManagePerformance") && (hasCapability(user, "canViewForecast") || hasCapability(user, "canViewCapacity"))) insightItems.push({ href: "/admin/management-360", label: "Management 360", icon: "dashboard" });
   if (isSuperAdmin(user) || hasCapability(user, "canViewPerformanceSummary")) insightItems.push({ href: "/analytics", label: "Analytics", icon: "analytics" });
   if (hasCapability(user, "canViewPerformanceSummary") && (hasCapability(user, "canViewResources") || hasCapability(user, "canViewForecast"))) insightItems.push({ href: "/analytics/workforce-performance", label: "Workforce Analytics", icon: "analytics" });
-  if (insightItems.length > 0) groups.push({ label: "Insights", items: insightItems });
+  if (insightItems.length > 0) groups.push({ label: "Insights", icon: "analytics", items: insightItems });
 
   const orgItems: SidebarGroup["items"] = [{ href: "/comments", label: "Announcements", icon: "announcements" }];
   if (user.role) {
@@ -124,16 +137,16 @@ export default async function Nav({ children }: { children: ReactNode }) {
       badge: concernsNeedingAttention !== null && concernsNeedingAttention > 0 ? concernsNeedingAttention : undefined,
     });
   }
-  groups.push({ label: "Organization", items: orgItems });
+  groups.push({ label: "Organization", icon: "announcements", items: orgItems });
 
   const administration = adminTabs.filter((tab) => !RESOURCE_TAB_HREFS.includes(tab.href));
-  if (administration.length > 0) groups.push({ label: "Administration", items: administration.map(toItem) });
+  if (administration.length > 0) groups.push({ label: "Administration", icon: "cog", items: administration.map(toItem) });
 
   return (
     <SidebarShell
       groups={groups}
       fullName={user.fullName}
-      roleLabel={user.role?.name ?? "Super Admin"}
+      roleLabel={accountLabel(user)}
       imageUrl={imageUrl}
       notifications={notifications}
       unreadCount={unreadNotificationCount}

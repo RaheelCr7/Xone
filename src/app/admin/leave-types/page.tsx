@@ -13,13 +13,13 @@ export default async function LeaveTypesPage({ searchParams }: { searchParams: P
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">Leave types</h1>
+         <h1 className="text-3xl font-bold text-ink">Leave types</h1>
          <p className="mt-1 text-sm text-slate-500">Deactivating a type hides it from new requests; existing requests keep it.</p>
          {error && <div role="alert" className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700" data-testid="leave-error">{error}</div>}
          {(created || updated) && <div className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700" data-testid="leave-success">Saved.</div>}
 
          <Card className="mt-6">
-            <h2 className="text-lg font-semibold text-[#16213e]">Add a leave type</h2>
+            <h2 className="text-lg font-semibold text-ink">Add a leave type</h2>
             <form action={createLeaveTypeAction} className="mt-3 grid gap-3 sm:grid-cols-6">
                <label className="text-sm text-slate-600">Code<input name="code" required className={input} placeholder="STUDY" /></label>
                <label className="text-sm text-slate-600 sm:col-span-2">Name<input name="name" required className={input} /></label>
@@ -37,7 +37,7 @@ export default async function LeaveTypesPage({ searchParams }: { searchParams: P
                   <tbody>
                      {types.map((type) => (
                         <tr key={type.id} className="border-b border-slate-50 align-top last:border-0">
-                           <td className="px-5 py-3"><span className="font-mono text-xs text-slate-400">{type.code}</span><div className="font-medium text-[#16213e]">{type.name}</div>{!type.paid && <Badge variant="neutral">Unpaid</Badge>}</td>
+                           <td className="px-5 py-3"><span className="font-mono text-xs text-slate-400">{type.code}</span><div className="font-medium text-ink">{type.name}</div>{!type.paid && <Badge variant="neutral">Unpaid</Badge>}</td>
                            <td className="px-5 py-3 text-slate-500">{type._count.requests}</td>
                            <td className="px-5 py-3"><Badge variant={type.active ? "success" : "neutral"}>{type.active ? "Active" : "Inactive"}</Badge></td>
                            <td className="px-5 py-3">

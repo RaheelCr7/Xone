@@ -84,7 +84,7 @@ export default async function AuditLogPage({
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <h1 className="text-3xl font-bold text-[#16213e]">Audit log</h1>
+      <h1 className="text-3xl font-bold text-ink">Audit log</h1>
       <p className="mt-1 text-sm text-slate-500">{activeTab.description}</p>
 
       <div className="mt-6 flex gap-2">
@@ -94,7 +94,7 @@ export default async function AuditLogPage({
             href={`/admin/audit-log?tab=${t.category.toLowerCase()}`}
             className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
               t.category === category
-                ? "bg-[#16213e] text-white"
+                ? "bg-primary text-white"
                 : "bg-slate-100 text-slate-600 hover:bg-slate-200"
             }`}
           >

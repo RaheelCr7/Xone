@@ -32,7 +32,7 @@ export default async function ProjectViewPage({ params }: { params: Promise<{ pr
          <Link href="/resources/my-projects" className="text-sm font-medium text-sky-600 hover:text-sky-800">&larr; My projects</Link>
          <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
             <div>
-               <h1 className="text-3xl font-bold text-[#16213e]">{project.name}</h1>
+               <h1 className="text-3xl font-bold text-ink">{project.name}</h1>
                <p className="mt-1 text-sm text-slate-500"><span className="font-mono">{project.projectCode}</span>{project.clientName && <span> &middot; {project.clientName}</span>}</p>
             </div>
             <Badge variant={project.status === "ACTIVE" ? "success" : "neutral"}>{project.status}</Badge>
@@ -48,12 +48,12 @@ export default async function ProjectViewPage({ params }: { params: Promise<{ pr
          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
             <Card>
                <p className="text-sm font-medium text-slate-500">Development Manager</p>
-               <p className="mt-1 text-sm font-semibold text-[#16213e]" data-testid="view-dm">{view.developmentManager?.fullName ?? "—"}</p>
+               <p className="mt-1 text-sm font-semibold text-ink" data-testid="view-dm">{view.developmentManager?.fullName ?? "—"}</p>
             </Card>
             {!scope.selfOnly && (
                <Card>
                   <p className="text-sm font-medium text-slate-500">Team Leads</p>
-                  <ul className="mt-1 text-sm font-semibold text-[#16213e]" data-testid="view-team-leads">
+                  <ul className="mt-1 text-sm font-semibold text-ink" data-testid="view-team-leads">
                      {view.teamLeads.map((lead) => <li key={lead.teamId}>{lead.fullName}</li>)}
                      {view.teamLeads.length === 0 && <li className="font-normal text-slate-400">None</li>}
                   </ul>
@@ -61,7 +61,7 @@ export default async function ProjectViewPage({ params }: { params: Promise<{ pr
             )}
          </div>
 
-         <h2 className="mt-6 text-lg font-semibold text-[#16213e]">{heading}</h2>
+         <h2 className="mt-6 text-lg font-semibold text-ink">{heading}</h2>
          <Card className="mt-3 overflow-x-auto p-0">
             <table className="w-full text-left text-sm">
                <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">
@@ -82,7 +82,7 @@ export default async function ProjectViewPage({ params }: { params: Promise<{ pr
                         <td className="px-5 py-3">
                            <div className="flex items-center gap-2">
                               <Avatar name={a.fullName} size={24} />
-                              <span className="font-medium text-[#16213e]">{a.fullName}</span>
+                              <span className="font-medium text-ink">{a.fullName}</span>
                               {a.isShared && <Badge variant="warning">Shared</Badge>}
                               {a.isFuture && <Badge variant="neutral">Future</Badge>}
                               {a.status === "RELEASE_SCHEDULED" && <Badge variant="warning">Release scheduled</Badge>}
@@ -90,7 +90,7 @@ export default async function ProjectViewPage({ params }: { params: Promise<{ pr
                         </td>
                         <td className="px-5 py-3 text-slate-600">{a.teamLeadName ?? "—"}</td>
                         <td className="px-5 py-3 text-slate-500">{a.projectRole ?? "—"}</td>
-                        <td className="px-5 py-3 text-center font-medium text-[#16213e]">{a.allocationPercentage}%</td>
+                        <td className="px-5 py-3 text-center font-medium text-ink">{a.allocationPercentage}%</td>
                         <td className="px-5 py-3 text-slate-500">{a.startDate.toLocaleDateString()}</td>
                         <td className="px-5 py-3 text-slate-500">{a.plannedReleaseDate ? a.plannedReleaseDate.toLocaleDateString() : "—"}</td>
                         <td className="px-5 py-3"><Badge variant={a.status === "ACTIVE" ? "success" : "neutral"}>{STATUS_LABEL[a.status] ?? a.status}</Badge></td>

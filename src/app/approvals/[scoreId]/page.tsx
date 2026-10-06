@@ -42,7 +42,7 @@ export default async function ApprovalDetailPage({
       <div className="flex items-center gap-3">
         <Avatar name={score.targetUser.fullName} size={40} imageUrl={avatarUrl(score.targetUser)} />
         <div>
-          <h1 className="text-2xl font-bold text-[#16213e]">
+          <h1 className="text-2xl font-bold text-ink">
             {score.targetUser.fullName} — {scorePeriodLabel(score)}
           </h1>
           <p className="text-sm text-slate-500">
@@ -68,7 +68,7 @@ export default async function ApprovalDetailPage({
               <span className="mr-1 text-slate-400">{index + 1}.</span>
               {item.kpiText}
             </span>
-            <span className="font-medium text-[#16213e]">{RATING_LABEL[item.rating]}</span>
+            <span className="font-medium text-ink">{RATING_LABEL[item.rating]}</span>
           </Card>
         ))}
       </div>

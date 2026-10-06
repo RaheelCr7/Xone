@@ -61,7 +61,7 @@ export default function DonutChart({
         </ResponsiveContainer>
         {(centerLabel || centerValue) && (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-            {centerValue && <span className="text-xl font-bold text-[#16213e]">{centerValue}</span>}
+            {centerValue && <span className="text-xl font-bold text-ink">{centerValue}</span>}
             {centerLabel && <span className="text-[11px] text-slate-400">{centerLabel}</span>}
           </div>
         )}
@@ -76,7 +76,7 @@ export default function DonutChart({
               />
               <span className="truncate text-slate-600">{item.name}</span>
             </span>
-            <span className="shrink-0 font-semibold text-[#16213e]">
+            <span className="shrink-0 font-semibold text-ink">
               {Math.round((item.value / total) * 100)}%
             </span>
           </div>

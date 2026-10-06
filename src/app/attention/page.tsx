@@ -10,7 +10,7 @@ export default async function AttentionCentrePage() {
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">Attention Centre</h1>
+         <h1 className="text-3xl font-bold text-ink">Attention Centre</h1>
          <p className="mt-1 text-sm text-slate-500">
             What needs your attention across Performance and Resource Management.
          </p>
@@ -37,7 +37,7 @@ export default async function AttentionCentrePage() {
          {/* Critical Items */}
          {critical.length > 0 && (
             <div className="mt-6">
-               <h2 className="text-lg font-semibold text-[#16213e]">Critical</h2>
+               <h2 className="text-lg font-semibold text-ink">Critical</h2>
                <div className="mt-3 space-y-2">
                   {critical.map((item) => (
                      <AttentionCard key={item.id} item={item} variant="critical" />
@@ -49,7 +49,7 @@ export default async function AttentionCentrePage() {
          {/* Warning Items */}
          {warnings.length > 0 && (
             <div className="mt-6">
-               <h2 className="text-lg font-semibold text-[#16213e]">Warnings</h2>
+               <h2 className="text-lg font-semibold text-ink">Warnings</h2>
                <div className="mt-3 space-y-2">
                   {warnings.map((item) => (
                      <AttentionCard key={item.id} item={item} variant="warning" />
@@ -61,7 +61,7 @@ export default async function AttentionCentrePage() {
          {/* Info Items */}
          {info.length > 0 && (
             <div className="mt-6">
-               <h2 className="text-lg font-semibold text-[#16213e]">Info</h2>
+               <h2 className="text-lg font-semibold text-ink">Info</h2>
                <div className="mt-3 space-y-2">
                   {info.map((item) => (
                      <AttentionCard key={item.id} item={item} variant="info" />

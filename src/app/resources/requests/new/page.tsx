@@ -37,7 +37,7 @@ export default async function NewRequestPage({
 
    return (
       <div className="mx-auto max-w-3xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">New resource request</h1>
+         <h1 className="text-3xl font-bold text-ink">New resource request</h1>
          <p className="mt-1 text-sm text-slate-500">
             Request additional resources for one of your project teams.
          </p>

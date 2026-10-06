@@ -29,7 +29,7 @@ export default async function AiUsagePage() {
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">AI usage</h1>
+         <h1 className="text-3xl font-bold text-ink">AI usage</h1>
          <p className="mt-1 text-sm text-slate-500">Last {DAYS} days. Questions can contain names, so this page needs the audit-log permission. Answers are not stored, only the question, the data sources used and the outcome.</p>
 
          <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6" data-testid="ai-usage-stats">
@@ -41,7 +41,7 @@ export default async function AiUsagePage() {
             <StatCard tint="purple" label="Model tokens (in / out)" value={`${tokensIn.toLocaleString()} / ${tokensOut.toLocaleString()}`} />
          </div>
 
-         <h2 className="mt-8 text-lg font-semibold text-[#16213e]">Needs a look</h2>
+         <h2 className="mt-8 text-lg font-semibold text-ink">Needs a look</h2>
          <p className="text-xs text-slate-500">Questions that failed, were only partly answered (for example refused because of permissions) or were marked not helpful.</p>
          <Card className="mt-3 overflow-x-auto p-0">
             {attention.length === 0 ? <p className="px-5 py-4 text-sm text-slate-500" data-testid="ai-usage-empty">Nothing to review in this period.</p> : (

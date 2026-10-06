@@ -27,6 +27,11 @@ export interface ProjectListItem {
    developmentManagerName: string | null;
    teamLeadCount: number;
    resourceCount: number;
+   currentPeople: string[];
+   unitId: number | null;
+   unitName: string | null;
+   unitTone: string;
+   allocatedPercent: number;
 }
 
 export async function getAllProjects(): Promise<ProjectListItem[]> {
@@ -35,7 +40,12 @@ export async function getAllProjects(): Promise<ProjectListItem[]> {
       include: {
          projectManager: { select: { fullName: true } },
          developmentManager: { select: { fullName: true } },
+         unit: { select: { id: true, name: true, tone: true } },
          teams: { where: { active: true, teamLeadUserId: { not: null } }, select: { teamLeadUserId: true } },
+         assignments: {
+            where: { status: { in: ["ACTIVE", "RELEASE_SCHEDULED"] }, startDate: { lte: new Date() } },
+            select: { userId: true, allocationPercentage: true, user: { select: { fullName: true } } },
+         },
          _count: { select: { assignments: true } },
       },
    });
@@ -52,6 +62,11 @@ export async function getAllProjects(): Promise<ProjectListItem[]> {
       developmentManagerName: p.developmentManager?.fullName ?? null,
       teamLeadCount: new Set((p.teams ?? []).map((team) => team.teamLeadUserId)).size,
       resourceCount: p._count.assignments,
+      currentPeople: [...new Map(p.assignments.map((a) => [a.userId, a.user.fullName])).values()],
+      unitId: p.unit?.id ?? null,
+      unitName: p.unit?.name ?? null,
+      unitTone: p.unit?.tone ?? "gray",
+      allocatedPercent: p.assignments.length === 0 ? 0 : Math.round(p.assignments.reduce((sum, a) => sum + a.allocationPercentage, 0) / new Set(p.assignments.map((a) => a.userId)).size),
    }));
 }
 
@@ -63,6 +78,7 @@ export async function getProjectById(projectId: number) {
          deliveryManager: { select: { id: true, fullName: true } },
          developmentManager: { select: { id: true, fullName: true } },
          hop: { select: { id: true, fullName: true } },
+         unit: { select: { id: true, name: true, tone: true } },
          teams: {
             where: { active: true },
             include: {
@@ -77,7 +93,7 @@ export async function getProjectById(projectId: number) {
                user: { select: { id: true, fullName: true, role: { select: { name: true } } } },
                projectTeam: { select: { id: true, name: true } },
                teamLead: { select: { id: true, fullName: true } },
-               successorAssignments: { where: { status: { not: "CANCELLED" } }, select: { id: true, projectId: true, startDate: true, status: true } },
+               successorAssignments: { where: { status: { not: "CANCELLED" } }, orderBy: { id: "asc" }, select: { id: true, projectId: true, startDate: true, status: true } },
             },
             orderBy: { startDate: "desc" },
          },
@@ -98,6 +114,7 @@ export async function createProject(data: {
    projectManagerUserId?: number | null;
    deliveryManagerUserId?: number | null;
    developmentManagerUserId?: number | null;
+   unitId?: number | null;
    initialTeamLeadUserIds?: number[];
    startDate?: Date | null;
    expectedEndDate?: Date | null;
@@ -117,6 +134,7 @@ export async function createProject(data: {
          projectManagerUserId: data.projectManagerUserId ?? null,
          deliveryManagerUserId: data.deliveryManagerUserId ?? null,
          developmentManagerUserId: data.developmentManagerUserId ?? null,
+         unitId: data.unitId ?? null,
          startDate: data.startDate ?? null,
          expectedEndDate: data.expectedEndDate ?? null,
          status: readiness.ready ? "ACTIVE" : "PLANNED",
@@ -147,6 +165,7 @@ export async function updateProject(
       deliveryManagerUserId: number | null;
       developmentManagerUserId: number | null;
       hopUserId: number | null;
+      unitId: number | null;
       startDate: Date | null;
       expectedEndDate: Date | null;
       actualEndDate: Date | null;

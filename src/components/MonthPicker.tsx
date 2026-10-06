@@ -9,16 +9,16 @@ export default function MonthPicker({ basePath, monthKey }: { basePath: string; 
     <div className="flex items-center gap-3">
       <Link
         href={`${basePath}?month=${prev}`}
-        className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-600 shadow-[0_2px_10px_rgba(15,23,42,0.04)] hover:bg-slate-50"
+        className="rounded-full border border-slate-200 bg-surface px-3 py-1.5 text-sm text-slate-600 shadow-[0_2px_10px_rgba(15,23,42,0.04)] hover:bg-slate-50"
       >
         ← Prev
       </Link>
-      <span className="min-w-32 text-center text-sm font-semibold text-[#16213e]">
+      <span className="min-w-32 text-center text-sm font-semibold text-ink">
         {monthKeyLabel(monthKey)}
       </span>
       <Link
         href={`${basePath}?month=${next}`}
-        className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-600 shadow-[0_2px_10px_rgba(15,23,42,0.04)] hover:bg-slate-50"
+        className="rounded-full border border-slate-200 bg-surface px-3 py-1.5 text-sm text-slate-600 shadow-[0_2px_10px_rgba(15,23,42,0.04)] hover:bg-slate-50"
       >
         Next →
       </Link>

@@ -39,7 +39,7 @@ export default async function CalibrationPage() {
 
    return (
       <div className="mx-auto max-w-6xl px-6 py-8">
-         <h1 className="text-3xl font-bold text-[#16213e]">Calibration</h1>
+         <h1 className="text-3xl font-bold text-ink">Calibration</h1>
          <p className="mt-1 text-sm text-slate-500">
             Compare scoring patterns across managers for the past year. This view displays factual distributions only.
          </p>
@@ -60,7 +60,7 @@ export default async function CalibrationPage() {
                <tbody>
                   { calibrationData.map((row) => (
                      <tr key={row.scorerId} className="border-b border-slate-50 last:border-0 hover:bg-slate-50">
-                        <td className="px-5 py-3 font-medium text-[#16213e]">{row.name}</td>
+                        <td className="px-5 py-3 font-medium text-ink">{row.name}</td>
                         <td className="px-5 py-3 text-center">{row.reviewCount}</td>
                         <td className="px-5 py-3 text-center font-medium">{row.avgScore}%</td>
                         <td className="px-5 py-3 text-center">{row.distribution.above90}</td>

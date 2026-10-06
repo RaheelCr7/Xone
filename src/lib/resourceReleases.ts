@@ -248,7 +248,7 @@ export async function getUpcomingReleases(daysAhead: number = 30) {
          projectTeam: { select: { id: true, name: true } },
          teamLead: { select: { id: true, fullName: true } },
          // A successor means the resource continues (move / Team Lead change), not a release to bench.
-         successorAssignments: { select: { startDate: true, allocationPercentage: true, project: { select: { id: true, name: true } } }, take: 1 },
+         successorAssignments: { where: { status: { not: "CANCELLED" } }, orderBy: { id: "asc" }, select: { startDate: true, allocationPercentage: true, project: { select: { id: true, name: true } } } },
       },
       orderBy: { plannedReleaseDate: "asc" },
    });

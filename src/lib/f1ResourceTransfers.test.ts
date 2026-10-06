@@ -20,9 +20,9 @@ const source = {
    status: "ACTIVE", updatedAt: day(-1), notes: null, predecessorAssignmentId: null,
 };
 
-function setup(over: { assignments?: object[]; latest?: object | null; closeCount?: number; targetLead?: number | null; targetProject?: object | null } = {}) {
+function setup(over: { current?: object; assignments?: object[]; latest?: object | null; closeCount?: number; targetLead?: number | null; targetProject?: object | null } = {}) {
    const assignments = over.assignments ?? [source];
-   vi.mocked(prisma.projectResourceAssignment.findUnique).mockResolvedValue(source as never);
+   vi.mocked(prisma.projectResourceAssignment.findUnique).mockResolvedValue((over.current ?? source) as never);
    vi.mocked(prisma.projectResourceAssignment.count).mockResolvedValue(0);
    vi.mocked(prisma.projectResourceAssignment.findMany).mockResolvedValue(assignments as never);
    vi.mocked(prisma.project.findUnique).mockResolvedValue((over.targetProject ?? { id: 9, name: "CB Bank", status: "ACTIVE", developmentManagerUserId: 20 }) as never);
@@ -33,7 +33,7 @@ function setup(over: { assignments?: object[]; latest?: object | null; closeCoun
    vi.mocked(prisma.user.findUnique).mockImplementation((async ({ where }: { where: { id: number } }) => ({ id: where.id, fullName: "Person", email: null, isActive: true, isSuspended: false })) as never);
    const tx = {
       projectResourceAssignment: {
-         findUnique: vi.fn(async () => over.latest === undefined ? source : over.latest),
+         findUnique: vi.fn(async () => over.latest === undefined ? (over.current ?? source) : over.latest),
          findMany: vi.fn(async () => assignments),
          updateMany: vi.fn<(args: UpdateArgs) => Promise<{ count: number }>>(async () => ({ count: over.closeCount ?? 1 })),
          create: vi.fn(async ({ data }: { data: Record<string, unknown> & { startDate: Date; status: string; plannedReleaseDate?: Date | null } }) => ({ id: 61, ...data })),
@@ -92,7 +92,7 @@ describe("F1 moving a resource between projects", () => {
 
    it("uses the same interval capacity: a second assignment overlapping the target starts a reconfirmation", async () => {
       const cfg = { id: 6, userId: 2, projectId: 5, allocationPercentage: 50, startDate: started, plannedReleaseDate: null, actualReleaseDate: null, status: "ACTIVE" };
-      const tx = setup({ assignments: [{ ...source, allocationPercentage: 50 }, cfg] });
+      const tx = setup({ current: { ...source, allocationPercentage: 50 }, assignments: [{ ...source, allocationPercentage: 50 }, cfg] });
       const result = await moveResource({ ...move, allocationPercentage: 60 });
       expect(result).toMatchObject({ requiresConfirmation: true, overallocation: { wouldBeTotal: 110 } });
       expect(readAllocationConfirmation(result.confirmationToken)?.kind).toBe("MOVE");
@@ -108,13 +108,43 @@ describe("F1 moving a resource between projects", () => {
 
    it("a signed confirmation lets the exact same move proceed, and a changed input does not", async () => {
       const cfg = { id: 6, userId: 2, projectId: 5, allocationPercentage: 50, startDate: started, plannedReleaseDate: null, actualReleaseDate: null, status: "ACTIVE" };
-      const tx = setup({ assignments: [{ ...source, allocationPercentage: 50 }, cfg] });
+      const tx = setup({ current: { ...source, allocationPercentage: 50 }, assignments: [{ ...source, allocationPercentage: 50 }, cfg] });
       const preview = await moveResource({ ...move, allocationPercentage: 60 });
       const done = await moveResource({ ...move, allocationPercentage: 60, confirmed: true, confirmationToken: preview.confirmationToken });
       expect(done.requiresConfirmation).toBe(false);
       expect(tx.projectResourceAssignment.create).toHaveBeenCalledTimes(1);
       const changed = await moveResource({ ...move, allocationPercentage: 70, confirmed: true, confirmationToken: preview.confirmationToken });
       expect(changed.requiresConfirmation).toBe(true);
+      expect(tx.projectResourceAssignment.create).toHaveBeenCalledTimes(1);
+   });
+
+   it("a partial move keeps the remaining share on the old project as a second successor", async () => {
+      const tx = setup();
+      const result = await moveResource({ ...move, allocationPercentage: 50 });
+      expect(result.requiresConfirmation).toBe(false);
+      expect(tx.projectResourceAssignment.create).toHaveBeenCalledTimes(2);
+      const [moved, remainder] = tx.projectResourceAssignment.create.mock.calls.map((c) => c[0].data);
+      expect(moved).toMatchObject({ projectId: 9, allocationPercentage: 50, predecessorAssignmentId: 5 });
+      expect(remainder).toMatchObject({
+         projectId: 4, projectTeamId: 3, teamLeadUserId: 7, predecessorAssignmentId: 5, userId: 2,
+         allocationPercentage: 50, status: "PLANNED", startDate: E, projectRole: "Developer", plannedReleaseDate: null,
+      });
+      expect(result.remainder).toMatchObject({ projectId: 4, allocationPercentage: 50 });
+      const audit = JSON.parse(tx.auditLog.create.mock.calls[0][0].data.details);
+      expect(audit.after).toMatchObject({ remainderAllocationPercentage: 50 });
+   });
+
+   it("a full-share move (or a bigger one) leaves no remainder", async () => {
+      const tx = setup();
+      await moveResource({ ...move, allocationPercentage: 100 });
+      expect(tx.projectResourceAssignment.create).toHaveBeenCalledTimes(1);
+   });
+
+   it("a partial move that ends on the effective day has no remainder to keep", async () => {
+      const tx = setup({ assignments: [{ ...source, plannedReleaseDate: E, status: "RELEASE_SCHEDULED" }] });
+      vi.mocked(prisma.projectResourceAssignment.findUnique).mockResolvedValue({ ...source, plannedReleaseDate: E, status: "RELEASE_SCHEDULED" } as never);
+      tx.projectResourceAssignment.findUnique.mockResolvedValue({ ...source, plannedReleaseDate: E, status: "RELEASE_SCHEDULED" } as never);
+      await moveResource({ ...move, allocationPercentage: 50 });
       expect(tx.projectResourceAssignment.create).toHaveBeenCalledTimes(1);
    });
 
@@ -223,6 +253,16 @@ describe("F1 cancelling a scheduled move / Team Lead change", () => {
       expect(tx.projectResourceAssignment.updateMany).toHaveBeenCalledWith({ where: { id: 61, status: "PLANNED", updatedAt: successorRow.updatedAt }, data: { status: "CANCELLED" } });
       expect(tx.projectResourceAssignment.update).toHaveBeenCalledWith({ where: { id: 5 }, data: expect.objectContaining({ plannedReleaseDate: null, status: "ACTIVE" }) });
       expect(tx.auditLog.create.mock.calls[0][0].data.action).toBe("RESOURCE_TRANSFER_CANCELLED");
+   });
+
+   it("cancels both the moved assignment and the remainder of a partial move", async () => {
+      const until = day(120);
+      const remainderRow = { ...successorRow, id: 62, projectId: 4, plannedReleaseDate: until };
+      vi.mocked(prisma.projectResourceAssignment.findUnique).mockResolvedValue({ ...outgoingRow, successorAssignments: [successorRow, remainderRow] } as never);
+      const tx = txFor();
+      await cancelScheduledTransfer(5, 1);
+      expect(tx.projectResourceAssignment.updateMany).toHaveBeenCalledTimes(2);
+      expect(tx.projectResourceAssignment.update).toHaveBeenCalledWith({ where: { id: 5 }, data: expect.objectContaining({ plannedReleaseDate: until, status: "RELEASE_SCHEDULED" }) });
    });
 
    it("a Team Lead change hands back the inherited planned release", async () => {
