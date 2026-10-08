@@ -46,3 +46,13 @@ So that every production deployment can be traced to an exact commit:
 | Deployment | Date (UTC) | Commit | Notes |
 |---|---|---|---|
 | `dpl_96Lx8NRCLLvjhwXevYHBmC8yYUxf` | 2026-10-02 07:57 | none (uncommitted folder) | Isolation-level hotfix |
+
+## Office server (192.168.1.45)
+
+A second, internal deployment runs on the company server at https://192.168.1.45 (name `xd.resourceportal.com`, needs an office DNS record).
+It is deployed from this Mac with `deploy/redeploy.sh`, not from Vercel, and has its own MySQL database (copied from the local database on
+8 Oct 2026). See `deploy/SERVER-GUIDE.md` for DNS, the certificate file, backups and day-to-day commands.
+
+| Deployed | Method | Commit | Notes |
+|---|---|---|---|
+| 2026-10-08 | `deploy/redeploy.sh` | uncommitted working tree on branch `local` at the time | First install; AI and email left off |
