@@ -11,6 +11,7 @@ import {
 } from "./actions";
 import { buttonClass } from "@/components/ui/buttonStyles";
 import UsersListClient from "@/components/UsersListClient";
+import { requiresProject } from "@/lib/projectRequirement";
 import PageHeader from "@/components/screen/PageHeader";
 import { getUnitOptions } from "@/lib/units";
 
@@ -94,6 +95,7 @@ export default async function AdminUsersPage({
       isTopOfHierarchy: role?.isTopOfHierarchy ?? false,
       jobTitle: u.jobTitle,
       employeeNo: u.employeeNo,
+      requiresProject: requiresProject(u.departmentId ? unitsById.get(departmentsById.get(u.departmentId)?.unitId ?? -1)?.name : null),
       departmentId: u.departmentId,
       discipline: u.discipline,
       departmentName: u.departmentId ? departmentsById.get(u.departmentId)?.name ?? null : null,

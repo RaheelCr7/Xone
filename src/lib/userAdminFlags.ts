@@ -5,6 +5,8 @@ export interface AttentionInput {
   reportsToId: number | null;
   departmentId: number | null;
   currentProjectCount: number;
+  /** False for people outside the Project Delivery unit: no project is normal for them. Defaults to true. */
+  requiresProject?: boolean;
 }
 
 export interface AttentionFlags {
@@ -19,7 +21,7 @@ export function attentionFlags(user: AttentionInput): AttentionFlags {
   return {
     noReportingLine: live && !user.isTopOfHierarchy && user.reportsToId === null,
     noDepartment: live && user.departmentId === null,
-    notOnProject: live && user.currentProjectCount === 0,
+    notOnProject: live && (user.requiresProject ?? true) && user.currentProjectCount === 0,
   };
 }
 

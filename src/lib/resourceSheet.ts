@@ -9,6 +9,8 @@ export interface SheetPerson {
    isManagement?: boolean;
    /** Home unit (from the person's department). */
    unitId?: number | null;
+   /** False for people outside the Project Delivery unit: no project is normal, so they are never "on the bench". */
+   requiresProject?: boolean;
 }
 
 export interface SheetAssignment {
@@ -47,7 +49,9 @@ export function buildAllocationSheet(people: SheetPerson[], assignments: SheetAs
          return cells;
       };
       if (mine.length === 0) {
-         rows.push(withLevel([...lead, ...org, "Bench", "", "", "", 0, "", "", "On bench"]));
+         rows.push(withLevel(person.requiresProject === false
+            ? [...lead, ...org, "No project needed", "", "", "", 0, "", "", "No project needed"]
+            : [...lead, ...org, "Bench", "", "", "", 0, "", "", "On bench"]));
          continue;
       }
       for (const a of mine) {
@@ -98,8 +102,12 @@ export function buildWorkbookSheets(people: SheetPerson[], assignments: SheetAss
       sheets.push({ name: sheetName(project, used), ...dropProject(buildAllocationSheet(onProject, mine, includeLevel)) });
    }
 
-   const bench = staff.filter((p) => !assignments.some((a) => a.userId === p.userId));
+   const idle = staff.filter((p) => !assignments.some((a) => a.userId === p.userId));
+   const bench = idle.filter((p) => p.requiresProject !== false);
    if (bench.length > 0) sheets.push({ name: sheetName("Bench", used), ...dropProject(buildAllocationSheet(bench, [], includeLevel)) });
+   // People outside the Project Delivery unit with no project are not bench; they keep their own tab so nobody drops out of the workbook.
+   const noProjectNeeded = idle.filter((p) => p.requiresProject === false);
+   if (noProjectNeeded.length > 0) sheets.push({ name: sheetName("No project needed", used), ...dropProject(buildAllocationSheet(noProjectNeeded, [], includeLevel)) });
    return sheets;
 }
 
@@ -137,7 +145,7 @@ export function buildUnitWorkbookSheets(units: SheetUnit[], people: SheetPerson[
          people: members.size,
          projects: new Set(unitAssignments.map((a) => a.projectName)).size,
          percent: members.size === 0 ? 0 : Math.round(allocated / members.size),
-         bench: home.filter((p) => !assignedAnywhere.has(p.userId)).length,
+         bench: home.filter((p) => !assignedAnywhere.has(p.userId) && p.requiresProject !== false).length,
          over: [...members].filter((id) => (totals.get(id) ?? 0) > 100).length,
       };
    });
@@ -169,7 +177,7 @@ export function buildUnitWorkbookSheets(units: SheetUnit[], people: SheetPerson[
       sheets.push({ name: sheetName(s.unit.name, used), ...table, notes });
    }
 
-   const bench = people.filter((p) => !assignedAnywhere.has(p.userId) && (scopeUnitId === null || p.unitId === scopeUnitId)).sort(byName);
+   const bench = people.filter((p) => !assignedAnywhere.has(p.userId) && p.requiresProject !== false && (scopeUnitId === null || p.unitId === scopeUnitId)).sort(byName);
    if (bench.length > 0) {
       const headers = ["Employee", "Job title", "Discipline", "Department", "Unit", "Reports to"];
       if (includeLevel) headers.splice(2, 0, "Level");
@@ -178,7 +186,7 @@ export function buildUnitWorkbookSheets(units: SheetUnit[], people: SheetPerson[
          if (includeLevel) cells.splice(2, 0, p.level ?? "");
          return cells;
       });
-      sheets.push({ name: sheetName("Bench", used), headers, rows, notes: ["Everyone on the bench, with their home unit."] });
+      sheets.push({ name: sheetName("Bench", used), headers, rows, notes: ["Everyone on the bench, with their home unit. People outside Project Delivery are not expected to be on a project, so they are not listed here."] });
    }
    return sheets;
 }

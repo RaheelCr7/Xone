@@ -16,7 +16,7 @@ import { getProjectReadiness } from "@/lib/project/readiness";
 import { available, type ModuleAvailability } from "@/lib/insights/availability";
 
 export interface HomeWork {
-   state: "SINGLE" | "SHARED" | "BENCH";
+   state: "SINGLE" | "SHARED" | "BENCH" | "NO_PROJECT";
    assignments: EffectiveAssignmentContext[];
    upcoming: EffectiveAssignmentContext[];
 }
@@ -46,7 +46,7 @@ export async function getEmployeeHome(user: UserWithRole, now: Date = new Date()
    const [work, availability, performance, attention, responsibilities] = await Promise.all([
       available(async (): Promise<HomeWork> => {
          const context = await resolveEffectiveResourceContext(user.id, now);
-         return { state: context.isBench ? "BENCH" : context.isShared ? "SHARED" : "SINGLE", assignments: context.assignments, upcoming: context.futureAssignments };
+         return { state: context.isBench ? "BENCH" : context.isShared ? "SHARED" : context.assignments.length === 0 && !context.requiresProject ? "NO_PROJECT" : "SINGLE", assignments: context.assignments, upcoming: context.futureAssignments };
       }, "Your project assignments could not be loaded."),
       available(() => resolveUserAvailability(user.id), "Your availability could not be loaded."),
       available(async (): Promise<HomePerformance> => {

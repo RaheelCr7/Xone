@@ -12,6 +12,7 @@
  */
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { getNoProjectNeededUserIds } from "@/lib/projectRequirementServer";
 import {
    buildEffectiveResourceContext,
    type DevelopmentManagerPeriodRow,
@@ -88,7 +89,8 @@ export async function resolveEffectiveResourceContexts(
       list.push(row);
       rowsByUser.set(assignment.userId, list);
    }
-   for (const id of ids) result.set(id, buildEffectiveResourceContext(id, effectiveDate, rowsByUser.get(id) ?? [], periodRows));
+   const noProjectNeeded = await getNoProjectNeededUserIds(ids);
+   for (const id of ids) result.set(id, buildEffectiveResourceContext(id, effectiveDate, rowsByUser.get(id) ?? [], periodRows, !noProjectNeeded.has(id)));
    return result;
 }
 

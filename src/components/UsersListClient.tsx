@@ -33,6 +33,7 @@ export interface UserRow {
   isTopOfHierarchy: boolean;
   jobTitle: string | null;
   employeeNo: string | null;
+  requiresProject: boolean;
   departmentId: number | null;
   departmentName: string | null;
   unitId: number | null;
@@ -149,6 +150,7 @@ export default function UsersListClient({
             reportsToId: u.reportsToId,
             departmentId: u.departmentId,
             currentProjectCount: u.currentProjectCount,
+            requiresProject: u.requiresProject,
           }),
         ]),
       ),

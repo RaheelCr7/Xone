@@ -43,7 +43,9 @@ export default async function AllocationBoardPage({ searchParams }: { searchPara
    const groupRows = boardRows.filter((row) => row.group === group && (unitFilter === null || row.unitId === unitFilter) && (departmentFilter === null || row.departmentId === departmentFilter));
    const groupCounts = Object.fromEntries(RESOURCE_GROUPS.map((g) => [g.key, boardRows.filter((row) => row.group === g.key).length]));
    const upcoming = await getResourceDashboardStats(user, groupRows.map((row) => row.userId));
-   const countStatus = (key: (typeof STATUS_KEYS)[number]) => groupRows.filter((row) => row.status === key).length;
+   // Bench only counts people who are expected to be on a project (Project Delivery unit).
+   const inStatus = (row: (typeof groupRows)[number], key: (typeof STATUS_KEYS)[number]) => row.status === key && (key !== "BENCH" || row.requiresProject);
+   const countStatus = (key: (typeof STATUS_KEYS)[number]) => groupRows.filter((row) => inStatus(row, key)).length;
    const stats = {
       totalResources: groupRows.length,
       fullyAllocated: countStatus("FULLY_ALLOCATED"),
@@ -72,7 +74,7 @@ export default async function AllocationBoardPage({ searchParams }: { searchPara
    const projectName = new Map(boardProjects.map((p) => [p.id, p.name]));
 
    const allRows = groupRows;
-   const rows = allRows.filter((row) => (!discipline || row.discipline === discipline) && (!status || row.status === status));
+   const rows = allRows.filter((row) => (!discipline || row.discipline === discipline) && (!status || inStatus(row, status)));
    const dragModeFor = (row: (typeof allRows)[number]): DragMode | null => {
       if (row.totalAllocation >= 100 && canMove) return "move";
       if (canAssign) return "assign";
@@ -92,6 +94,7 @@ export default async function AllocationBoardPage({ searchParams }: { searchPara
       role: (showLevel ? row.roleName : row.jobTitle) ?? "",
       discipline: disciplineLabel(row.discipline),
       status: row.status,
+      requiresProject: row.requiresProject,
       total: row.totalAllocation,
       free: row.availableCapacity,
       shared: row.isShared,

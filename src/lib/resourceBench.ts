@@ -5,6 +5,7 @@ import { getResourceScope } from "@/lib/authorization";
 import { isAssignmentEffective } from "@/lib/resourceAllocationMath";
 import { formatCalendarDay } from "@/lib/leave/leaveRules";
 import { resourceGroupFor } from "@/lib/resourceGroups";
+import { requiresProject } from "@/lib/projectRequirement";
 
 export async function getBenchUsers(actor?: UserWithRole) {
    const scopeUserIds = actor ? await getResourceScope(actor) : undefined;
@@ -15,7 +16,7 @@ export async function getBenchUsers(actor?: UserWithRole) {
          fullName: true,
          role: { select: { name: true, department: { select: { name: true } } } },
          jobTitle: true,
-         department: { select: { id: true, name: true, unitId: true } },
+         department: { select: { id: true, name: true, unitId: true, unit: { select: { name: true } } } },
          reportsTo: { select: { id: true, fullName: true } },
          projectAssignments: {
             include: {
@@ -29,6 +30,8 @@ export async function getBenchUsers(actor?: UserWithRole) {
    const today = new Date();
 
    return activeUsers
+      // Only people in the Project Delivery unit are expected to be on a project; everyone else is never "bench".
+      .filter((user) => requiresProject(user.department?.unit?.name))
       .filter((user) => {
          const effective = user.projectAssignments.filter((a) =>
             isAssignmentEffective(

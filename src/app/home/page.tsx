@@ -9,7 +9,7 @@ import { AvailabilityBadge } from "@/app/leave/LeaveBits";
 import { hasCapability, isSuperAdmin } from "@/lib/auth";
 import { getSetupChecklist, type SetupStep } from "@/lib/insights/setupChecklist";
 
-const STATE_LABEL = { SINGLE: "On a project", SHARED: "Shared across projects", BENCH: "On the bench" } as const;
+const STATE_LABEL = { SINGLE: "On a project", SHARED: "Shared across projects", BENCH: "On the bench", NO_PROJECT: "No project needed" } as const;
 const AVAILABILITY_TEXT = { AVAILABLE: "Available", ON_LEAVE: "On leave", PARTIAL: "Partial", INACTIVE: "Inactive" } as const;
 const unavailable = (reason: string) => <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{reason}</p>;
 
@@ -26,7 +26,7 @@ export default async function HomePage() {
    const attentionTotal = home.attention.status === "AVAILABLE" ? home.attention.data.total : null;
    const assignmentCount = home.work.status === "AVAILABLE" ? home.work.data.assignments.length : null;
    const summaryParts: string[] = [];
-   if (home.work.status === "AVAILABLE") summaryParts.push(home.work.data.state === "BENCH" ? "You are on the bench" : `You are on ${assignmentCount} project${assignmentCount === 1 ? "" : "s"}`);
+   if (home.work.status === "AVAILABLE") summaryParts.push(home.work.data.state === "BENCH" ? "You are on the bench" : home.work.data.state === "NO_PROJECT" ? "You are not on a project" : `You are on ${assignmentCount} project${assignmentCount === 1 ? "" : "s"}`);
    if (attentionTotal !== null) summaryParts.push(attentionTotal === 0 ? "nothing needs your attention" : `${attentionTotal} item${attentionTotal === 1 ? "" : "s"} need${attentionTotal === 1 ? "s" : ""} your attention`);
    const summary = summaryParts.length > 0 ? `${summaryParts.join(" and ")}.` : "Your work, availability and what needs you today.";
    const doneSteps = checklist ? checklist.filter((step) => step.state === "DONE").length : 0;
@@ -115,7 +115,7 @@ export default async function HomePage() {
             <SectionCard title="My work" icon="briefcase" href="/resources/my-projects" linkLabel="My projects" className="lg:col-span-2" testId="home-work">
                {home.work.status === "UNAVAILABLE" ? unavailable(home.work.reason) : (
                   <>
-                     <p className="mt-3"><Badge variant={home.work.data.state === "BENCH" ? "neutral" : home.work.data.state === "SHARED" ? "warning" : "success"} className="">{STATE_LABEL[home.work.data.state]}</Badge></p>
+                     <p className="mt-3"><Badge variant={home.work.data.state === "BENCH" || home.work.data.state === "NO_PROJECT" ? "neutral" : home.work.data.state === "SHARED" ? "warning" : "success"} className="">{STATE_LABEL[home.work.data.state]}</Badge></p>
                      {home.work.data.assignments.length === 0 ? (
                         <p className="mt-3 text-sm text-slate-500" data-testid="home-no-assignments">You are not assigned to a project right now. Your Resource Manager will schedule your next assignment.</p>
                      ) : (

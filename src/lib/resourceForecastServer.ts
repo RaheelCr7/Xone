@@ -1,3 +1,4 @@
+import { requiresProject } from "@/lib/projectRequirement";
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import {
@@ -42,7 +43,7 @@ export async function getForecastUsers(): Promise<ForecastUser[]> {
          roleId: true,
          role: { select: { id: true, name: true } },
          departmentId: true,
-         department: { select: { id: true, name: true } },
+         department: { select: { id: true, name: true, unit: { select: { name: true } } } },
          projectAssignments: {
             select: {
                allocationPercentage: true,
@@ -64,6 +65,7 @@ export async function getForecastUsers(): Promise<ForecastUser[]> {
       roleName: u.role?.name ?? null,
       departmentId: u.departmentId,
       departmentName: u.department?.name ?? null,
+      requiresProject: requiresProject(u.department?.unit?.name),
       assignments: u.projectAssignments.map((a) => ({
          allocationPercentage: a.allocationPercentage,
          startDate: a.startDate,

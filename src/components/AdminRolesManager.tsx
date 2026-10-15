@@ -1,14 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import Button from "@/components/ui/Button";
+import PageHeader from "@/components/screen/PageHeader";
 import type { AdminCapability } from "@/lib/capabilities";
-import { CAPABILITY_AREAS, CAPABILITY_LABELS, TOTAL_CAPABILITIES, diffCapabilities } from "@/lib/capabilityCatalog";
+import { CAPABILITY_AREAS, CAPABILITY_LABELS, TOTAL_CAPABILITIES, areaCoverage, diffCapabilities, type AreaLevel } from "@/lib/capabilityCatalog";
 
 export interface RoleData {
    id: number;
    name: string;
    userCount: number;
+   /** First few people with this role, for the "See who" list. */
+   people: { id: number; fullName: string }[];
    capabilities: AdminCapability[];
 }
 
@@ -18,6 +22,7 @@ interface Props {
    roles: RoleData[];
    initialRoleId: number | null;
    saved: boolean;
+   error?: string;
    createAction: Action;
    updateAction: Action;
    deleteAction: Action;
@@ -25,11 +30,18 @@ interface Props {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export default function AdminRolesManager({ roles, initialRoleId, saved, createAction, updateAction, deleteAction }: Props) {
+const LEVEL_STYLE: Record<AreaLevel, string> = {
+   all: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
+   some: "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
+   none: "bg-surface text-slate-500 ring-1 ring-slate-200",
+};
+
+export default function AdminRolesManager({ roles, initialRoleId, saved, error, createAction, updateAction, deleteAction }: Props) {
    const [selected, setSelected] = useState<number | "new">(
       roles.some((r) => r.id === initialRoleId) ? (initialRoleId as number) : roles[0]?.id ?? "new",
    );
    const [dirty, setDirty] = useState(false);
+   const [roleQuery, setRoleQuery] = useState("");
 
    const role = selected === "new" ? null : roles.find((r) => r.id === selected) ?? null;
    const active = selected === "new" || role ? selected : roles[0]?.id ?? "new";
@@ -42,48 +54,89 @@ export default function AdminRolesManager({ roles, initialRoleId, saved, createA
    }
 
    const editorKey = role ? `${role.id}:${role.name}:${role.capabilities.join(",")}` : "new";
+   const needle = roleQuery.trim().toLowerCase();
+   const listed = roles.filter((r) => !needle || r.name.toLowerCase().includes(needle));
 
    return (
-      <div className="mt-6">
-         <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Admin roles">
-            {roles.map((r) => (
-               <button
-                  key={r.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active === r.id}
-                  data-testid="role-chip"
-                  onClick={() => choose(r.id)}
-                  className={`flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition ${
-                     active === r.id ? "border-primary bg-primary/10 font-medium text-primary" : "border-slate-200 bg-surface text-slate-700 hover:bg-slate-50"
-                  }`}
-               >
-                  {r.name}
-                  <span className="text-xs font-normal text-slate-500">{plural(r.userCount, "person", "people")}</span>
-               </button>
-            ))}
-            <button
-               type="button"
-               role="tab"
-               aria-selected={active === "new"}
-               onClick={() => choose("new")}
-               className={`rounded-full border border-dashed px-3.5 py-1.5 text-sm transition ${
-                  active === "new" ? "border-primary bg-primary/10 font-medium text-primary" : "border-slate-300 text-slate-600 hover:bg-slate-50"
-               }`}
-            >
-               + New role
-            </button>
-         </div>
+      <div>
+         <PageHeader title="Admin roles" subtitle="What each kind of admin can see and do. Separate from staff levels, which drive KPI scoring. Changes apply the next time someone opens a page.">
+            <Button type="button" onClick={() => choose("new")} data-testid="new-role-button">New role</Button>
+         </PageHeader>
 
-         <RoleEditor
-            key={editorKey}
-            role={role}
-            otherRoles={roles.filter((r) => r.id !== role?.id)}
-            justSaved={saved && role !== null && role.id === initialRoleId}
-            onDirtyChange={setDirty}
-            submitAction={role ? updateAction : createAction}
-            deleteAction={deleteAction}
-         />
+         {error && <div role="alert" className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
+
+         <div className="mt-5 grid gap-4 md:grid-cols-[15rem_minmax(0,1fr)] md:items-start">
+            {/* Phones: a plain dropdown. Larger screens: the role list. */}
+            <label className="block md:hidden">
+               <span className="text-xs font-medium text-slate-500">Role</span>
+               <select
+                  value={active === "new" ? "new" : String(active)}
+                  onChange={(e) => choose(e.target.value === "new" ? "new" : Number(e.target.value))}
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm text-ink"
+               >
+                  {roles.map((r) => (
+                     <option key={r.id} value={r.id}>{r.name} ({r.userCount})</option>
+                  ))}
+                  <option value="new">New role (not saved)</option>
+               </select>
+            </label>
+
+            <aside className="hidden overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-card)] md:block" aria-label="Roles">
+               <div className="border-b border-slate-100 p-2.5">
+                  <input
+                     type="search"
+                     value={roleQuery}
+                     onChange={(e) => setRoleQuery(e.target.value)}
+                     placeholder="Find a role"
+                     aria-label="Find a role"
+                     className="w-full rounded-lg border border-slate-200 bg-surface px-3 py-1.5 text-sm"
+                  />
+               </div>
+               <div role="tablist" aria-orientation="vertical" aria-label="Admin roles">
+                  {active === "new" && (
+                     <div role="tab" aria-selected className="border-b border-slate-100 border-l-[3px] border-l-primary bg-primary-soft px-3 py-2.5 text-sm font-medium text-primary">
+                        New role <span className="font-normal text-slate-500">not saved</span>
+                     </div>
+                  )}
+                  {listed.map((r) => {
+                     const isActive = active === r.id;
+                     return (
+                        <button
+                           key={r.id}
+                           type="button"
+                           role="tab"
+                           aria-selected={isActive}
+                           aria-label={`${r.name}, ${r.userCount === 0 ? "nobody has it" : plural(r.userCount, "person", "people")}, ${r.capabilities.length} of ${TOTAL_CAPABILITIES} permissions on`}
+                           data-testid="role-chip"
+                           onClick={() => choose(r.id)}
+                           className={`block w-full border-b border-slate-100 border-l-[3px] px-3 py-2.5 text-left transition last:border-b-0 ${
+                              isActive ? "border-l-primary bg-primary-soft" : "border-l-transparent hover:bg-slate-50"
+                           }`}
+                        >
+                           <span className="flex items-baseline justify-between gap-2">
+                              <span className={`truncate text-sm ${isActive ? "font-semibold text-primary" : "text-ink"}`}>{r.name}</span>
+                              <span className={`shrink-0 text-xs ${r.userCount === 0 ? "text-amber-700" : "text-slate-500"}`}>{r.userCount === 0 ? "none" : r.userCount}</span>
+                           </span>
+                           <span className="mt-1.5 block h-[3px] overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+                              <span className="block h-full rounded-full bg-primary" style={{ width: `${(r.capabilities.length / TOTAL_CAPABILITIES) * 100}%` }} />
+                           </span>
+                        </button>
+                     );
+                  })}
+                  {listed.length === 0 && <p className="px-3 py-4 text-center text-xs text-slate-500">No role matches “{roleQuery}”.</p>}
+               </div>
+            </aside>
+
+            <RoleEditor
+               key={editorKey}
+               role={role}
+               otherRoles={roles.filter((r) => r.id !== role?.id)}
+               justSaved={saved && role !== null && role.id === initialRoleId}
+               onDirtyChange={setDirty}
+               submitAction={role ? updateAction : createAction}
+               deleteAction={deleteAction}
+            />
+         </div>
       </div>
    );
 }
@@ -109,6 +162,7 @@ function RoleEditor({
    const [query, setQuery] = useState("");
    const [open, setOpen] = useState<Record<string, boolean>>({ [CAPABILITY_AREAS[0].key]: true });
    const [confirmDelete, setConfirmDelete] = useState(false);
+   const [showPeople, setShowPeople] = useState(false);
 
    const changes = diffCapabilities(savedSet, draft);
    const renamed = role !== null && name.trim() !== role.name;
@@ -135,56 +189,111 @@ function RoleEditor({
       });
    }
 
+   function jumpTo(areaKey: string) {
+      setOpen((o) => ({ ...o, [areaKey]: true }));
+      setQuery("");
+      window.setTimeout(() => document.getElementById(`area-${areaKey}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+   }
+
    const needle = query.trim().toLowerCase();
-   const workedWith = CAPABILITY_AREAS.filter((a) => a.items.some((i) => draft.has(i.key))).map((a) => a.title.toLowerCase());
+   const coverage = CAPABILITY_AREAS.map((area) => ({ area, ...areaCoverage(area, draft) }));
+   const coveredAreas = coverage.filter((c) => c.level !== "none").length;
    const summaryText = changes.slice(0, 4).map((c) => `${c.added ? "Adds" : "Removes"} ${CAPABILITY_LABELS[c.key].toLowerCase()}`).join(" · ");
+   const hiddenPeople = role ? role.userCount - role.people.length : 0;
 
    return (
-      <div className="mt-5">
+      <div className="min-w-0">
          <form action={submitAction} data-testid="role-form">
             {role && <input type="hidden" name="adminRoleId" value={role.id} />}
             {[...draft].map((key) => (
                <input key={key} type="hidden" name={key} value="on" />
             ))}
 
-            <div className="flex flex-wrap items-center gap-3">
-               <label className="min-w-[14rem] flex-1">
-                  <span className="sr-only">Role name</span>
-                  <input
-                     name="name"
-                     value={name}
-                     onChange={(e) => setName(e.target.value)}
-                     required
-                     placeholder="Role name, for example Support Admin"
-                     className="w-full rounded-xl border border-slate-200 bg-surface px-3 py-2 text-base font-semibold text-ink"
-                  />
-               </label>
-               {otherRoles.length > 0 && (
-                  <select
-                     aria-label="Copy permissions from another role"
-                     value=""
-                     onChange={(e) => {
-                        const source = otherRoles.find((r) => String(r.id) === e.target.value);
-                        if (source) setDraft(new Set(source.capabilities));
-                     }}
-                     className="rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm text-slate-600"
-                  >
-                     <option value="">Copy permissions from…</option>
-                     {otherRoles.map((r) => (
-                        <option key={r.id} value={r.id}>{r.name}</option>
-                     ))}
-                  </select>
-               )}
-            </div>
+            <div className="rounded-2xl bg-surface p-4 shadow-[var(--shadow-card)]">
+               <div className="flex flex-wrap items-center gap-3">
+                  <label className="min-w-[12rem] flex-1">
+                     <span className="sr-only">Role name</span>
+                     <input
+                        name="name"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        required
+                        placeholder="Role name, for example Support Admin"
+                        className="w-full rounded-xl border border-slate-200 bg-surface px-3 py-2 text-base font-semibold text-ink"
+                     />
+                  </label>
+                  {otherRoles.length > 0 && (
+                     <details className="relative">
+                        <summary className="cursor-pointer list-none rounded-lg border border-slate-200 bg-surface px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">Copy from</summary>
+                        <div className="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-xl border border-slate-200 bg-surface py-1 shadow-lg">
+                           <p className="px-3 py-1.5 text-xs text-slate-500">Replace these switches with another role&apos;s.</p>
+                           {otherRoles.map((r) => (
+                              <button
+                                 key={r.id}
+                                 type="button"
+                                 onClick={(event) => {
+                                    setDraft(new Set(r.capabilities));
+                                    event.currentTarget.closest("details")?.removeAttribute("open");
+                                 }}
+                                 className="block w-full px-3 py-1.5 text-left text-sm text-ink hover:bg-slate-50"
+                              >
+                                 {r.name}
+                              </button>
+                           ))}
+                        </div>
+                     </details>
+                  )}
+               </div>
 
-            <div className="mt-3 rounded-xl bg-slate-50 px-4 py-3" data-testid="role-summary">
-               <p className="text-xs text-slate-500">
-                  {draft.size} of {TOTAL_CAPABILITIES} permissions on
-                  {role ? ` · ${plural(role.userCount, "person has", "people have")} this role` : " · not saved yet"}
-               </p>
-               <p className="mt-0.5 text-sm text-ink">
-                  Can work with: <span className="font-medium">{workedWith.length ? workedWith.join(", ") : "nothing yet"}</span>
-               </p>
+               <div className="mt-3 grid grid-cols-3 gap-2" data-testid="role-summary">
+                  <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+                     <p className="text-[11px] text-slate-500">People</p>
+                     <p className="text-lg font-semibold text-ink">{role ? role.userCount : "-"}</p>
+                     {role && role.userCount > 0 ? (
+                        <button type="button" onClick={() => setShowPeople((v) => !v)} aria-expanded={showPeople} className="text-xs font-medium text-primary hover:underline">
+                           {showPeople ? "Hide" : "See who"}
+                        </button>
+                     ) : (
+                        <p className="text-xs text-slate-400">{role ? "Nobody yet" : "Not saved yet"}</p>
+                     )}
+                  </div>
+                  <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+                     <p className="text-[11px] text-slate-500">Permissions on</p>
+                     <p className="text-lg font-semibold text-ink">{draft.size} of {TOTAL_CAPABILITIES}</p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+                     <p className="text-[11px] text-slate-500">Areas covered</p>
+                     <p className="text-lg font-semibold text-ink">{coveredAreas} of {CAPABILITY_AREAS.length}</p>
+                  </div>
+               </div>
+
+               {showPeople && role && (
+                  <ul className="mt-3 flex flex-wrap gap-1.5" data-testid="role-people">
+                     {role.people.map((person) => (
+                        <li key={person.id}>
+                           <Link href={`/admin/users/${person.id}`} className="inline-block rounded-full bg-slate-100 px-2.5 py-1 text-xs text-ink hover:bg-slate-200">
+                              {person.fullName}
+                           </Link>
+                        </li>
+                     ))}
+                     {hiddenPeople > 0 && <li className="px-1 py-1 text-xs text-slate-500">and {hiddenPeople} more</li>}
+                  </ul>
+               )}
+
+               <p className="mt-4 text-[11px] font-medium text-slate-500">What this role covers</p>
+               <div className="mt-1.5 grid gap-1.5 sm:grid-cols-2" data-testid="area-coverage">
+                  {coverage.map(({ area, on, total, level }) => (
+                     <button
+                        key={area.key}
+                        type="button"
+                        onClick={() => jumpTo(area.key)}
+                        className={`flex items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-xs transition hover:brightness-95 ${LEVEL_STYLE[level]}`}
+                     >
+                        <span className="truncate">{area.title}</span>
+                        <span className="shrink-0 font-medium">{level === "none" ? "None" : level === "all" ? "All" : `${on} of ${total}`}</span>
+                     </button>
+                  ))}
+               </div>
             </div>
 
             <input
@@ -204,7 +313,7 @@ function RoleEditor({
                   const expanded = needle !== "" || open[area.key];
                   const keys = area.items.map((i) => i.key);
                   return (
-                     <section key={area.key} className="overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-card)]" data-testid="capability-area">
+                     <section key={area.key} id={`area-${area.key}`} className="scroll-mt-4 overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-card)]" data-testid="capability-area">
                         <button
                            type="button"
                            onClick={() => setOpen((o) => ({ ...o, [area.key]: !o[area.key] }))}

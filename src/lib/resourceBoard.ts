@@ -1,3 +1,4 @@
+import { requiresProject } from "@/lib/projectRequirement";
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import type { UserWithRole } from "@/lib/auth";
@@ -14,6 +15,8 @@ export interface BoardRow {
    departmentName: string | null;
    departmentId: number | null;
    unitId: number | null;
+   /** False for people outside the Project Delivery unit: 0% allocation is normal for them, not bench. */
+   requiresProject: boolean;
    /** Board tab this person belongs to (Development / PMO & PMA / Others). */
    group: ResourceGroup;
    discipline: string | null;
@@ -43,7 +46,7 @@ export async function getAllocationBoard(actor?: UserWithRole): Promise<{ rows: 
          id: true,
          fullName: true,
          role: { select: { name: true, department: { select: { name: true } } } },
-         department: { select: { id: true, name: true, unitId: true } },
+         department: { select: { id: true, name: true, unitId: true, unit: { select: { name: true } } } },
          jobTitle: true,
          discipline: true,
          projectAssignments: {
@@ -122,6 +125,7 @@ export async function getAllocationBoard(actor?: UserWithRole): Promise<{ rows: 
          departmentName: user.department?.name ?? user.role?.department?.name ?? null,
          departmentId: user.department?.id ?? null,
          unitId: user.department?.unitId ?? null,
+         requiresProject: requiresProject(user.department?.unit?.name),
          group: resourceGroupFor({ departmentName: user.department?.name ?? user.role?.department?.name ?? null, roleName: user.role?.name ?? null }),
          discipline: user.discipline,
          projectAllocations,
@@ -143,13 +147,14 @@ export async function getResourceDashboardStats(actor?: UserWithRole, onlyUserId
    const activeUsers = await prisma.user.findMany({
       where: { isActive: true, ...(scopeUserIds ? { id: { in: scopeUserIds } } : {}) },
       select: {
+         department: { select: { unit: { select: { name: true } } } },
          projectAssignments: {
             where: { status: { not: "CANCELLED" } },
          },
       },
    });
 
-   const totalResources = activeUsers.length;
+   let totalResources = 0;
    let fullyAllocated = 0;
    let partiallyAvailable = 0;
    let bench = 0;
@@ -171,6 +176,9 @@ export async function getResourceDashboardStats(actor?: UserWithRole, onlyUserId
          )
          .reduce((sum, a) => sum + a.allocationPercentage, 0);
 
+      // Outside the Project Delivery unit, having no project is normal: not bench, not counted here.
+      if (total === 0 && !requiresProject(user.department?.unit?.name)) continue;
+      totalResources++;
       if (total === 0) bench++;
       else if (total < 100) partiallyAvailable++;
       else if (total === 100) fullyAllocated++;

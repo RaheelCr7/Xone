@@ -11,6 +11,7 @@ import { available } from "@/lib/insights/availability";
 import { currentMonthKey } from "@/lib/isoWeek";
 import { describeCapabilities } from "@/lib/capabilityLabels";
 import { attentionFlags } from "@/lib/userAdminFlags";
+import { requiresProject } from "@/lib/projectRequirement";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import Avatar from "@/components/ui/Avatar";
@@ -170,6 +171,7 @@ export default async function UserDetailPage({
     reportsToId: target.reportsToId,
     departmentId: target.departmentId,
     currentProjectCount,
+    requiresProject: requiresProject(target.department?.unit?.name),
   });
 
   const departments = tab === "overview" && canEdit ? await prisma.department.findMany({ orderBy: { name: "asc" } }) : [];
@@ -559,7 +561,7 @@ export default async function UserDetailPage({
                   </Fragment>
                 ))}
                 {relations.length === 0 && (
-                  <tr><td colSpan={6} className="px-5 py-8 text-center text-sm text-slate-400">No project relationships. This person is on the bench.</td></tr>
+                  <tr><td colSpan={6} className="px-5 py-8 text-center text-sm text-slate-400">{flags && !requiresProject(target.department?.unit?.name) ? "No project relationships. Projects are optional outside Project Delivery." : "No project relationships. This person is on the bench."}</td></tr>
                 )}
               </tbody>
             </table>

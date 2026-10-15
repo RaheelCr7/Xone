@@ -34,6 +34,12 @@ describe("buildUnitStats", () => {
       expect(stats.get(4)?.bench).toBe(1);
    });
 
+   it("reports no bench for units whose people are not expected to be on a project", () => {
+      const delivery = buildUnitStats({ unitIds: [1, 4], departmentUnit, projectUnit, people, assignments, projectUnitIds: new Set([1]) });
+      expect(delivery.get(4)?.bench).toBe(0);
+      expect(delivery.get(1)?.bench).toBe(stats.get(1)?.bench);
+   });
+
    it("handles an empty unit", () => {
       expect(stats.get(5)).toEqual({ unitId: 5, people: 0, allocatedPercent: 0, bench: 0, departmentCount: 0, projectCount: 0 });
    });

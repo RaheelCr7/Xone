@@ -67,6 +67,8 @@ export interface CrossModuleResult {
    totalAllocation: number;
    availableCapacity: number;
    allocationStatus: string;
+   /** False for people outside the Project Delivery unit (no project is normal for them). */
+   requiresProject: boolean;
    currentProjects: { id: number; teamId: number | null; name: string; allocation: number }[];
    upcomingRelease: { projectName: string; date: Date } | null;
    skills: { name: string; proficiency: string; isPrimary: boolean }[];
@@ -206,7 +208,7 @@ export async function executeCrossModuleQuery(
       if (filters.availableOnly && resourceCtx.availableCapacity <= 0) continue;
       if (filters.availabilityUntil && filters.minAvailableCapacity != null && endCtx.availableCapacity < filters.minAvailableCapacity) continue;
       if (filters.availabilityUntil && filters.availableOnly && endCtx.availableCapacity <= 0) continue;
-      if (filters.benchOnly && resourceCtx.allocationStatus !== "BENCH") continue;
+      if (filters.benchOnly && !(resourceCtx.allocationStatus === "BENCH" && resourceCtx.requiresProject)) continue;
       if (filters.overallocatedOnly && resourceCtx.allocationStatus !== "OVERALLOCATED") continue;
 
       // Project filter
@@ -274,6 +276,7 @@ export async function executeCrossModuleQuery(
          totalAllocation: resourceCtx.totalAllocation,
          availableCapacity: resourceCtx.availableCapacity,
          allocationStatus: resourceCtx.allocationStatus,
+         requiresProject: resourceCtx.requiresProject,
          currentProjects: resourceCtx.currentAssignments.map((a) => ({ id: a.projectId, teamId: a.projectTeamId, name: a.projectName, allocation: a.allocationPercentage })),
          upcomingRelease: resourceCtx.upcomingReleases.length > 0
             ? { projectName: resourceCtx.upcomingReleases[0].projectName, date: resourceCtx.upcomingReleases[0].releaseDate }
@@ -304,8 +307,8 @@ export async function executeCrossModuleQuery(
       totalResources: users.length,
       matchingResources: results.length,
       avgAllocation: results.length > 0 ? Math.round(results.reduce((s, r) => s + r.totalAllocation, 0) / results.length) : 0,
-      totalAvailableCapacity: results.reduce((s, r) => s + r.availableCapacity, 0),
-      benchCount: results.filter((r) => r.allocationStatus === "BENCH").length,
+      totalAvailableCapacity: results.filter((r) => r.requiresProject || r.totalAllocation > 0).reduce((s, r) => s + r.availableCapacity, 0),
+      benchCount: results.filter((r) => r.allocationStatus === "BENCH" && r.requiresProject).length,
       overallocatedCount: results.filter((r) => r.allocationStatus === "OVERALLOCATED").length,
       avgKpi: kpiCount > 0 ? Math.round(totalKpi / kpiCount) : null,
       onTrackCount: performanceResult.status === "AVAILABLE" ? onTrack : null,

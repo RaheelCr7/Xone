@@ -25,6 +25,8 @@ interface Input {
    projectUnit: Map<number, number | null>;
    people: UnitPerson[];
    assignments: UnitAssignment[];
+   /** Units whose people are expected to be on a project. Others never report bench. Omit to count bench everywhere. */
+   projectUnitIds?: ReadonlySet<number>;
 }
 
 /**
@@ -32,7 +34,7 @@ interface Input {
  * Allocated % = average allocation on the unit's projects across those people. Bench = people homed in the unit
  * with no active assignment anywhere.
  */
-export function buildUnitStats({ unitIds, departmentUnit, projectUnit, people, assignments }: Input): Map<number, UnitStats> {
+export function buildUnitStats({ unitIds, departmentUnit, projectUnit, people, assignments, projectUnitIds }: Input): Map<number, UnitStats> {
    const stats = new Map<number, UnitStats>();
    const assignedAnywhere = new Set(assignments.map((a) => a.userId));
    for (const unitId of unitIds) {
@@ -51,7 +53,7 @@ export function buildUnitStats({ unitIds, departmentUnit, projectUnit, people, a
          unitId,
          people: members.size,
          allocatedPercent: members.size === 0 ? 0 : Math.round(allocated / members.size),
-         bench: home.filter((p) => !assignedAnywhere.has(p.id)).length,
+         bench: projectUnitIds && !projectUnitIds.has(unitId) ? 0 : home.filter((p) => !assignedAnywhere.has(p.id)).length,
          departmentCount: [...departmentUnit.values()].filter((u) => u === unitId).length,
          projectCount: [...projectUnit.values()].filter((u) => u === unitId).length,
       });

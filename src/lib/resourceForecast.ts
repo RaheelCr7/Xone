@@ -18,7 +18,14 @@ export interface ForecastUser {
    roleName: string | null;
    departmentId: number | null;
    departmentName: string | null;
+   /** False for people outside the Project Delivery unit; idle ones aren't bench or spare capacity. Defaults to true. */
+   requiresProject?: boolean;
    assignments: ForecastAssignment[];
+}
+
+/** True when this person has nothing allocated and isn't expected to be on a project. */
+function idleByDesign(user: ForecastUser, allocation: number): boolean {
+   return allocation === 0 && user.requiresProject === false;
 }
 
 export const FORECAST_HORIZONS = ["TODAY", "7_DAYS", "30_DAYS", "60_DAYS", "90_DAYS"] as const;
@@ -64,6 +71,7 @@ export function calculateCapacityMetrics(users: ForecastUser[], effectiveDate: D
    let totalAllocatedCapacity = 0;
    let totalAvailableCapacity = 0;
    let totalOverallocatedCapacity = 0;
+   let counted = 0;
 
    for (const user of users) {
       let allocation = 0;
@@ -71,6 +79,8 @@ export function calculateCapacityMetrics(users: ForecastUser[], effectiveDate: D
          if (!isAssignmentEffective(a, effectiveDate)) continue;
          allocation += a.allocationPercentage;
       }
+      if (idleByDesign(user, allocation)) continue;
+      counted++;
 
       totalAllocatedCapacity += allocation;
       totalAvailableCapacity += Math.max(0, 100 - allocation);
@@ -85,7 +95,7 @@ export function calculateCapacityMetrics(users: ForecastUser[], effectiveDate: D
    }
 
    return {
-      totalResources: users.length,
+      totalResources: counted,
       fullyAllocated,
       partiallyAvailable,
       bench,
@@ -173,7 +183,7 @@ export function calculateFutureBench(
          allocation += a.allocationPercentage;
          if (a.allocationPercentage > 0) currentProject = a.projectName;
       }
-      if (allocation === 0) {
+      if (allocation === 0 && !idleByDesign(user, allocation)) {
          bench.push({
             userId: user.userId,
             fullName: user.fullName,
@@ -462,6 +472,7 @@ export function calculateUtilizationByDepartment(users: ForecastUser[], effectiv
          if (!isAssignmentEffective(a, effectiveDate)) continue;
          allocation += a.allocationPercentage;
       }
+      if (idleByDesign(user, allocation)) continue;
       const dept = deptMap.get(user.departmentId) ?? { name: user.departmentName ?? "Unassigned", totalAlloc: 0, available: 0, count: 0 };
       dept.totalAlloc += allocation;
       // Capacity is a sum of each person's free capacity. An overallocated

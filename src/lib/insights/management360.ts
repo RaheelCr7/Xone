@@ -8,6 +8,7 @@
  * ARCHITECTURE: This is a COMPOSITION layer. It does NOT own business logic.
  */
 
+import { getNoProjectNeededUserIds } from "@/lib/projectRequirementServer";
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { getAuthorizedPerformanceSummaries } from "@/lib/performance/public";
@@ -93,6 +94,8 @@ export async function getManagement360(actor: UserWithRole): Promise<Management3
    });
 
    const userIds = users.map((u) => u.id);
+   // People outside the Project Delivery unit aren't expected to be on a project, so idle ones aren't bench or spare capacity.
+   const noProjectNeeded = await getNoProjectNeededUserIds(userIds);
 
    // Load data from public contracts concurrently
    const [resourceResult, performanceResult, demandResult] = await Promise.all([
@@ -121,9 +124,11 @@ export async function getManagement360(actor: UserWithRole): Promise<Management3
          .reduce((sum, assignment) => sum + assignment.allocationPercentage, 0));
    }
 
-   const workforce = { totalResources: users.length, fullyAllocated: 0, partiallyAvailable: 0, bench: 0, overallocated: 0 };
+   const workforce = { totalResources: 0, fullyAllocated: 0, partiallyAvailable: 0, bench: 0, overallocated: 0 };
    for (const user of users) {
       const allocation = allocationByUser.get(user.id) ?? 0;
+      if (allocation === 0 && noProjectNeeded.has(user.id)) continue;
+      workforce.totalResources++;
       if (allocation === 0) workforce.bench++;
       else if (allocation < 100) workforce.partiallyAvailable++;
       else if (allocation === 100) workforce.fullyAllocated++;
@@ -155,9 +160,10 @@ export async function getManagement360(actor: UserWithRole): Promise<Management3
       const dept = deptMap.get(deptName) ?? { departmentName: deptName, resources: 0, totalAllocation: 0, availableCapacity: 0, bench: 0, overallocated: 0, avgKpi: null };
       dept.resources++;
       const allocation = allocationByUser.get(user.id) ?? 0;
+      const idleByDesign = allocation === 0 && noProjectNeeded.has(user.id);
       dept.totalAllocation += allocation;
-      dept.availableCapacity += Math.max(0, 100 - allocation);
-      if (allocation === 0) dept.bench++;
+      if (!idleByDesign) dept.availableCapacity += Math.max(0, 100 - allocation);
+      if (allocation === 0 && !idleByDesign) dept.bench++;
       if (allocation > 100) dept.overallocated++;
       const score = performanceByUser.get(user.id)?.currentScore;
       if (score !== null && score !== undefined) dept.avgKpi = (dept.avgKpi ?? 0) + score;
@@ -172,7 +178,7 @@ export async function getManagement360(actor: UserWithRole): Promise<Management3
       role.resources++;
       const allocation = allocationByUser.get(user.id) ?? 0;
       role.totalAllocation += allocation;
-      role.availableCapacity += Math.max(0, 100 - allocation);
+      if (!(allocation === 0 && noProjectNeeded.has(user.id))) role.availableCapacity += Math.max(0, 100 - allocation);
       roleMap.set(roleName, role);
    }
 

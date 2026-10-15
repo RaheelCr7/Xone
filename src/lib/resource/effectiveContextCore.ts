@@ -66,8 +66,10 @@ export interface EffectiveResourceContext {
    effectiveDate: Date;
    totalAllocation: number;
    utilizationStatus: UtilizationStatus;
-   /** Derived: no effective assignment on the date. */
+   /** Derived: no effective assignment on the date, for someone who is expected to be on a project. */
    isBench: boolean;
+   /** False for people outside the Project Delivery unit: having no project is normal for them. */
+   requiresProject: boolean;
    /** Derived: two or more effective assignments on the date. */
    isShared: boolean;
    assignments: EffectiveAssignmentContext[];
@@ -101,6 +103,7 @@ export function buildEffectiveResourceContext(
    effectiveDate: Date,
    rows: EffectiveContextAssignmentRow[],
    periods: DevelopmentManagerPeriodRow[],
+   requiresProject = true,
 ): EffectiveResourceContext {
    const toContext = (row: EffectiveContextAssignmentRow, at: Date): EffectiveAssignmentContext => ({
       assignmentId: row.id,
@@ -128,7 +131,8 @@ export function buildEffectiveResourceContext(
       effectiveDate,
       totalAllocation,
       utilizationStatus: deriveUtilizationStatus(totalAllocation),
-      isBench: effective.length === 0,
+      isBench: effective.length === 0 && requiresProject,
+      requiresProject,
       isShared: effective.length >= 2,
       assignments: effective.map((row) => toContext(row, effectiveDate)),
       futureAssignments: future.map((row) => toContext(row, row.startDate)),

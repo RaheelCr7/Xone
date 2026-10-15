@@ -132,3 +132,12 @@ export function diffCapabilities(saved: ReadonlySet<AdminCapability>, draft: Rea
    }
    return changes;
 }
+
+export type AreaLevel = "none" | "some" | "all";
+
+/** How much of an area a set of permissions covers: none, some, or all of its switches. */
+export function areaCoverage(area: CapabilityArea, enabled: ReadonlySet<AdminCapability>): { on: number; total: number; level: AreaLevel } {
+   const total = area.items.length;
+   const on = area.items.filter((item) => enabled.has(item.key)).length;
+   return { on, total, level: on === 0 ? "none" : on === total ? "all" : "some" };
+}

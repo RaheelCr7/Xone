@@ -56,7 +56,7 @@ export async function GET(request: Request) {
       const reportsTo = new Map(people.map((p) => [p.id, p.reportsTo?.fullName ?? null]));
       const today = new Date();
       const current = assignments.filter((a) => isAssignmentEffective({ allocationPercentage: a.allocationPercentage, startDate: a.startDate, plannedReleaseDate: a.plannedReleaseDate, actualReleaseDate: a.actualReleaseDate, status: a.status }, today));
-      const sheetPeople = rows.map((row) => ({ unitId: row.unitId, userId: row.userId, fullName: row.fullName, jobTitle: row.jobTitle, level: row.roleName, discipline: disciplineLabel(row.discipline), departmentName: row.departmentName, reportsTo: reportsTo.get(row.userId) ?? null, isManagement: row.departmentName === "Management" }));
+      const sheetPeople = rows.map((row) => ({ unitId: row.unitId, userId: row.userId, fullName: row.fullName, jobTitle: row.jobTitle, level: row.roleName, discipline: disciplineLabel(row.discipline), departmentName: row.departmentName, reportsTo: reportsTo.get(row.userId) ?? null, isManagement: row.departmentName === "Management", requiresProject: row.requiresProject }));
       const sheetAssignments = current.map((a) => ({ projectUnitId: a.project.unitId, userId: a.userId, projectName: a.project.name, projectRole: a.projectRole, teamLead: a.teamLead?.fullName ?? null, developmentManager: a.project.developmentManager?.fullName ?? null, allocationPercentage: a.allocationPercentage, startDate: a.startDate, plannedReleaseDate: a.plannedReleaseDate }));
       const stamp = today.toISOString().slice(0, 10);
       const units = await prisma.unit.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, head: { select: { fullName: true } } } });
@@ -87,7 +87,7 @@ export async function GET(request: Request) {
    const csv = toCsv(
       headers,
       rows.map((row) => {
-         const cells = [row.fullName, row.jobTitle ?? "", disciplineLabel(row.discipline), row.totalAllocation, row.availableCapacity, UTILIZATION_LABEL[row.status], row.isShared ? "Yes" : "No", row.leave.status === "ON_LEAVE" ? "On leave" : row.leave.status === "PARTIAL" ? "Half day" : ""];
+         const cells = [row.fullName, row.jobTitle ?? "", disciplineLabel(row.discipline), row.totalAllocation, row.availableCapacity, row.status === "BENCH" && !row.requiresProject ? "No project needed" : UTILIZATION_LABEL[row.status], row.isShared ? "Yes" : "No", row.leave.status === "ON_LEAVE" ? "On leave" : row.leave.status === "PARTIAL" ? "Half day" : ""];
          if (showLevel) cells.splice(2, 0, row.roleName ?? "");
          return cells;
       }),

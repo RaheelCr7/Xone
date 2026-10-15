@@ -19,6 +19,8 @@ import { prisma } from "@/lib/prisma";
 import type { UserWithRole } from "@/lib/auth";
 import { canViewResourceUser, getResourceScope } from "@/lib/authorization";
 import { computeTotalAllocation, deriveUtilizationStatus, computeAvailableCapacity, isAssignmentEffective, type UtilizationStatus } from "@/lib/resourceAllocationMath";
+import { requiresProject } from "@/lib/projectRequirement";
+import { getNoProjectNeededUserIds } from "@/lib/projectRequirementServer";
 import { developmentManagerAt, type DevelopmentManagerPeriodRow } from "@/lib/resource/effectiveContextCore";
 
 // ─── Public Types ───
@@ -32,6 +34,8 @@ export interface ResourceContext {
    totalAllocation: number;
    availableCapacity: number;
    allocationStatus: UtilizationStatus;
+   /** False for people outside the Project Delivery unit: 0% allocation is normal for them, not bench. */
+   requiresProject: boolean;
    currentAssignments: ResourceAssignmentRef[];
    /** Scheduled to start after the context date (not yet counting toward allocation). */
    futureAssignments: ResourceAssignmentRef[];
@@ -120,7 +124,7 @@ function developmentManagerNameAt(
 export async function getResourceContext(userId: number, effectiveDate: Date = new Date()): Promise<ResourceContext | null> {
    const user = await prisma.user.findUnique({
       where: { id: userId },
-      include: { role: true, department: true },
+      include: { role: true, department: { include: { unit: { select: { name: true } } } } },
    });
    if (!user) return null;
 
@@ -202,6 +206,7 @@ export async function getResourceContext(userId: number, effectiveDate: Date = n
       totalAllocation,
       availableCapacity: computeAvailableCapacity(totalAllocation),
       allocationStatus: deriveUtilizationStatus(totalAllocation),
+      requiresProject: requiresProject(user.department?.unit?.name),
       currentAssignments,
       futureAssignments,
       isShared: currentAssignments.length >= 2,
@@ -231,7 +236,7 @@ export async function getAuthorizedResourceContexts(
    const [users, assignments] = await Promise.all([
       prisma.user.findMany({
          where: { id: { in: userIds }, isActive: true },
-         select: { id: true, fullName: true, jobTitle: true, role: { select: { name: true } }, department: { select: { name: true } } },
+         select: { id: true, fullName: true, jobTitle: true, role: { select: { name: true } }, department: { select: { name: true, unit: { select: { name: true } } } } },
       }),
       prisma.projectResourceAssignment.findMany({
          where: { userId: { in: userIds } },
@@ -263,6 +268,7 @@ export async function getAuthorizedResourceContexts(
          totalAllocation,
          availableCapacity: computeAvailableCapacity(totalAllocation),
          allocationStatus: deriveUtilizationStatus(totalAllocation),
+         requiresProject: requiresProject(user.department?.unit?.name),
          currentAssignments: effective.map((a) => ({
             assignmentId: a.id, projectId: a.projectId, projectTeamId: a.projectTeamId,
             projectName: a.project.name, projectCode: a.project.projectCode,
@@ -303,7 +309,10 @@ export async function getAuthorizedReleaseBenchRisks(
       byUser.set(assignment.userId, group);
    }
    const risks = new Map<number, ResourceReleaseRef>();
+   // Becoming unallocated is only a risk for people who are expected to be on a project.
+   const noProjectNeeded = await getNoProjectNeededUserIds(userIds);
    for (const [userId, rows] of byUser) {
+      if (noProjectNeeded.has(userId)) continue;
       const nextRelease = rows.filter((row) => row.plannedReleaseDate && row.plannedReleaseDate > now && isAssignmentEffective(row, now))
          .sort((a, b) => a.plannedReleaseDate!.getTime() - b.plannedReleaseDate!.getTime())[0];
       if (!nextRelease?.plannedReleaseDate) continue;
@@ -326,6 +335,7 @@ export async function getResourceAvailability(userId: number, date: Date = new D
    totalAllocation: number;
    availableCapacity: number;
    status: UtilizationStatus;
+   requiresProject: boolean;
 } | null> {
    const context = await getResourceContext(userId, date);
    if (!context) return null;
@@ -333,6 +343,7 @@ export async function getResourceAvailability(userId: number, date: Date = new D
       totalAllocation: context.totalAllocation,
       availableCapacity: context.availableCapacity,
       status: context.allocationStatus,
+      requiresProject: context.requiresProject,
    };
 }
 
@@ -394,7 +405,7 @@ export async function getResourceCapacitySummary(scopeUserIds: number[]): Promis
       if (!availability) continue;
       totalAllocated += availability.totalAllocation;
       totalAvailable += availability.availableCapacity;
-      if (availability.status === "BENCH") benchCount++;
+      if (availability.status === "BENCH" && availability.requiresProject) benchCount++;
       if (availability.status === "OVERALLOCATED") overallocatedCount++;
    }
 

@@ -124,3 +124,22 @@ describe("buildUnitWorkbookSheets", () => {
       expect(sales?.notes).toEqual(["No people or projects in this unit yet."]);
    });
 });
+
+describe("people outside the Project Delivery unit", () => {
+   const make = (userId: number, fullName: string, requiresProject?: boolean): SheetPerson => ({ userId, fullName, jobTitle: "Staff", level: null, discipline: "Other", departmentName: "Dept", reportsTo: null, ...(requiresProject === undefined ? {} : { requiresProject }) });
+
+   it("labels a project-less person who needs no project instead of calling them bench", () => {
+      const sheet = buildAllocationSheet([make(1, "Sara", false), make(2, "Tom", true)], [], false);
+      const status = sheet.headers.indexOf("Status");
+      expect(sheet.rows.map((row) => row[status])).toEqual(["No project needed", "On bench"]);
+   });
+
+   it("keeps them out of the Bench tab but gives them their own tab", () => {
+      const sheets = buildWorkbookSheets([make(1, "Sara", false), make(2, "Tom", true)], [], false);
+      const names = sheets.map((s) => s.name);
+      expect(names).toContain("Bench");
+      expect(names).toContain("No project needed");
+      expect(sheets.find((s) => s.name === "Bench")?.rows.map((r) => r[0])).toEqual(["Tom"]);
+      expect(sheets.find((s) => s.name === "No project needed")?.rows.map((r) => r[0])).toEqual(["Sara"]);
+   });
+});

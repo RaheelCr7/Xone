@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { buildUnitStats, unitSplitsFor, type UnitStats } from "@/lib/unitsCore";
+import { requiresProject } from "@/lib/projectRequirement";
 
 export interface UnitSummary extends UnitStats {
    id: number;
@@ -24,12 +25,14 @@ async function loadBase(now = new Date()) {
    const departmentUnit = new Map(departments.map((d) => [d.id, d.unitId] as const));
    const projectUnit = new Map(projects.map((p) => [p.id, p.unitId] as const));
    const live = assignments.filter((a) => projectUnit.has(a.projectId)).map((a) => ({ userId: a.userId, projectId: a.projectId, allocation: a.allocationPercentage }));
-   return { units, departments, projects, people, assignments: live, departmentUnit, projectUnit };
+   // Only units whose people are expected to be on a project report bench.
+   const projectUnitIds = new Set(units.filter((u) => requiresProject(u.name)).map((u) => u.id));
+   return { units, departments, projects, people, assignments: live, departmentUnit, projectUnit, projectUnitIds };
 }
 
 export async function getUnitsOverview(): Promise<UnitSummary[]> {
    const base = await loadBase();
-   const stats = buildUnitStats({ unitIds: base.units.map((u) => u.id), departmentUnit: base.departmentUnit, projectUnit: base.projectUnit, people: base.people, assignments: base.assignments });
+   const stats = buildUnitStats({ unitIds: base.units.map((u) => u.id), departmentUnit: base.departmentUnit, projectUnit: base.projectUnit, people: base.people, assignments: base.assignments, projectUnitIds: base.projectUnitIds });
    return base.units.map((unit) => ({
       ...(stats.get(unit.id) as UnitStats),
       id: unit.id,
@@ -52,7 +55,7 @@ export async function getUnitDetail(unitId: number): Promise<UnitDetail | null> 
    const base = await loadBase();
    const unit = base.units.find((u) => u.id === unitId);
    if (!unit) return null;
-   const stats = buildUnitStats({ unitIds: [unitId], departmentUnit: base.departmentUnit, projectUnit: base.projectUnit, people: base.people, assignments: base.assignments });
+   const stats = buildUnitStats({ unitIds: [unitId], departmentUnit: base.departmentUnit, projectUnit: base.projectUnit, people: base.people, assignments: base.assignments, projectUnitIds: base.projectUnitIds });
    const unitName = new Map(base.units.map((u) => [u.id, u.name] as const));
 
    const departments = base.departments

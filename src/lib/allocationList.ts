@@ -14,6 +14,8 @@ export interface ListPerson {
    role: string;
    discipline: string;
    status: ListStatus;
+   /** False for people outside the Project Delivery unit: no project is normal, so they are never shown as bench. */
+   requiresProject?: boolean;
    total: number;
    free: number;
    shared: boolean;

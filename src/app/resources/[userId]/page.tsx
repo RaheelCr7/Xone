@@ -73,8 +73,9 @@ export default async function Resource360Page({ params, searchParams }: { params
 
    const capacityItems = activeAssignments.map((a) => ({ projectId: a.projectId, name: a.projectName, percent: a.allocationPercentage }));
    const dayText = (date: Date | null) => (date ? date.toLocaleDateString() : "—");
-   const statusLabel = ALLOCATION_STATUS_LABEL[resourceCtx.allocationStatus] ?? resourceCtx.allocationStatus;
-   const statusVariant = resourceCtx.allocationStatus === "OVERALLOCATED" ? "danger" : resourceCtx.allocationStatus === "BENCH" ? "success" : resourceCtx.allocationStatus === "FULLY_ALLOCATED" ? "neutral" : "warning";
+   const noProjectNeeded = resourceCtx.allocationStatus === "BENCH" && !resourceCtx.requiresProject;
+   const statusLabel = noProjectNeeded ? "No project needed" : (ALLOCATION_STATUS_LABEL[resourceCtx.allocationStatus] ?? resourceCtx.allocationStatus);
+   const statusVariant = noProjectNeeded ? "neutral" : resourceCtx.allocationStatus === "OVERALLOCATED" ? "danger" : resourceCtx.allocationStatus === "BENCH" ? "success" : resourceCtx.allocationStatus === "FULLY_ALLOCATED" ? "neutral" : "warning";
    const warning = performanceSummary?.warningStatus;
 
    const rowClass = "flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-100 py-2.5 last:border-0";
@@ -94,7 +95,7 @@ export default async function Resource360Page({ params, searchParams }: { params
                <span className="w-12 text-right font-semibold text-ink">{a.allocationPercentage}%</span>
             </div>
          ))}
-         {activeAssignments.length === 0 && empty("No current assignments. This person is on the bench.")}
+         {activeAssignments.length === 0 && empty(noProjectNeeded ? "No current assignments. People outside Project Delivery are not expected to be on a project." : "No current assignments. This person is on the bench.")}
       </div>
    );
 

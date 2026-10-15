@@ -35,7 +35,9 @@ function PersonCard({ person, index }: { person: ListPerson; index: number }) {
                </div>
                <p className="truncate text-xs text-slate-500">{[person.role, person.discipline].filter(Boolean).join(" · ") || "—"}</p>
             </div>
-            <Badge variant={STATUS_VARIANT[person.status]}>{STATUS_TEXT[person.status]}</Badge>
+            {person.status === "BENCH" && person.requiresProject === false
+               ? <Badge variant="neutral">No project needed</Badge>
+               : <Badge variant={STATUS_VARIANT[person.status]}>{STATUS_TEXT[person.status]}</Badge>}
          </div>
 
          <div className="mt-3 flex items-center gap-3">
