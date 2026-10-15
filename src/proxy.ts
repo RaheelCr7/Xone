@@ -9,6 +9,9 @@ export function proxy(request: NextRequest) {
 
   if (!hasSessionCookie) {
     const loginUrl = new URL("/login", request.url);
+    // Remember where they were going so login can send them back (safeNextPath re-checks it at login).
+    const wanted = `${request.nextUrl.pathname}${request.nextUrl.search}`;
+    if (wanted !== "/" && wanted !== "/login") loginUrl.searchParams.set("next", wanted);
     return NextResponse.redirect(loginUrl);
   }
 

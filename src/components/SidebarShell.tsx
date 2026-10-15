@@ -36,6 +36,8 @@ export interface SidebarLinkItem {
   exact?: boolean;
   /** Filters (from the URL) that follow the person when they click this entry. */
   carry?: string[];
+  /** A different app on the same host (for example the IT Service Desk): a plain link, not a client-side route. */
+  external?: boolean;
 }
 
 export interface SidebarGroup {
@@ -223,10 +225,11 @@ export default function SidebarShell({
                     <div className="mt-1 space-y-0.5">
                       {group.items.map((item) => {
                         const active = itemActive(item);
+                        const LinkTag = item.external ? "a" : Link;
                         return (
-                          <Link
+                          <LinkTag
                             key={item.href}
-                            href={hrefFor(item)}
+                            href={item.external ? item.href : hrefFor(item)}
                             onClick={closeMobile}
                             tabIndex={open ? undefined : -1}
                             className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
@@ -242,7 +245,7 @@ export default function SidebarShell({
                                 {item.badge}
                               </span>
                             ) : null}
-                          </Link>
+                          </LinkTag>
                         );
                       })}
                     </div>

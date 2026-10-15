@@ -1,0 +1,63 @@
+{
+  "_comment": "Golden vectors for the XOne session token. The SAME file must pass in xone-servicedesk and kpi-scorecard. Secret is a test value only.",
+  "secret": "golden-test-secret-not-a-real-secret",
+  "now": 1790000000000,
+  "cases": [
+    {
+      "name": "valid token",
+      "token": "eyJ1c2VySWQiOjQyLCJpc3N1ZWRBdCI6MTc4OTk5OTk5OTAwMCwic2Vzc2lvblZlcnNpb24iOjN9.r6jh7EK5PfkjUx8-I1Xe8Ki_RK8Sckv4mPFn_E0CKgo",
+      "expect": {
+        "userId": 42,
+        "sessionVersion": 3
+      }
+    },
+    {
+      "name": "valid token with sessionVersion 0",
+      "token": "eyJ1c2VySWQiOjcsImlzc3VlZEF0IjoxNzg5OTk5OTk1MDAwLCJzZXNzaW9uVmVyc2lvbiI6MH0.cuN9WXUvvInTvlhiTo5kn8Y86b5KEgRCHV0yVoVv0HI",
+      "expect": {
+        "userId": 7,
+        "sessionVersion": 0
+      }
+    },
+    {
+      "name": "wrong secret",
+      "token": "eyJ1c2VySWQiOjQyLCJpc3N1ZWRBdCI6MTc4OTk5OTk5OTAwMCwic2Vzc2lvblZlcnNpb24iOjN9.x7CyY0fLddwPsWeNDcQ_WwGYZ3DiXBX5vM4F8U0fkVU",
+      "expect": null
+    },
+    {
+      "name": "tampered payload (userId changed)",
+      "token": "eyJ1c2VySWQiOjEsImlzc3VlZEF0IjoxNzg5OTk5OTk5MDAwLCJzZXNzaW9uVmVyc2lvbiI6M30.r6jh7EK5PfkjUx8-I1Xe8Ki_RK8Sckv4mPFn_E0CKgo",
+      "expect": null
+    },
+    {
+      "name": "expired (older than 7 days)",
+      "token": "eyJ1c2VySWQiOjQyLCJpc3N1ZWRBdCI6MTc4OTM5NTE5NTAwMCwic2Vzc2lvblZlcnNpb24iOjN9.ND_UocyxVU3c_huEp_kI9FKU8Cio27hjTXS_Px17qHo",
+      "expect": null
+    },
+    {
+      "name": "issued in the future",
+      "token": "eyJ1c2VySWQiOjQyLCJpc3N1ZWRBdCI6MTc5MDAwMDA2MDAwMCwic2Vzc2lvblZlcnNpb24iOjN9.tLKo6p0TSUftykevxjBTdPu1XDpnERqD08yboIxR4LU",
+      "expect": null
+    },
+    {
+      "name": "non-integer userId",
+      "token": "eyJ1c2VySWQiOiI0MiIsImlzc3VlZEF0IjoxNzg5OTk5OTk5MDAwLCJzZXNzaW9uVmVyc2lvbiI6M30.bR5KdMtUK6ym57gsMw26DWH9VsRoP-XSO-5b-tMXkAA",
+      "expect": null
+    },
+    {
+      "name": "missing signature",
+      "token": "eyJ1c2VySWQiOjQyLCJpc3N1ZWRBdCI6MTc4OTk5OTk5OTAwMCwic2Vzc2lvblZlcnNpb24iOjN9",
+      "expect": null
+    },
+    {
+      "name": "empty token",
+      "token": "",
+      "expect": null
+    },
+    {
+      "name": "garbage",
+      "token": "not.a.token",
+      "expect": null
+    }
+  ]
+}

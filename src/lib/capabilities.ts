@@ -40,6 +40,11 @@ export const CAPABILITY_KEYS = [
   "canViewPerformanceHistory",
   "canExportPerformance",
   "canManagePerformance",
-  "canUseAIPerformanceQuery"
+  "canUseAIPerformanceQuery",
+  "canWorkTickets",
+  "canViewAllTickets",
+  "canManageServiceDesk",
+  "canManageWorkflows",
+  "canViewDeskReports"
 ] as const;
 export type AdminCapability = typeof CAPABILITY_KEYS[number];

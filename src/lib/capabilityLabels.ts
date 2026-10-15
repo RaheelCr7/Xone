@@ -68,6 +68,16 @@ export const CAPABILITY_GROUPS: { title: string; items: Partial<Record<AdminCapa
       canUseAIPerformanceQuery: "Ask about performance",
     },
   },
+  {
+    title: "IT Service Desk",
+    items: {
+      canWorkTickets: "Work service desk tickets",
+      canViewAllTickets: "See every service desk ticket",
+      canManageServiceDesk: "Manage the service desk",
+      canManageWorkflows: "Manage ticket workflows",
+      canViewDeskReports: "See service desk reports",
+    },
+  },
 ];
 
 /** Plain-English list of what an admin role allows, grouped; empty groups are dropped. */

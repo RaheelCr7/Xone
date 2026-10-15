@@ -112,6 +112,17 @@ export const CAPABILITY_AREAS: CapabilityArea[] = [
          c("canUseAIPerformanceQuery", "Ask about performance", "AI questions about scores"),
       ],
    },
+   {
+      key: "servicedesk",
+      title: "IT Service Desk",
+      items: [
+         c("canWorkTickets", "Work tickets", "See and work tickets in their queues in the IT Service Desk"),
+         c("canViewAllTickets", "View all tickets", "See every ticket in the service desk, not just their own queues"),
+         c("canManageServiceDesk", "Manage the service desk", "Queues, categories, catalog, SLA targets and desk settings"),
+         c("canManageWorkflows", "Manage workflows", "Edit and publish ticket workflows and approval steps"),
+         c("canViewDeskReports", "View service desk reports", "Volume, SLA and backlog reports for the service desk"),
+      ],
+   },
 ];
 
 export const CAPABILITY_LABELS: Record<AdminCapability, string> = Object.fromEntries(

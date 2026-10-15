@@ -43,14 +43,14 @@ const NOTES: { title: string; text: string; icon: ReactNode }[] = [
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; setup?: string }>;
+  searchParams: Promise<{ error?: string; setup?: string; next?: string }>;
 }) {
   const currentUser = await getCurrentUser();
   if (currentUser) {
     redirect("/");
   }
 
-  const { error } = await searchParams;
+  const { error, next } = await searchParams;
   const userCount = await prisma.user.count();
   const isFirstRun = userCount === 0;
 
@@ -94,6 +94,7 @@ export default async function LoginPage({
             </form>
           ) : (
             <form action={loginAction} className="space-y-4">
+              <input type="hidden" name="next" value={next ?? ""} />
               <TextField label="Username" name="username" autoComplete="username" placeholder="Your username" required autoFocus />
               <PasswordField label="Password" name="password" autoComplete="current-password" placeholder="Enter your password" required />
               <Button type="submit" className="mt-1 w-full justify-center py-3">

@@ -170,6 +170,13 @@ model AdminRole {
   canManagePerformance Boolean @default(false)
   canUseAIPerformanceQuery Boolean @default(false)
 
+  // IT Service Desk (separate app, reads these through the sd_identity_v1_admin_role view)
+  canWorkTickets Boolean @default(false)
+  canViewAllTickets Boolean @default(false)
+  canManageServiceDesk Boolean @default(false)
+  canManageWorkflows Boolean @default(false)
+  canViewDeskReports Boolean @default(false)
+
   id   Int    @id @default(autoincrement())
   name String @unique
 

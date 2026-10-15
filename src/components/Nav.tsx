@@ -92,6 +92,8 @@ export default async function Nav({ children }: { children: ReactNode }) {
     { href: "/me", label: "My scorecard", icon: "scorecard" },
     { href: `/performance/360/${user.id}`, label: "My Performance", icon: "scorecard" },
     { href: "/leave", label: "My Leave", icon: "calendar" },
+    // The IT Service Desk is a separate app on the same host and shares this login.
+    { href: "/servicedesk", label: "IT Service Desk", icon: "requests", external: true },
   ];
   groups.push({ label: "My Work", icon: "project", items: myWork });
 

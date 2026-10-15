@@ -63,7 +63,7 @@ describe("F4 navigation integrity", () => {
    for (const [name, user] of Object.entries(PERSONAS)) {
       it(`${name}: every link resolves to a real page, with no duplicate links or labels`, async () => {
          const { items } = await nav(user);
-         const dead = items.filter((item) => !routeExists(item.href.replace(/^\/(performance\/360|resources)\/7$/, "$&")));
+         const dead = items.filter((item) => !item.external && !routeExists(item.href.replace(/^\/(performance\/360|resources)\/7$/, "$&")));
          expect(dead.map((item) => item.href)).toEqual([]);
          expect(new Set(items.map((item) => item.href)).size).toBe(items.length);
          expect(new Set(items.map((item) => item.label)).size).toBe(items.length);

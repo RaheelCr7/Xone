@@ -4,43 +4,46 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { establishSession, hashPassword, verifyPassword } from "@/lib/auth";
 import { clearLoginFailures, consumeLoginAttempt } from "@/lib/loginThrottle";
+import { safeNextPath } from "@/lib/safeNext";
 
 function loginKey(username: string) { return `${username.toLowerCase()}:${process.env.X_FORWARDED_FOR ?? "local"}`; }
 
-function fail(mode: "login" | "setup", message: string): never {
+function fail(mode: "login" | "setup", message: string, next = ""): never {
   const param = mode === "setup" ? "setup=1&error" : "error";
-  redirect(`/login?${param}=${encodeURIComponent(message)}`);
+  const keep = next ? `&next=${encodeURIComponent(next)}` : "";
+  redirect(`/login?${param}=${encodeURIComponent(message)}${keep}`);
 }
 
 export async function loginAction(formData: FormData) {
   const username = String(formData.get("username") ?? "").trim();
   const password = String(formData.get("password") ?? "");
+  const next = safeNextPath(String(formData.get("next") ?? ""), "");
 
   if (!username || !password) {
-    fail("login", "Enter your username and password.");
+    fail("login", "Enter your username and password.", next);
   }
   const throttleKey = loginKey(username);
   const attempt = await consumeLoginAttempt(throttleKey);
-  if (!attempt.allowed) fail("login", "Too many failed attempts. Try again later.");
+  if (!attempt.allowed) fail("login", "Too many failed attempts. Try again later.", next);
 
   const user = await prisma.user.findUnique({ where: { username } });
   if (!user || !user.isActive) {
-    fail("login", "Invalid username or password.");
+    fail("login", "Invalid username or password.", next);
   }
 
   const valid = await verifyPassword(password, user.passwordHash);
   if (!valid) {
-    fail("login", "Invalid username or password.");
+    fail("login", "Invalid username or password.", next);
   }
 
   if (user.isSuspended) {
-    fail("login", "Your account is temporarily suspended. Contact your admin.");
+    fail("login", "Your account is temporarily suspended. Contact your admin.", next);
   }
 
   await clearLoginFailures(throttleKey);
 
   await establishSession(user.id);
-  redirect("/home");
+  redirect(next || "/home");
 }
 
 export async function setupFirstAdminAction(formData: FormData) {
