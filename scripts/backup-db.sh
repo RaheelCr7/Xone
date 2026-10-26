@@ -19,6 +19,6 @@ mkdir -p "$BACKUP_DIR"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 file="$BACKUP_DIR/${db}-${stamp}.sql.gz"
 MYSQL_PWD="$pass" mysqldump -h "$host" -P "$port" -u "$user" --single-transaction --routines --no-tablespaces "$db" | gzip > "$file"
-shasum -a 256 "$file" > "$file.sha256"
+if command -v sha256sum >/dev/null 2>&1; then sha256sum "$file" > "$file.sha256"; else shasum -a 256 "$file" > "$file.sha256"; fi
 find "$BACKUP_DIR" -name "${db}-*.sql.gz*" -mtime "+$RETAIN_DAYS" -delete
 echo "backup written: $file ($(du -h "$file" | cut -f1))"

@@ -14,6 +14,8 @@ database `kpi_scorecard`. Nothing is deployed without the owner's explicit say-s
 | What it was | The isolation-level hotfix (TiDB init SQL) on top of the 1 Oct "deploy everything" build |
 | Git commit | None. This deployment pre-dates committing, so its source can't be reproduced exactly from git. |
 
+> The next Vercel deploy must follow the branch process below so that it has a commit. Until then this row is the only record of what is live.
+
 ### What differs between live and the `local` branch
 
 70 source files changed after this deployment. The biggest user-visible differences: Units, the Departments, Users
@@ -26,6 +28,8 @@ are applied there:
 1. `20261005090000_units`
 2. `20261006090000_employee_hr_fields`
 3. `20261006100000_user_joining_date`
+4. `20261015100000_service_desk_capabilities`
+5. `20261015100100_service_desk_identity_views`
 
 Vercel's file listing for this deployment is incomplete, so only 12 changed files could be matched exactly
 (`prisma/schema.prisma`, `src/components/{DownloadMenu,Nav,ProjectsList,SidebarShell,UsersListClient}.tsx`,
@@ -56,3 +60,7 @@ It is deployed from this Mac with `deploy/redeploy.sh`, not from Vercel, and has
 | Deployed | Method | Commit | Notes |
 |---|---|---|---|
 | 2026-10-08 | `deploy/redeploy.sh` | uncommitted working tree on branch `local` at the time | First install; AI and email left off |
+
+The nearest commit to that tree is tagged `office-2026-10-08` (`75613b6`). Since the Phase 0 cleanup, `deploy/redeploy.sh` backs up
+the database first, builds into an idle slot, applies migrations, switches, and rolls back on a failed health check. It prints the
+deployed commit; record it here after each deploy. Pending on the office server: migrations 4 and 5 from the list above.
