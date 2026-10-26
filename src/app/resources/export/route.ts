@@ -8,6 +8,7 @@ import ExcelJS from "exceljs";
 import { UTILIZATION_LABEL } from "@/lib/resourceAllocationMath";
 import { toCsv } from "@/lib/csv";
 import { disciplineLabel } from "@/lib/discipline";
+import { logAudit } from "@/lib/auditLog";
 
 function addSheets(workbook: ExcelJS.Workbook, sheets: WorkbookSheet[]) {
    for (const sheet of sheets) {
@@ -43,6 +44,12 @@ export async function GET(request: Request) {
    const rows = allRows.filter((row) => departmentId === null || row.departmentId === departmentId);
    const showLevel = canViewStaffLevel(user);
    const params = new URL(request.url).searchParams;
+   await logAudit({
+      category: "USER",
+      actorId: user.id,
+      action: "EXPORT_ALLOCATION",
+      details: `Exported the allocation board: ${rows.length} people, sheet=${params.get("sheet") ?? "allocation"}, format=${params.get("format") ?? "csv"}, unit=${scopeUnitId ?? "all"}, department=${departmentId ?? "all"}.`,
+   });
    if (params.get("sheet") !== "summary") {
       const ids = rows.map((row) => row.userId);
       const [people, assignments] = await Promise.all([

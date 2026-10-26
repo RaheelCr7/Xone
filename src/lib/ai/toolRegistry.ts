@@ -7,6 +7,7 @@ import type { AIToolDefinition, AIToolResult } from "./provider";
 import type { UserWithRole } from "@/lib/auth";
 import { hasCapability, isSuperAdmin } from "@/lib/auth";
 import { getPerformanceScope, getResourceScope } from "@/lib/authorization";
+import { getAccessibleProjectIds } from "@/lib/projectScope";
 
 export interface AIToolContext {
    user: UserWithRole;
@@ -662,10 +663,12 @@ async function enforceResourceScope(user: UserWithRole, targetUserId: number): P
    return (await getResourceScope(user)).includes(targetUserId);
 }
 
-function enforceProjectScope(user: UserWithRole): boolean {
+async function enforceProjectScope(user: UserWithRole, projectId: number): Promise<boolean> {
    if (isSuperAdmin(user)) return true;
-   if (hasCapability(user, "canViewProjects")) return true;
-   return false;
+   if (!hasCapability(user, "canViewProjects")) return false;
+   // The capability is org-wide by default, but a UserProjectScope override narrows it to specific projects.
+   const accessible = await getAccessibleProjectIds(user, { hasOrgWideDefault: true, includePM: true });
+   return accessible === null || accessible.includes(projectId);
 }
 
 // ─── Execution ───
@@ -701,7 +704,7 @@ export async function executeAITool(toolName: string, args: Record<string, unkno
       }
    }
    if (!tool.selfAuthorizing && args.projectId && typeof args.projectId === "number") {
-      if (!enforceProjectScope(context.user)) {
+      if (!(await enforceProjectScope(context.user, args.projectId))) {
          return { toolCallId: "", name: toolName, result: null, error: "You do not have permission to access this project." };
       }
    }

@@ -5,6 +5,7 @@ import { getPerformanceScope } from "@/lib/authorization";
 import { RATING_LABEL } from "@/lib/scoring";
 import { toCsv } from "@/lib/csv";
 import { scorePeriodLabel } from "@/lib/reviewPeriodDisplay";
+import { logAudit } from "@/lib/auditLog";
 
 export async function GET(
   _request: Request,
@@ -56,6 +57,7 @@ export async function GET(
     ["Review Period", "Status", "Average %", "Scored By", "KPI", "Rating", "Comment"],
     rows,
   );
+  await logAudit({ category: "USER", actorId: user.id, targetUserId, action: "EXPORT_USER_SCORES", details: `Exported ${scores.length} scores as CSV.` });
 
   return new NextResponse(csv, {
     headers: {

@@ -24,9 +24,17 @@ describe("profile image upload boundary", () => {
    });
 
    it("accepts an allowed image at exactly 5 MB and audits the update", async () => {
-      const image = new File([new Uint8Array(5 * 1024 * 1024)], "avatar.png", { type: "image/png" });
+      const bytes = new Uint8Array(5 * 1024 * 1024);
+      bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]); // real PNG signature
+      const image = new File([bytes], "avatar.png", { type: "image/png" });
       await expect(updateProfileAction(profileForm(image))).rejects.toThrow("REDIRECT:/profile?saved=1");
       expect(prisma.$transaction).toHaveBeenCalledOnce();
+   });
+
+   it("rejects a file whose bytes are not an image even when the browser calls it PNG", async () => {
+      const image = new File([new Uint8Array(1024)], "avatar.png", { type: "image/png" });
+      await expect(updateProfileAction(profileForm(image))).rejects.toThrow("JPEG%2C%20PNG%2C%20GIF%2C%20or%20WebP");
+      expect(prisma.$transaction).not.toHaveBeenCalled();
    });
 
    it("rejects an image above 5 MB before writing", async () => {

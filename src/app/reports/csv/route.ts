@@ -4,6 +4,7 @@ import { requireUser, hasCapability, isSuperAdmin } from "@/lib/auth";
 import { getPerformanceScope } from "@/lib/authorization";
 import { toCsv } from "@/lib/csv";
 import { scorePeriodLabel } from "@/lib/reviewPeriodDisplay";
+import { logAudit } from "@/lib/auditLog";
 
 export async function GET() {
   const user = await requireUser();
@@ -40,6 +41,7 @@ export async function GET() {
     ["Name", "Username", "Project", "Review Period", "Status", "Average %", "Scored By", "Comment"],
     rows,
   );
+  await logAudit({ category: "USER", actorId: user.id, action: "EXPORT_TEAM_SCORES", details: `Exported ${scores.length} scores for ${scopeIds.length} people as CSV.` });
 
   return new NextResponse(csv, {
     headers: {

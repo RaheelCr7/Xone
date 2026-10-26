@@ -13,7 +13,7 @@ import type { User, Role, AdminRole } from "@/generated/prisma/client";
 
 export type UserWithRole = User & { role: Role | null; adminRole: AdminRole | null };
 
-import { CAPABILITY_KEYS, type AdminCapability } from "@/lib/capabilities";
+import { APP_ADMIN_CAPABILITIES, type AdminCapability } from "@/lib/capabilities";
 export type { AdminCapability } from "@/lib/capabilities";
 
 const BCRYPT_ROUNDS = 12;
@@ -64,9 +64,10 @@ export async function requireUser(): Promise<UserWithRole> {
   return user;
 }
 
+/** Gate for the /admin area: any capability of this app. Service-desk-only roles do not count (see APP_ADMIN_CAPABILITIES). */
 export async function requireAdmin(): Promise<UserWithRole> {
   const user = await requireUser();
-  if (!CAPABILITY_KEYS.some((capability) => hasCapability(user, capability))) redirect("/");
+  if (!APP_ADMIN_CAPABILITIES.some((capability) => hasCapability(user, capability))) redirect("/");
   return user;
 }
 

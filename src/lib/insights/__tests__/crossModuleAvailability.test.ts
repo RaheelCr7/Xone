@@ -21,7 +21,7 @@ describe("cross-module analytics availability", () => {
       vi.mocked(prisma.user.findMany).mockResolvedValue([{ id: 1, fullName: "A", role: null, department: null }] as never);
       vi.mocked(getAuthorizedResourceContexts).mockResolvedValue(new Map([[1, {
          userId: 1, fullName: "A", roleName: null, jobTitle: null, departmentName: null, totalAllocation: 0,
-         availableCapacity: 100, allocationStatus: "BENCH", currentAssignments: [], futureAssignments: [], isShared: false, upcomingReleases: [],
+         availableCapacity: 100, allocationStatus: "BENCH", currentAssignments: [], futureAssignments: [], isShared: false, upcomingReleases: [], requiresProject: true,
       }]]));
       vi.mocked(getAuthorizedPerformanceSummaries).mockResolvedValue(new Map([[1, {
          userId: 1, fullName: "A", currentScore: 0, previousScore: null,
@@ -45,7 +45,7 @@ describe("cross-module analytics availability", () => {
       vi.mocked(getAuthorizedResourceContexts).mockResolvedValue(new Map(ids.map((id) => [id, {
          userId: id, fullName: `User ${id}`, roleName: null, jobTitle: null, departmentName: null,
          totalAllocation: 50, availableCapacity: 50, allocationStatus: "PARTIALLY_AVAILABLE" as const,
-         currentAssignments: [{ assignmentId: id, projectId: 3, projectTeamId: 5, projectName: "Apollo", projectCode: "APOLLO", projectRole: null, allocationPercentage: 50, startDate: new Date("2026-01-01"), plannedReleaseDate: null, status: "ACTIVE", teamLeadName: null, developmentManagerName: null }], futureAssignments: [], isShared: false, upcomingReleases: [],
+         currentAssignments: [{ assignmentId: id, projectId: 3, projectTeamId: 5, projectName: "Apollo", projectCode: "APOLLO", projectRole: null, allocationPercentage: 50, startDate: new Date("2026-01-01"), plannedReleaseDate: null, status: "ACTIVE", teamLeadName: null, developmentManagerName: null }], futureAssignments: [], isShared: false, upcomingReleases: [], requiresProject: true,
       }])));
       vi.mocked(getAuthorizedPerformanceSummaries).mockResolvedValue(new Map(ids.map((id) => [id, {
          userId: id, fullName: `User ${id}`, currentScore: 0, previousScore: null,

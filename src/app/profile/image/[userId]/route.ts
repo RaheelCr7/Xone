@@ -22,6 +22,9 @@ export async function GET(
     headers: {
       "Content-Type": user.profileImageMimeType,
       "Cache-Control": "private, max-age=86400",
+      // The type was verified from the bytes at upload; never let the browser second-guess it.
+      "Content-Disposition": "inline",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }

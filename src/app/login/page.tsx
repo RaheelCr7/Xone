@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { prisma } from "@/lib/prisma";
+import { safeNextPath } from "@/lib/safeNext";
 import { getCurrentUser } from "@/lib/auth";
 import { loginAction, setupFirstAdminAction } from "./actions";
 import Button from "@/components/ui/Button";
@@ -45,12 +46,13 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ error?: string; setup?: string; next?: string }>;
 }) {
+  const { error, next } = await searchParams;
   const currentUser = await getCurrentUser();
   if (currentUser) {
-    redirect("/");
+    // Already signed in (for example sent here by the IT Service Desk): continue to where they were going.
+    redirect(safeNextPath(next, "/"));
   }
 
-  const { error, next } = await searchParams;
   const userCount = await prisma.user.count();
   const isFirstRun = userCount === 0;
 

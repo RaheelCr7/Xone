@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 
-export type RateLimitScope = "login" | "ai";
+export type RateLimitScope = "login" | "login-ip" | "ai";
 
 export interface RateLimitDecision {
   allowed: boolean;

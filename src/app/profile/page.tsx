@@ -5,18 +5,20 @@ import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import Avatar from "@/components/ui/Avatar";
 import Button from "@/components/ui/Button";
-import { updateProfileAction, saveNotificationPreferencesAction } from "./actions";
+import { PasswordField } from "@/components/LoginFields";
+import { MIN_PASSWORD_LENGTH } from "@/lib/passwordPolicy";
+import { changePasswordAction, saveNotificationPreferencesAction, signOutEverywhereAction, updateProfileAction } from "./actions";
 import { getNotificationPreferences } from "@/lib/notificationPrefs";
 import { accountLabel } from "@/lib/accountLabel";
 
 export default async function ProfilePage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; saved?: string; prefs?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; prefs?: string; security?: string }>;
 }) {
   const currentUser = await requireUser();
   const showLevel = canViewStaffLevel(currentUser);
-  const { error, saved, prefs } = await searchParams;
+  const { error, saved, prefs, security } = await searchParams;
   const preferences = await getNotificationPreferences(currentUser.id);
 
   const user = await prisma.user.findUniqueOrThrow({
@@ -117,6 +119,28 @@ export default async function ProfilePage({
             ))}
           </ul>
           <Button type="submit">Save notification preferences</Button>
+        </form>
+      </Card>
+
+      <Card className="mt-6">
+        <h2 className="text-lg font-semibold text-ink">Security</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Changing your password or signing out everywhere ends your sessions on every other device, including the IT Service Desk.
+        </p>
+        {security === "password" && (
+          <div className="mt-3 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">Password changed. Your other sessions have been signed out.</div>
+        )}
+        <form action={changePasswordAction} className="mt-4 grid gap-4 sm:max-w-md">
+          <PasswordField label="Current password" name="currentPassword" autoComplete="current-password" required />
+          <PasswordField label="New password" name="newPassword" autoComplete="new-password" placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} required minLength={MIN_PASSWORD_LENGTH} />
+          <PasswordField label="Confirm new password" name="confirmPassword" autoComplete="new-password" required minLength={MIN_PASSWORD_LENGTH} />
+          <div>
+            <Button type="submit">Change password</Button>
+          </div>
+        </form>
+        <form action={signOutEverywhereAction} className="mt-6 border-t border-slate-100 pt-4">
+          <Button type="submit" variant="secondary">Sign out everywhere</Button>
+          <span className="ml-3 text-xs text-slate-500">Use this if you left yourself signed in on a shared computer.</span>
         </form>
       </Card>
     </div>

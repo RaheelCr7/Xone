@@ -145,7 +145,14 @@ export async function POST(request: Request) {
       if (dailyLimit > 0) {
          const { prisma } = await import("@/lib/prisma");
          const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
-         const usedToday = await prisma.aIInteraction.count({ where: { userId: user.id, quickAnswer: false, createdAt: { gte: startOfDay } } }).catch(() => 0);
+         let usedToday: number;
+         try {
+            usedToday = await prisma.aIInteraction.count({ where: { userId: user.id, quickAnswer: false, createdAt: { gte: startOfDay } } });
+         } catch (countError) {
+            // Fail closed: without the count the limit cannot be enforced, so the model is not called.
+            console.error("[AI] Daily-limit count failed:", countError);
+            return NextResponse.json({ error: "XOne AI is temporarily unavailable." }, { status: 503 });
+         }
          if (usedToday >= dailyLimit) {
             return NextResponse.json({ error: `You've reached today's limit of ${dailyLimit} AI questions. The common quick questions (bench, leave today, your attention…) still work, and the limit resets tomorrow.` }, { status: 429 });
          }

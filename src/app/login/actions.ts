@@ -1,12 +1,25 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { establishSession, hashPassword, verifyPassword } from "@/lib/auth";
-import { clearLoginFailures, consumeLoginAttempt } from "@/lib/loginThrottle";
+import { clearLoginFailures, consumeLoginAttempt, consumeLoginIpAttempt, SLOWDOWN_MS } from "@/lib/loginThrottle";
 import { safeNextPath } from "@/lib/safeNext";
 
-function loginKey(username: string) { return `${username.toLowerCase()}:${process.env.X_FORWARDED_FOR ?? "local"}`; }
+/** The address the request came from: the first X-Forwarded-For entry behind nginx/Vercel, else a shared bucket. */
+async function clientAddress(): Promise<string> {
+  const requestHeaders = await headers();
+  const forwarded = requestHeaders.get("x-forwarded-for")?.split(",")[0].trim();
+  return forwarded || requestHeaders.get("x-real-ip")?.trim() || "local";
+}
+
+// Unknown usernames still cost one bcrypt comparison, so response time does not reveal which usernames exist.
+let dummyHash: Promise<string> | null = null;
+function getDummyHash(): Promise<string> {
+  dummyHash ??= hashPassword("this-password-is-never-accepted");
+  return dummyHash;
+}
 
 function fail(mode: "login" | "setup", message: string, next = ""): never {
   const param = mode === "setup" ? "setup=1&error" : "error";
@@ -22,12 +35,17 @@ export async function loginAction(formData: FormData) {
   if (!username || !password) {
     fail("login", "Enter your username and password.", next);
   }
-  const throttleKey = loginKey(username);
-  const attempt = await consumeLoginAttempt(throttleKey);
-  if (!attempt.allowed) fail("login", "Too many failed attempts. Try again later.", next);
+
+  const ipAttempt = await consumeLoginIpAttempt(await clientAddress());
+  if (!ipAttempt.allowed) fail("login", "Too many login attempts from your network. Try again in a few minutes.", next);
+
+  const throttleKey = username.toLowerCase();
+  const usernameAttempt = await consumeLoginAttempt(throttleKey);
+  if (!usernameAttempt.allowed) await new Promise((resolve) => setTimeout(resolve, SLOWDOWN_MS));
 
   const user = await prisma.user.findUnique({ where: { username } });
   if (!user || !user.isActive) {
+    await verifyPassword(password, await getDummyHash());
     fail("login", "Invalid username or password.", next);
   }
 
