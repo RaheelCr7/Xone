@@ -1,4 +1,5 @@
 import "server-only";
+import { DomainError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { logAudit, writeOperationalAudit } from "@/lib/auditLog";
 import { notify } from "@/lib/email";
@@ -20,7 +21,9 @@ export async function getIntervalCapacityForUser(
    return assessIntervalCapacity(assignments, proposed);
 }
 
-export class ResourceCommandError extends Error {}
+export class ResourceCommandError extends DomainError {
+   constructor(message: string) { super(message, "RESOURCE_COMMAND"); }
+}
 
 export class AllocationReconfirmationError extends ResourceCommandError {
    readonly code = "ALLOCATION_CHANGED_RECONFIRM";

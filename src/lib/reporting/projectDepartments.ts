@@ -1,3 +1,4 @@
+import { DomainError } from "@/lib/errors";
 /**
  * Project <-> Department membership (ProjectDepartment). A Project may involve multiple
  * Departments (Development, PMO, and any number of Shared Functions); this module manages which
@@ -9,7 +10,9 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { writeOperationalAudit } from "@/lib/auditLog";
 
-export class ProjectDepartmentError extends Error {}
+export class ProjectDepartmentError extends DomainError {
+   constructor(message: string) { super(message, "PROJECT_DEPARTMENT"); }
+}
 
 export async function addProjectDepartment(projectId: number, departmentId: number, actorId: number | null): Promise<void> {
    const [project, department] = await Promise.all([

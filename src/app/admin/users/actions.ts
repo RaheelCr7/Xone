@@ -10,6 +10,9 @@ import { notify } from "@/lib/email";
 import { writeOperationalAudit } from "@/lib/auditLog";
 import { isValidGrade, normalizeEmployeeNo, normalizeGrade, parseEmploymentType, parseJoiningDate } from "@/lib/employeeRecord";
 import { generateTempPassword, parseCsv, suggestUsername, toImportRows, type ImportResult } from "@/lib/userImport";
+import { failure, succeed as importSucceeded, type ActionResult } from "@/lib/actionResult";
+import { field, parseForm } from "@/lib/forms";
+import { z } from "zod";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
@@ -45,26 +48,26 @@ function assertRootTargetAllowed(admin: Parameters<typeof isSuperAdmin>[0], targ
   }
 }
 
+const REQUIRED_CREATE_FIELDS = "Name, username and password are required.";
+const createUserSchema = z.object({
+  fullName: field.text(REQUIRED_CREATE_FIELDS),
+  username: field.text(REQUIRED_CREATE_FIELDS),
+  email: field.optionalEmail("Enter a valid email address."),
+  password: z.string({ error: REQUIRED_CREATE_FIELDS }).min(1, REQUIRED_CREATE_FIELDS).min(8, "Password must be at least 8 characters."),
+  roleId: field.id("Choose a level."),
+  departmentId: field.optionalId(),
+  discipline: z.any().transform((value) => parseDiscipline(value ?? null)),
+  jobTitle: field.optionalText(),
+  reportsToId: field.optionalId(),
+});
+
 export async function createUserAction(formData: FormData) {
   const admin = await requireCapability("canManageUsers");
-
-  const fullName = String(formData.get("fullName") ?? "").trim();
-  const username = String(formData.get("username") ?? "").trim();
-  const email = String(formData.get("email") ?? "").trim() || null;
-  const password = String(formData.get("password") ?? "");
-  const roleId = Number(formData.get("roleId"));
-  const departmentIdRaw = formData.get("departmentId");
-  const departmentIdInput = departmentIdRaw ? Number(departmentIdRaw) : null;
-  const discipline = parseDiscipline(formData.get("discipline"));
-  const jobTitle = String(formData.get("jobTitle") ?? "").trim() || null;
-  const reportsToIdRaw = formData.get("reportsToId");
-  const reportsToId = reportsToIdRaw ? Number(reportsToIdRaw) : null;
-
   const bad: (message: string) => never = (message) => failTo("/admin/users/new", message);
-  if (!fullName || !username || !password) bad("Name, username and password are required.");
-  if (email && !EMAIL_PATTERN.test(email)) bad("Enter a valid email address.");
-  if (password.length < 8) bad("Password must be at least 8 characters.");
-  if (!roleId) bad("Choose a level.");
+
+  const parsed = parseForm(createUserSchema, formData);
+  if (!parsed.ok) bad(parsed.error);
+  const { fullName, username, email, password, roleId, departmentId: departmentIdInput, discipline, jobTitle, reportsToId } = parsed.data;
 
   const role = await prisma.role.findUnique({ where: { id: roleId } });
   if (!role) return bad("Invalid level.");
@@ -657,7 +660,7 @@ export async function bulkUpdateUsersAction(formData: FormData) {
 const MAX_IMPORT_ROWS = 500;
 
 /** CSV import. Each row is created independently; the result lists temp passwords once and any row errors. */
-export async function importUsersAction(_previous: ImportResult | null, formData: FormData): Promise<ImportResult> {
+export async function importUsersAction(_previous: ActionResult<ImportResult> | null, formData: FormData): Promise<ActionResult<ImportResult>> {
   const admin = await requireCapability("canManageUsers");
   const result: ImportResult = { created: [], errors: [] };
 
@@ -665,8 +668,8 @@ export async function importUsersAction(_previous: ImportResult | null, formData
   const pasted = String(formData.get("csv") ?? "");
   const text = file instanceof File && file.size > 0 ? await file.text() : pasted;
   const rows = toImportRows(parseCsv(text));
-  if (rows.length === 0) return { created: [], errors: [{ row: 0, message: "No rows found. Add a header line (Name, Email, Level, Department, Job title, Reports to) and at least one person." }] };
-  if (rows.length > MAX_IMPORT_ROWS) return { created: [], errors: [{ row: 0, message: `Import at most ${MAX_IMPORT_ROWS} people at a time.` }] };
+  if (rows.length === 0) return failure("No rows found. Add a header line (Name, Email, Level, Department, Job title, Reports to) and at least one person.", "csv");
+  if (rows.length > MAX_IMPORT_ROWS) return failure(`Import at most ${MAX_IMPORT_ROWS} people at a time.`, "csv");
 
   const defaultRoleId = Number(formData.get("defaultRoleId")) || null;
   const defaultDepartmentId = Number(formData.get("defaultDepartmentId")) || null;
@@ -748,5 +751,5 @@ export async function importUsersAction(_previous: ImportResult | null, formData
   }
 
   revalidatePath("/admin/users");
-  return result;
+  return importSucceeded(result);
 }

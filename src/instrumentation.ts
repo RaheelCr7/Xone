@@ -1,5 +1,8 @@
 export async function register() {
    if (process.env.NEXT_RUNTIME !== "nodejs") return;
+   // Fail at boot, with every problem listed, rather than on the first request that needs a missing setting.
+   const { validateEnv } = await import("@/lib/env");
+   validateEnv();
    const { applyOrganizationTimezone } = await import("@/lib/timezone");
    const result = applyOrganizationTimezone();
    if (result.error) console.error(`[timezone] ${result.error}`);

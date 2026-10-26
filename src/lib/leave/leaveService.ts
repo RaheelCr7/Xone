@@ -1,3 +1,4 @@
+import { DomainError } from "@/lib/errors";
 /**
  * F3 — Leave mutations. Every state change is one transaction: lock, validate, guarded write, audit.
  * The audit row is written inside the transaction, so a failed audit rolls the change back.
@@ -17,7 +18,9 @@ import { canDecideLeave, decideLeaveApprover } from "@/lib/leave/approverCore";
 import { checkAllowance, countWorkingDays, yearRange } from "@/lib/leave/workingDays";
 import { getLeaveBalances, loadHolidaySet, workingWeekdays } from "@/lib/leave/leaveBalances";
 
-export class LeaveError extends Error {}
+export class LeaveError extends DomainError {
+   constructor(message: string) { super(message, "LEAVE"); }
+}
 
 const REASON_MAX = 1000;
 const COMMENT_MAX = 1000;

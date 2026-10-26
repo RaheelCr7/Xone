@@ -1,9 +1,12 @@
+import { DomainError } from "@/lib/errors";
 // Pure Project-leadership rules (no Prisma / server-only) so they are unit-testable.
 
 export const MIN_TEAM_LEADS_PER_PROJECT = 1;
 export const MAX_TEAM_LEADS_PER_PROJECT = 5;
 
-export class LeadershipRuleError extends Error {}
+export class LeadershipRuleError extends DomainError {
+   constructor(message: string) { super(message, "LEADERSHIP_RULE"); }
+}
 
 export interface ProjectLeadershipSnapshot {
    developmentManagerUserId: number | null;

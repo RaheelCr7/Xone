@@ -1,4 +1,5 @@
 import "server-only";
+import { DomainError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { hasCapability, type UserWithRole } from "@/lib/auth";
 import { writeOperationalAudit } from "@/lib/auditLog";
@@ -7,7 +8,9 @@ import { appendRevisionHistory } from "@/lib/scoring";
 import { validateOverrideReason } from "@/lib/performance/scoreRevisions";
 import type { Rating } from "@/generated/prisma/client";
 
-export class ScoreOverrideError extends Error {}
+export class ScoreOverrideError extends DomainError {
+   constructor(message: string) { super(message, "SCORE_OVERRIDE"); }
+}
 
 export interface OverrideInput {
    weeklyScoreId: number;

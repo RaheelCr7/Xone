@@ -1,3 +1,4 @@
+import { DomainError } from "@/lib/errors";
 // Pure Leave rules (no Prisma / server-only). One place defines what a leave interval means.
 //
 // SEMANTICS
@@ -13,7 +14,9 @@ export type LeaveStatusValue = "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED"
 export type LeavePortionValue = "FULL_DAY" | "FIRST_HALF" | "SECOND_HALF";
 export type AvailabilityStatus = "AVAILABLE" | "PARTIAL" | "ON_LEAVE" | "INACTIVE";
 
-export class LeaveRuleError extends Error {}
+export class LeaveRuleError extends DomainError {
+   constructor(message: string) { super(message, "LEAVE_RULE"); }
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const MAX_LEAVE_DAYS = 366;

@@ -1,4 +1,5 @@
 import "server-only";
+import { DomainError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { getApprovalChain } from "@/lib/hierarchy";
 import { isoWeekOf } from "@/lib/isoWeek";
@@ -11,7 +12,9 @@ import type { Prisma } from "@/generated/prisma/client";
 
 export { RATING_PERCENT, RATING_LABEL } from "@/lib/scoreMath";
 
-export class ScoreSubmissionError extends Error {}
+export class ScoreSubmissionError extends DomainError {
+   constructor(message: string) { super(message, "SCORE_SUBMISSION"); }
+}
 
 interface RatingInput {
   kpiId: number;
@@ -23,7 +26,9 @@ interface RatingInput {
   evidence?: Array<{ sourceModule: string; entityType: string; entityId?: number | null; label: string; content?: string | null }>;
 }
 
-export class ReviewWorkflowError extends Error {}
+export class ReviewWorkflowError extends DomainError {
+   constructor(message: string) { super(message, "REVIEW_WORKFLOW"); }
+}
 
 export function appendRevisionHistory(previous: string | null, revision: Record<string, unknown>): string {
   let history: unknown[] = [];

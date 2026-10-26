@@ -1,5 +1,6 @@
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import { PrismaClient } from "@/generated/prisma/client";
+import { getEnv } from "@/lib/env";
 
 // Typed from createClient() so the global omit below is reflected in query result types.
 const globalForPrisma = globalThis as unknown as {
@@ -7,12 +8,12 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 function buildAdapter(): PrismaMariaDb {
-  const databaseUrl = process.env.DATABASE_URL as string;
+  const { DATABASE_URL: databaseUrl, DATABASE_SSL: useTls } = getEnv();
 
   // Hosted MySQL (TiDB Serverless, Aiven, etc.) requires TLS. Local dev against
   // a plain Homebrew MySQL instance does not, so this only activates when the
   // deployment target explicitly opts in via DATABASE_SSL.
-  if (process.env.DATABASE_SSL !== "true") {
+  if (!useTls) {
     return new PrismaMariaDb(databaseUrl);
   }
 

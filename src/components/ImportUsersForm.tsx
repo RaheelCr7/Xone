@@ -6,6 +6,7 @@ import Card from "@/components/ui/Card";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import { buttonClass } from "@/components/ui/buttonStyles";
 import { IMPORT_TEMPLATE, type ImportResult } from "@/lib/userImport";
+import type { ActionResult } from "@/lib/actionResult";
 
 interface Option {
   value: string;
@@ -18,12 +19,13 @@ export default function ImportUsersForm({
   departments,
   managers,
 }: {
-  action: (previous: ImportResult | null, formData: FormData) => Promise<ImportResult>;
+  action: (previous: ActionResult<ImportResult> | null, formData: FormData) => Promise<ActionResult<ImportResult>>;
   roles: Option[];
   departments: Option[];
   managers: Option[];
 }) {
-  const [result, formAction, pending] = useActionState(action, null);
+  const [outcome, formAction, pending] = useActionState(action, null);
+  const result = outcome?.ok ? outcome.data : null;
   const [copied, setCopied] = useState(false);
   const [csvText, setCsvText] = useState("");
 
@@ -95,6 +97,12 @@ export default function ImportUsersForm({
           </div>
         </form>
       </Card>
+
+      {outcome && !outcome.ok && (
+        <Card>
+          <p role="alert" className="text-sm font-semibold text-rose-700">{outcome.error}</p>
+        </Card>
+      )}
 
       {result && result.created.length > 0 && (
         <Card>

@@ -1,3 +1,4 @@
+import { DomainError } from "@/lib/errors";
 // Pure planning for assignment revisions (move / Team Lead change). Reuses the
 // existing interval convention: plannedReleaseDate is the FIRST instant the
 // allocation is no longer effective (see resourceAllocationMath.ts), so a
@@ -10,7 +11,9 @@ export interface RevisableAssignment {
    status: string;
 }
 
-export class RevisionPlanError extends Error {}
+export class RevisionPlanError extends DomainError {
+   constructor(message: string) { super(message, "REVISION_PLAN"); }
+}
 
 export interface RevisionPlan {
    /** New planned release for the outgoing assignment (== successor start). */

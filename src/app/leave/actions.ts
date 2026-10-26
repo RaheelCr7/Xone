@@ -2,11 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { field, parseForm } from "@/lib/forms";
 import { cancelLeave, decideLeave, LeaveError, reassignLeaveApprover, submitLeave } from "@/lib/leave/leaveService";
-import type { LeavePortionValue } from "@/lib/leave/leaveRules";
 
-const PORTIONS = ["FULL_DAY", "FIRST_HALF", "SECOND_HALF"];
+const PORTIONS = ["FULL_DAY", "FIRST_HALF", "SECOND_HALF"] as const;
 
 async function run(path: string, work: () => Promise<void>, doneFlag: string): Promise<never> {
    let failure: string | null = null;
@@ -21,36 +22,59 @@ async function run(path: string, work: () => Promise<void>, doneFlag: string): P
    redirect(failure ? `${path}?error=${encodeURIComponent(failure)}` : `${path}?${doneFlag}=1`);
 }
 
-const portion = (value: FormDataEntryValue | null): LeavePortionValue => (PORTIONS.includes(String(value)) ? (String(value) as LeavePortionValue) : "FULL_DAY");
+const submitLeaveSchema = z.object({
+   leaveTypeId: field.id("Choose a leave type."),
+   startDate: z.string().default(""),
+   endDate: field.optionalText(),
+   startPortion: field.oneOfOr(PORTIONS, "FULL_DAY"),
+   endPortion: field.oneOfOr(PORTIONS, "FULL_DAY"),
+   reason: z.string().default(""),
+});
 
 export async function submitLeaveAction(formData: FormData) {
    const user = await requireUser();
-   const leaveTypeId = Number(formData.get("leaveTypeId"));
    await run("/leave", async () => {
-      if (!Number.isInteger(leaveTypeId) || leaveTypeId <= 0) throw new LeaveError("Choose a leave type.");
-      await submitLeave(user, {
-         leaveTypeId,
-         startDate: String(formData.get("startDate") ?? ""),
-         endDate: String(formData.get("endDate") ?? formData.get("startDate") ?? ""),
-         startPortion: portion(formData.get("startPortion")),
-         endPortion: portion(formData.get("endPortion")),
-         reason: String(formData.get("reason") ?? ""),
-      });
+      const parsed = parseForm(submitLeaveSchema, formData);
+      if (!parsed.ok) throw new LeaveError(parsed.error);
+      const { leaveTypeId, startDate, endDate, startPortion, endPortion, reason } = parsed.data;
+      // Date validity and ordering are rules of the leave service, which reports them as LeaveError.
+      await submitLeave(user, { leaveTypeId, startDate, endDate: endDate ?? startDate, startPortion, endPortion, reason });
    }, "submitted");
 }
 
+const requestIdSchema = z.object({ leaveRequestId: field.id("That leave request could not be found.") });
+
 export async function cancelLeaveAction(formData: FormData) {
    const user = await requireUser();
-   await run("/leave", () => cancelLeave(user, Number(formData.get("leaveRequestId"))), "cancelled");
+   await run("/leave", async () => {
+      const parsed = parseForm(requestIdSchema, formData);
+      if (!parsed.ok) throw new LeaveError(parsed.error);
+      await cancelLeave(user, parsed.data.leaveRequestId);
+   }, "cancelled");
 }
+
+const decideSchema = requestIdSchema.extend({
+   decision: field.oneOfOr(["APPROVED", "REJECTED"], "REJECTED"),
+   comment: z.string().default(""),
+});
 
 export async function decideLeaveAction(formData: FormData) {
    const user = await requireUser();
    const decision = formData.get("decision") === "APPROVED" ? "APPROVED" : "REJECTED";
-   await run("/leave/approvals", () => decideLeave(user, Number(formData.get("leaveRequestId")), decision, String(formData.get("comment") ?? "")), decision === "APPROVED" ? "approved" : "rejected");
+   await run("/leave/approvals", async () => {
+      const parsed = parseForm(decideSchema, formData);
+      if (!parsed.ok) throw new LeaveError(parsed.error);
+      await decideLeave(user, parsed.data.leaveRequestId, parsed.data.decision, parsed.data.comment);
+   }, decision === "APPROVED" ? "approved" : "rejected");
 }
+
+const reassignSchema = requestIdSchema.extend({ newApproverId: field.id("Choose who should approve this request.") });
 
 export async function reassignLeaveAction(formData: FormData) {
    const user = await requireUser();
-   await run("/leave/approvals", () => reassignLeaveApprover(user, Number(formData.get("leaveRequestId")), Number(formData.get("newApproverId"))), "reassigned");
+   await run("/leave/approvals", async () => {
+      const parsed = parseForm(reassignSchema, formData);
+      if (!parsed.ok) throw new LeaveError(parsed.error);
+      await reassignLeaveApprover(user, parsed.data.leaveRequestId, parsed.data.newApproverId);
+   }, "reassigned");
 }
