@@ -13,10 +13,12 @@ export default async function UpcomingReleasesPage() {
    if (!canView) return <NoAccess />;
 
    const ranges = [7, 30, 60, 90];
-   const scope = new Set(await getResourceScope(user));
-   const allReleases = await Promise.all(ranges.map(async (days) => (await getUpcomingReleases(days)).filter((release) => scope.has(release.userId))));
-
-   const allocSummaries = await getAllUsersAllocationSummaries();
+   // One query for the longest window; the shorter windows are subsets of it.
+   const [scopeIds, releases, allocSummaries] = await Promise.all([getResourceScope(user), getUpcomingReleases(ranges[ranges.length - 1]), getAllUsersAllocationSummaries()]);
+   const scope = new Set(scopeIds);
+   const visible = releases.filter((release) => scope.has(release.userId));
+   const cutoffFor = (days: number) => { const cutoff = new Date(); cutoff.setDate(cutoff.getDate() + days); return cutoff; };
+   const allReleases = ranges.map((days) => { const cutoff = cutoffFor(days); return visible.filter((release) => release.plannedReleaseDate !== null && release.plannedReleaseDate <= cutoff); });
 
    function getAvailabilityAfter(release: (typeof allReleases)[0][number]) {
       const userTotal = allocSummaries.get(release.userId)?.totalAllocation ?? 0;

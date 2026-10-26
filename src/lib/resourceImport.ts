@@ -221,6 +221,17 @@ export interface AssignmentImportRow {
 export async function importAssignments(rows: AssignmentImportRow[], importedBy: number): Promise<ImportResult> {
    const result: ImportResult = { totalRows: rows.length, validRows: 0, invalidRows: 0, duplicates: 0, imported: 0, errors: [], warnings: [] };
 
+   // Resolve every referenced person, project and team up front instead of three lookups per row.
+   const usernames = [...new Set(rows.map((row) => row.username).filter((value): value is string => !!value))];
+   const projectCodes = [...new Set(rows.map((row) => row.projectCode).filter((value): value is string => !!value))];
+   const [users, projects] = await Promise.all([
+      prisma.user.findMany({ where: { username: { in: usernames } }, select: { id: true, username: true } }),
+      prisma.project.findMany({ where: { projectCode: { in: projectCodes } }, select: { id: true, projectCode: true } }),
+   ]);
+   const userByName = new Map(users.map((user) => [user.username, user]));
+   const projectByCode = new Map(projects.map((project) => [project.projectCode, project]));
+   const teams = await prisma.projectTeam.findMany({ where: { projectId: { in: projects.map((project) => project.id) }, active: true }, select: { id: true, projectId: true, name: true } });
+
    for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       const errors: string[] = [];
@@ -238,17 +249,18 @@ export async function importAssignments(rows: AssignmentImportRow[], importedBy:
       }
 
       // Resolve references
-      const user = await prisma.user.findUnique({ where: { username: row.username! } });
+      const user = userByName.get(row.username!);
       if (!user) { result.invalidRows++; result.errors.push({ row: i + 1, errors: [`User '${row.username}' not found`] }); continue; }
 
-      const project = await prisma.project.findUnique({ where: { projectCode: row.projectCode! } });
+      const project = projectByCode.get(row.projectCode!);
       if (!project) { result.invalidRows++; result.errors.push({ row: i + 1, errors: [`Project '${row.projectCode}' not found`] }); continue; }
 
       let teamId: number | null = null;
       if (row.team) {
-         const teams = await prisma.projectTeam.findMany({ where: { projectId: project.id, name: row.team.trim(), active: true }, select: { id: true } });
-         if (teams.length === 1) teamId = teams[0].id;
-         else errors.push(teams.length ? `Team '${row.team}' is ambiguous in project` : `Team '${row.team}' not found in project`);
+         const teamName = row.team.trim();
+         const matching = teams.filter((team) => team.projectId === project.id && team.name === teamName);
+         if (matching.length === 1) teamId = matching[0].id;
+         else errors.push(matching.length ? `Team '${row.team}' is ambiguous in project` : `Team '${row.team}' not found in project`);
       }
 
       if (row.startDate && isNaN(Date.parse(row.startDate))) errors.push("Invalid start date");
@@ -291,6 +303,10 @@ export interface SkillImportRow {
 export async function importSkills(rows: SkillImportRow[], importedBy: number, canCreateCatalogSkills = false): Promise<ImportResult> {
    const result: ImportResult = { totalRows: rows.length, validRows: 0, invalidRows: 0, duplicates: 0, imported: 0, errors: [], warnings: [] };
 
+   // Resolve every referenced person once instead of one lookup per row.
+   const usernames = [...new Set(rows.map((row) => row.username).filter((value): value is string => !!value))];
+   const userByName = new Map((await prisma.user.findMany({ where: { username: { in: usernames } }, select: { id: true, username: true } })).map((user) => [user.username, user]));
+
    for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       const errors: string[] = [];
@@ -305,7 +321,7 @@ export async function importSkills(rows: SkillImportRow[], importedBy: number, c
          continue;
       }
 
-      const user = await prisma.user.findUnique({ where: { username: row.username! } });
+      const user = userByName.get(row.username!);
       if (!user) { result.invalidRows++; result.errors.push({ row: i + 1, errors: [`User '${row.username}' not found`] }); continue; }
 
       // Resolve by stable code or exact name; partial matching can assign the

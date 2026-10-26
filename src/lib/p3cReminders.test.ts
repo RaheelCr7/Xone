@@ -55,7 +55,7 @@ describe("P3C reminder frequency and identity", () => {
   it("routes stale approval to the current approver with a stable score key", async () => {
     vi.mocked(findCurrentReviewPeriod).mockResolvedValue(null as never);
     vi.mocked(prisma.weeklyScore.findMany).mockResolvedValue([{ id: 8, isoWeek: "2026-W38", currentApproverId: 77, targetUser: { fullName: "Employee" }, reviewPeriod: { label: "Monthly review", approvalDeadline: new Date("2026-09-20T00:00:00.000Z") } }] as never);
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: 77, email: null } as never);
+    vi.mocked(prisma.user.findMany).mockResolvedValue([{ id: 77, email: null }] as never);
     await sendReminders();
     expect(notify).toHaveBeenCalledWith("REMINDER_STALE_APPROVAL", expect.objectContaining({ userId: 77, to: null, link: "/approvals", idempotencyKey: "reminder:approval:8:77:2026-09-20" }));
   });

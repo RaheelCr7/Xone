@@ -1,8 +1,9 @@
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import { PrismaClient } from "@/generated/prisma/client";
 
+// Typed from createClient() so the global omit below is reflected in query result types.
 const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClient | undefined;
+  prisma: ReturnType<typeof createClient> | undefined;
 };
 
 function buildAdapter(): PrismaMariaDb {
@@ -36,9 +37,12 @@ function buildAdapter(): PrismaMariaDb {
   });
 }
 
-const adapter = buildAdapter();
+function createClient() {
+  // The profile picture blob is never loaded unless a query selects it explicitly (the image route does).
+  return new PrismaClient({ adapter: buildAdapter(), omit: { user: { profileImage: true } } });
+}
 
-export const prisma = globalForPrisma.prisma ?? new PrismaClient({ adapter });
+export const prisma = globalForPrisma.prisma ?? createClient();
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;

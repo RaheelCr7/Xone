@@ -30,6 +30,7 @@ are applied there:
 3. `20261006100000_user_joining_date`
 4. `20261015100000_service_desk_capabilities`
 5. `20261015100100_service_desk_identity_views`
+6. `20261026120000_query_indexes` (indexes only; safe to apply while the old code runs)
 
 Vercel's file listing for this deployment is incomplete, so only 12 changed files could be matched exactly
 (`prisma/schema.prisma`, `src/components/{DownloadMenu,Nav,ProjectsList,SidebarShell,UsersListClient}.tsx`,
@@ -63,4 +64,4 @@ It is deployed from this Mac with `deploy/redeploy.sh`, not from Vercel, and has
 
 The nearest commit to that tree is tagged `office-2026-10-08` (`75613b6`). Since the Phase 0 cleanup, `deploy/redeploy.sh` backs up
 the database first, builds into an idle slot, applies migrations, switches, and rolls back on a failed health check. It prints the
-deployed commit; record it here after each deploy. Pending on the office server: migrations 4 and 5 from the list above.
+deployed commit; record it here after each deploy. Pending on the office server: migrations 4 to 6 from the list above.

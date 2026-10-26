@@ -44,6 +44,10 @@ describe("every assignment entry point uses interval capacity", () => {
    });
 
    it("reports an import interval conflict without importing the row", async () => {
+      // The import resolves people, projects and teams in one batch each.
+      vi.mocked(prisma.user.findMany).mockResolvedValue([{ id: 2, username: "person" }] as never);
+      vi.mocked(prisma.project.findMany).mockResolvedValue([{ id: 4, projectCode: "P4" }] as never);
+      vi.mocked(prisma.projectTeam.findMany).mockResolvedValue([] as never);
       const result = await importAssignments([{
          username: "person", projectCode: "P4", allocation: "50",
          startDate: "2026-01-01", plannedReleaseDate: "2026-04-01",

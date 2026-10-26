@@ -644,7 +644,6 @@ model WeeklyScore {
    @@index([scoringOwnerId, status])
    @@index([lastOverriddenById])
    @@index([status])
-   @@index([currentApproverId])
    @@index([currentApproverId, status])
    @@index([targetUserId, status, submittedAt])
    @@index([reviewPeriodId])
@@ -711,6 +710,7 @@ model Post {
 
   @@index([authorId])
   @@index([appreciationForUserId])
+  @@index([createdAt])
 }
 
 model PostAppreciation {
@@ -799,6 +799,7 @@ model AuditLog {
   @@index([action])
   @@index([createdAt])
   @@index([category])
+  @@index([category, createdAt])
 }
 
 // In-app notification center — written alongside every email notify() call
@@ -989,6 +990,7 @@ model ProjectResourceAssignment {
    @@index([predecessorAssignmentId])
    @@index([userId])
    @@index([status])
+   @@index([userId, status])
    @@index([startDate])
    @@index([plannedReleaseDate])
    @@index([actualReleaseDate])
@@ -1182,6 +1184,7 @@ model AIInteraction {
    @@index([userId])
    @@index([createdAt])
    @@index([status])
+   @@index([userId, createdAt])
 }
 
 

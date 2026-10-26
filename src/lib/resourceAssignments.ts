@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { logAudit, writeOperationalAudit } from "@/lib/auditLog";
 import { notify } from "@/lib/email";
-import type { Prisma, ProjectResourceAssignment, AssignmentStatus } from "@/generated/prisma/client";
+import type { ProjectResourceAssignment, AssignmentStatus } from "@/generated/prisma/client";
 import { evaluateProjectReadiness } from "@/lib/projectLeadershipRules";
 import { assessIntervalCapacity, type IntervalCapacityResult } from "@/lib/resourceAllocationMath";
 import { approvedAllocationMaximum, issueAllocationConfirmation } from "@/lib/allocationConfirmation";
@@ -84,7 +84,8 @@ export function assertAssignmentTransition(from: AssignmentStatus, to: Assignmen
    if (!canTransitionAssignment(from, to)) throw new ResourceCommandError(`Illegal assignment transition: ${from} → ${to}.`);
 }
 
-type TeamLeadResolver = Pick<Prisma.TransactionClient, "projectTeam" | "user">;
+// Typed from the real client (not Prisma.TransactionClient) so the global `omit` in src/lib/prisma.ts is reflected; a tx client fits too.
+type TeamLeadResolver = Pick<typeof prisma, "projectTeam" | "user">;
 
 /**
  * Resolves the project team + responsible Team Lead for an assignment. A supplied

@@ -45,11 +45,10 @@ export default async function Nav({ children }: { children: ReactNode }) {
 
    const isTopOfHierarchy = user.role?.isTopOfHierarchy ?? false;
 
-   const [directReportsResult, approvalsResult, profileResult, concernsResult, notificationsResult, unreadResult, leaveApprovalsResult] =
+   const [directReportsResult, approvalsResult, concernsResult, notificationsResult, unreadResult, leaveApprovalsResult] =
      await Promise.allSettled([
        prisma.user.count({ where: { reportsToId: user.id, isActive: true } }),
        prisma.weeklyScore.count({ where: { currentApproverId: user.id, status: "PENDING" } }),
-       prisma.user.findUnique({ where: { id: user.id }, select: { profileImageMimeType: true } }),
        isTopOfHierarchy
          ? prisma.concern.count({ where: { status: "OPEN" } })
          : prisma.concern.count({ where: { status: "OPEN", raisedBy: { reportsToId: user.id } } }),
@@ -63,13 +62,12 @@ export default async function Nav({ children }: { children: ReactNode }) {
      ]);
    const directReportCount = directReportsResult.status === "fulfilled" ? directReportsResult.value : null;
    const pendingApprovalCount = approvalsResult.status === "fulfilled" ? approvalsResult.value : null;
-   const profile = profileResult.status === "fulfilled" ? profileResult.value : null;
    const concernsNeedingAttention = concernsResult.status === "fulfilled" ? concernsResult.value : null;
    const notifications = notificationsResult.status === "fulfilled" ? notificationsResult.value : [];
    const unreadNotificationCount = unreadResult.status === "fulfilled" ? unreadResult.value : 0;
    const pendingLeaveApprovals = leaveApprovalsResult.status === "fulfilled" ? leaveApprovalsResult.value : 0;
    const notificationUnavailable = notificationsResult.status === "rejected" || unreadResult.status === "rejected";
-  const imageUrl = profile?.profileImageMimeType ? `/profile/image/${user.id}` : undefined;
+  const imageUrl = user.profileImageMimeType ? `/profile/image/${user.id}` : undefined;
 
   const hasTeamDashboard = isSuperAdmin(user) || isTopOfHierarchy || directReportCount === null || directReportCount > 0;
 

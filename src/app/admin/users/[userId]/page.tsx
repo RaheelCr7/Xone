@@ -174,34 +174,31 @@ export default async function UserDetailPage({
     requiresProject: requiresProject(target.department?.unit?.name),
   });
 
-  const departments = tab === "overview" && canEdit ? await prisma.department.findMany({ orderBy: { name: "asc" } }) : [];
-  const roles = tab === "overview" && canEdit ? await prisma.role.findMany({ orderBy: { name: "asc" } }) : [];
-  const managerCandidates =
+  // The tab-specific lookups are independent, so they run together instead of one after another.
+  const [departments, roles, managerCandidates, performanceResult, manageContext, adminRoles, allProjects, scopeOverride, auditRows, liveAssignments] = await Promise.all([
+    tab === "overview" && canEdit ? prisma.department.findMany({ orderBy: { name: "asc" } }) : [],
+    tab === "overview" && canEdit ? prisma.role.findMany({ orderBy: { name: "asc" } }) : [],
     tab === "overview" && canEdit && target.role && !target.role.isTopOfHierarchy
-      ? await prisma.user.findMany({ where: { isActive: true, roleId: { not: null } }, select: { id: true, fullName: true }, orderBy: { fullName: "asc" } })
-      : [];
+      ? prisma.user.findMany({ where: { isActive: true, roleId: { not: null } }, select: { id: true, fullName: true }, orderBy: { fullName: "asc" } })
+      : [],
+    tab === "performance" ? available(() => getAuthorizedPerformanceSummary(currentUser, userId), "Performance data could not be loaded.") : null,
+    tab === "projects" && target.isActive && (canAssign || canRelease) ? getResourceManageContext(userId) : null,
+    tab === "access" ? prisma.adminRole.findMany({ orderBy: { name: "asc" } }) : [],
+    tab === "access" ? prisma.project.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, projectCode: true } }) : [],
+    tab === "access" ? getUserProjectScopeOverride(userId) : null,
+    tab === "history" && canSeeHistory
+      ? prisma.auditLog.findMany({ where: { targetUserId: userId }, include: { actor: { select: { fullName: true } } }, orderBy: { createdAt: "desc" }, take: 60 })
+      : [],
+    prisma.projectResourceAssignment.findMany({
+      where: { userId: target.id, status: { in: ["ACTIVE", "RELEASE_SCHEDULED"] }, startDate: { lte: new Date() } },
+      select: { allocationPercentage: true },
+    }),
+  ]);
   const excluded = new Set([userId, ...descendants.map((d) => d.id)]);
-
-  const performanceResult = tab === "performance" ? await available(() => getAuthorizedPerformanceSummary(currentUser, userId), "Performance data could not be loaded.") : null;
   const performanceSummary = performanceResult && performanceResult.status === "AVAILABLE" ? performanceResult.data : null;
-
-  const manageContext = tab === "projects" && target.isActive && (canAssign || canRelease) ? await getResourceManageContext(userId) : null;
-
-  const adminRoles = tab === "access" ? await prisma.adminRole.findMany({ orderBy: { name: "asc" } }) : [];
-  const allProjects = tab === "access" ? await prisma.project.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, projectCode: true } }) : [];
-  const scopeOverride = tab === "access" ? await getUserProjectScopeOverride(userId) : null;
   const hasOrgWideDefaultCapability = ORG_WIDE_DEFAULT_CAPABILITIES.some((cap) => target.adminRole?.[cap] === true);
 
-  const auditRows =
-    tab === "history" && canSeeHistory
-      ? await prisma.auditLog.findMany({ where: { targetUserId: userId }, include: { actor: { select: { fullName: true } } }, orderBy: { createdAt: "desc" }, take: 60 })
-      : [];
-
   const statusLabel = !target.isActive ? "Removed" : target.isSuspended ? "Suspended" : "Active";
-  const liveAssignments = await prisma.projectResourceAssignment.findMany({
-    where: { userId: target.id, status: { in: ["ACTIVE", "RELEASE_SCHEDULED"] }, startDate: { lte: new Date() } },
-    select: { allocationPercentage: true },
-  });
   const allocated = liveAssignments.reduce((sum, a) => sum + a.allocationPercentage, 0);
   const heroStyle = toneOf(target.department?.unit?.tone ?? "gray");
 

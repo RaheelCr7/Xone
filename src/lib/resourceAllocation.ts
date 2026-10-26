@@ -49,7 +49,8 @@ export async function getAllUsersAllocationSummaries(
       where: { isActive: true },
       select: { id: true },
    });
-   const assignments = await prisma.projectResourceAssignment.findMany();
+   // Cancelled rows are never effective and inactive people are not summarised, so neither needs loading.
+   const assignments = await prisma.projectResourceAssignment.findMany({ where: { status: { not: "CANCELLED" }, user: { isActive: true } } });
 
    const byUser = new Map<number, EffectiveAssignment[]>();
    for (const a of assignments) {

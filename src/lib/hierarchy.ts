@@ -4,37 +4,37 @@ import type { User } from "@/generated/prisma/client";
 import type { UserWithRole } from "@/lib/auth";
 import { isSuperAdmin } from "@/lib/auth";
 
+/** A user row as the client returns it: the profile image blob is omitted globally (see src/lib/prisma.ts). */
+export type UserRow = Omit<User, "profileImage">;
+
 /**
  * Walks reportsTo upward from the scorer, collecting every manager above
  * them up to and including Delivery Head. This is the generic approval
  * chain: each entry becomes one ApprovalStep, in order. Empty when the
  * scorer is Delivery Head (nobody above them — score auto-approves).
  */
-export async function getApprovalChain(scorerId: number): Promise<User[]> {
-  const chain: User[] = [];
-  let currentId: number | null = scorerId;
+export async function getApprovalChain(scorerId: number): Promise<UserRow[]> {
+  // Two queries in total: the reporting edges once, then the managers on the chain, instead of two queries per level.
+  const edges = await prisma.user.findMany({ select: { id: true, reportsToId: true } });
+  const reportsTo = new Map(edges.map((edge) => [edge.id, edge.reportsToId]));
+
+  const managerIds: number[] = [];
   const seen = new Set<number>();
-
-  while (true) {
-    const current: Pick<User, "id" | "reportsToId"> | null = await prisma.user.findUnique({
-      where: { id: currentId! },
-      select: { id: true, reportsToId: true },
-    });
-    if (!current || current.reportsToId == null) break;
-    if (seen.has(current.reportsToId)) break; // guard against a corrupted cycle
-    seen.add(current.reportsToId);
-
-    const manager: User | null = await prisma.user.findUnique({ where: { id: current.reportsToId } });
-    if (!manager) break;
-
-    chain.push(manager);
-    currentId = manager.id;
+  let currentId: number | null | undefined = reportsTo.get(scorerId);
+  while (currentId != null && reportsTo.has(currentId)) {
+    if (seen.has(currentId)) break; // guard against a corrupted cycle
+    seen.add(currentId);
+    managerIds.push(currentId);
+    currentId = reportsTo.get(currentId);
   }
+  if (managerIds.length === 0) return [];
 
-  return chain;
+  const managers = await prisma.user.findMany({ where: { id: { in: managerIds } } });
+  const byId = new Map(managers.map((manager) => [manager.id, manager]));
+  return managerIds.flatMap((id) => { const manager = byId.get(id); return manager ? [manager] : []; });
 }
 
-export async function getDirectReports(userId: number): Promise<User[]> {
+export async function getDirectReports(userId: number): Promise<UserRow[]> {
   return prisma.user.findMany({
     where: { reportsToId: userId, isActive: true },
     orderBy: { fullName: "asc" },
@@ -42,8 +42,8 @@ export async function getDirectReports(userId: number): Promise<User[]> {
 }
 
 /** All active users under `userId` at any depth (reports, their reports, etc). */
-export async function getAllDescendants(userId: number): Promise<User[]> {
-  const result: User[] = [];
+export async function getAllDescendants(userId: number): Promise<UserRow[]> {
+  const result: UserRow[] = [];
   let frontier = [userId];
   const visited = new Set<number>([userId]);
 

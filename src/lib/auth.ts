@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -11,7 +12,12 @@ import {
 } from "@/lib/session";
 import type { User, Role, AdminRole } from "@/generated/prisma/client";
 
-export type UserWithRole = User & { role: Role | null; adminRole: AdminRole | null };
+/**
+ * The signed-in person as every page and action sees them. The password hash and the profile image blob are never
+ * loaded here: code that needs them (login, password change, the image route) queries them explicitly.
+ */
+export type SessionUser = Omit<User, "passwordHash" | "profileImage">;
+export type UserWithRole = SessionUser & { role: Role | null; adminRole: AdminRole | null };
 
 import { APP_ADMIN_CAPABILITIES, type AdminCapability } from "@/lib/capabilities";
 export type { AdminCapability } from "@/lib/capabilities";
@@ -44,7 +50,11 @@ export async function clearSession(): Promise<void> {
   cookieStore.delete(SESSION_COOKIE_NAME);
 }
 
-export async function getCurrentUser(): Promise<UserWithRole | null> {
+/**
+ * Verifies the session cookie and loads the person. Wrapped in React's per-request cache, so the layout (Nav), the
+ * page and its actions share one lookup instead of each hitting the database.
+ */
+export const getCurrentUser = cache(async (): Promise<UserWithRole | null> => {
   const cookieStore = await cookies();
   const session = await verifySessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
   if (!session) return null;
@@ -52,11 +62,12 @@ export async function getCurrentUser(): Promise<UserWithRole | null> {
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
     include: { role: true, adminRole: true },
+    omit: { passwordHash: true, profileImage: true },
   });
   if (!user || !user.isActive || user.isSuspended || session.sessionVersion !== user.sessionVersion) return null;
 
   return user;
-}
+});
 
 export async function requireUser(): Promise<UserWithRole> {
   const user = await getCurrentUser();

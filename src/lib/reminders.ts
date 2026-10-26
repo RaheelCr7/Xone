@@ -57,13 +57,16 @@ export async function sendReminders(): Promise<ReminderSummary> {
     include: { targetUser: true, reviewPeriod: true },
   });
 
+  // One lookup for every approver instead of one query per stale score.
+  const approverIds = [...new Set(staleScores.map((score) => score.currentApproverId).filter((id): id is number => id !== null))];
+  const approvers = new Map(
+    (await prisma.user.findMany({ where: { id: { in: approverIds } }, select: { id: true, email: true } })).map((approver) => [approver.id, approver]),
+  );
+
   let staleApprovalReminders = 0;
   for (const score of staleScores) {
     if (!score.currentApproverId) continue;
-    const approver = await prisma.user.findUnique({
-      where: { id: score.currentApproverId },
-      select: { id: true, email: true },
-    });
+    const approver = approvers.get(score.currentApproverId);
     if (!approver) continue;
 
     await notify("REMINDER_STALE_APPROVAL", {
