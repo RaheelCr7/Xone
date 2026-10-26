@@ -1,6 +1,7 @@
 import "server-only";
+import { userRef } from "@/lib/selects";
 import { prisma } from "@/lib/prisma";
-import { resolveScoringOwnershipsForPeriod, type ScoringOwnershipSnapshot } from "@/lib/performance/scoringOwnership";
+import { resolveScoringOwnershipsForPeriod } from "@/lib/performance/scoringOwnership";
 import { describeOwnership } from "@/lib/performance/scoringOwnershipCore";
 
 export interface ScoringWorkRow {
@@ -67,13 +68,11 @@ export async function getScoringWork(viewerId: number, period: { id: number; end
    return { rows, problems };
 }
 
-export type { ScoringOwnershipSnapshot };
-
 /** Everyone whose owner cannot be resolved for the period (a configuration problem to fix), for Management. */
 export async function listOwnershipProblems(period: { id: number; endDate: Date }): Promise<OwnershipProblem[]> {
    const candidates = await prisma.user.findMany({
       where: { isActive: true, roleId: { not: null } },
-      select: { id: true, fullName: true },
+      select: userRef,
       orderBy: { fullName: "asc" },
    });
    const existing = await prisma.weeklyScore.findMany({
@@ -106,7 +105,7 @@ export interface UnscoredWork {
 export async function getUnscoredWorkByOwner(period: { id: number; endDate: Date }): Promise<UnscoredWork[]> {
    const candidates = await prisma.user.findMany({
       where: { isActive: true, roleId: { not: null } },
-      select: { id: true, fullName: true },
+      select: userRef,
    });
    const ids = candidates.map((user) => user.id);
    const scores = ids.length === 0 ? [] : await prisma.weeklyScore.findMany({

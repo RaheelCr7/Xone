@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barSegments, matchesQuery, projectColor, PROJECT_COLORS, sortPeople, visiblePeople, type ListPerson } from "./allocationList";
+import { barSegments, matchesQuery, sortPeople, visiblePeople, type ListPerson } from "./allocationList";
 
 const person = (userId: number, name: string, over: Partial<ListPerson> = {}): ListPerson => ({
    userId, name, role: "Engineer", discipline: "Backend", status: "PARTIALLY_AVAILABLE", total: 50, free: 50, shared: false,
@@ -19,13 +19,6 @@ describe("barSegments", () => {
 
    it("is empty for someone on the bench", () => {
       expect(barSegments(person(1, "A", { total: 0, projects: [] }))).toEqual([]);
-   });
-});
-
-describe("projectColor", () => {
-   it("is stable per project and always from the palette", () => {
-      expect(projectColor(3)).toBe(projectColor(3));
-      expect(PROJECT_COLORS).toContain(projectColor(99));
    });
 });
 

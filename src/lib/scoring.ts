@@ -10,7 +10,7 @@ import { resolveScoringOwnership } from "@/lib/performance/scoringOwnership";
 import type { KpiTemplateItem, KpiType, Rating, ReviewFrequency, ReviewPeriod, ReviewPeriodStatus } from "@/generated/prisma/client";
 import type { Prisma } from "@/generated/prisma/client";
 
-export { RATING_PERCENT, RATING_LABEL } from "@/lib/scoreMath";
+export { RATING_LABEL } from "@/lib/scoreMath";
 
 export class ScoreSubmissionError extends DomainError {
    constructor(message: string) { super(message, "SCORE_SUBMISSION"); }
@@ -222,7 +222,7 @@ type LegacyResolution =
   | { status: "NO_MATCH" | "AMBIGUOUS" };
 
 /** Match the migration's unique weekly-label rule; an ISO-week projection alone is never ownership proof. */
-export async function resolveLegacyScoreForReviewPeriod(
+async function resolveLegacyScoreForReviewPeriod(
   tx: Prisma.TransactionClient,
   params: { targetUserId: number; reviewPeriod: ReviewPeriod },
 ): Promise<LegacyResolution> {

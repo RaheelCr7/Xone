@@ -7,7 +7,7 @@ import { ResourceCommandError } from "@/lib/resourceAssignments";
 export const canViewReadiness = (actor: UserWithRole): boolean =>
    hasCapability(actor, "canViewProjects") || hasCapability(actor, "canViewAllResources") || hasCapability(actor, "canManagePerformance") || hasCapability(actor, "canEditAssignment");
 
-export const canBackfillTeamLeads = (actor: UserWithRole): boolean => hasCapability(actor, "canEditAssignment");
+const canBackfillTeamLeads = (actor: UserWithRole): boolean => hasCapability(actor, "canEditAssignment");
 
 /** Capability-gated entry point used by the Admin UI. */
 export async function backfillAssignmentTeamLeads(actor: UserWithRole, items: BackfillItem[]): Promise<BackfillOutcome[]> {

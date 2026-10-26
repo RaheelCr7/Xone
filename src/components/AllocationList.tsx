@@ -1,11 +1,12 @@
 "use client";
+import { projectFill } from "@/lib/project/colors";
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import Avatar from "@/components/ui/Avatar";
 import Badge from "@/components/ui/Badge";
 import { DraggableCard, manageHref } from "@/components/resourceDnd";
-import { LIST_SORTS, barSegments, projectColor, visiblePeople, type ListPerson, type ListSort, type ListStatus } from "@/lib/allocationList";
+import { LIST_SORTS, barSegments, visiblePeople, type ListPerson, type ListSort, type ListStatus } from "@/lib/allocationList";
 
 const STATUS_VARIANT: Record<ListStatus, "success" | "warning" | "danger" | "neutral"> = {
    BENCH: "success",
@@ -42,7 +43,7 @@ function PersonCard({ person, index }: { person: ListPerson; index: number }) {
 
          <div className="mt-3 flex items-center gap-3">
             <div className="flex h-2 flex-1 overflow-hidden rounded-full border border-slate-200 bg-slate-50" role="img" aria-label={`${person.total}% allocated`}>
-               {segments.map((s) => <div key={s.id} title={`${s.name} ${s.percent}%`} style={{ width: `${s.width}%`, background: projectColor(s.id) }} />)}
+               {segments.map((s) => <div key={s.id} title={`${s.name} ${s.percent}%`} style={{ width: `${s.width}%`, background: projectFill(s.id) }} />)}
             </div>
             <span className="whitespace-nowrap text-sm">
                <span className={`font-semibold ${over ? "text-rose-600" : "text-ink"}`}>{person.total}%</span>
@@ -54,7 +55,7 @@ function PersonCard({ person, index }: { person: ListPerson; index: number }) {
             {person.projects.length === 0 && <span className="text-xs text-slate-400">Not on any project</span>}
             {person.projects.map((p) => (
                <span key={p.id} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-2.5 py-0.5 text-xs text-ink">
-                  <span className="h-2 w-2 rounded-full" style={{ background: projectColor(p.id) }} aria-hidden />
+                  <span className="h-2 w-2 rounded-full" style={{ background: projectFill(p.id) }} aria-hidden />
                   {p.name} {p.percent}%
                </span>
             ))}

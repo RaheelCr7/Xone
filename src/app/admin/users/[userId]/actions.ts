@@ -1,4 +1,5 @@
 "use server";
+import { userRef } from "@/lib/selects";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -21,7 +22,7 @@ export async function updateUserProjectScopeAction(formData: FormData) {
   const admin = await requireCapability("canManageUsers");
   const userId = Number(formData.get("userId"));
 
-  const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, fullName: true } });
+  const target = await prisma.user.findUnique({ where: { id: userId }, select: userRef });
   if (!target) fail(userId, "User not found.");
 
   const projectIds = formData.getAll("projectId").map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);

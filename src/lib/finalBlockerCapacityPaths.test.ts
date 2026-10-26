@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { createAssignment, updateAssignmentWithConfirmation } from "@/lib/resourceAssignments";
 import { importAssignments, importProjects } from "@/lib/resourceImport";
-import { bulkAssign } from "@/lib/resourceBulk";
 
 vi.mock("@/lib/email", () => ({ notify: vi.fn(async () => undefined) }));
 
@@ -54,16 +53,6 @@ describe("every assignment entry point uses interval capacity", () => {
       }], 11);
       expect(result).toMatchObject({ imported: 0, invalidRows: 1 });
       expect(result.errors[0].errors.join(" ")).toContain("150%");
-      expect(prisma.$transaction).not.toHaveBeenCalled();
-   });
-
-   it("rejects a bulk assignment conflict per resource", async () => {
-      const result = await bulkAssign({
-         userIds: [2], projectId: 4, allocationPercentage: 50,
-         startDate: date("2026-01-01"), plannedReleaseDate: date("2026-04-01"),
-         assignedByUserId: 11,
-      });
-      expect(result).toMatchObject({ success: 0, failed: 1, overallocated: [{ username: "person", wouldBeTotal: 150 }] });
       expect(prisma.$transaction).not.toHaveBeenCalled();
    });
 

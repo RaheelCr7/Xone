@@ -1,6 +1,7 @@
+import { DAY_MS } from "@/lib/dates";
 // Pure helpers for the Resource Demand screen (no server-only imports so the client view and tests share them).
 
-export const DUE_SOON_DAYS = 14;
+const DUE_SOON_DAYS = 14;
 
 export type DemandStatus = "REQUESTED" | "UNDER_REVIEW" | "PARTIALLY_FULFILLED" | "FULFILLED" | "REJECTED" | "CANCELLED";
 export type DemandPriority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
@@ -54,7 +55,6 @@ export const STATUS_TEXT: Record<DemandStatus, string> = {
 export const PRIORITY_TEXT: Record<DemandPriority, string> = { LOW: "Low", MEDIUM: "Medium", HIGH: "High", CRITICAL: "Critical" };
 const PRIORITY_WEIGHT: Record<DemandPriority, number> = { LOW: 1, MEDIUM: 2, HIGH: 3, CRITICAL: 4 };
 
-const DAY_MS = 86_400_000;
 const dayNumber = (iso: string) => Math.floor(new Date(`${iso}T00:00:00Z`).getTime() / DAY_MS);
 
 export const isOpen = (r: Pick<DemandRequest, "status">) => r.status === "REQUESTED" || r.status === "UNDER_REVIEW" || r.status === "PARTIALLY_FULFILLED";
@@ -69,7 +69,7 @@ export function tabOf(r: Pick<DemandRequest, "status">): DemandTab {
 export const gapOf = (r: Pick<DemandRequest, "needed" | "filled">) => Math.max(0, r.needed - r.filled);
 
 /** Days from today until the people are needed (negative when already late). */
-export function daysUntilNeeded(from: string, todayIso: string): number {
+function daysUntilNeeded(from: string, todayIso: string): number {
    return dayNumber(from) - dayNumber(todayIso);
 }
 
@@ -88,13 +88,13 @@ export function dueInfo(r: Pick<DemandRequest, "status" | "from">, todayIso: str
    return { text: "", tone: "calm" };
 }
 
-export function matchesQuery(r: DemandRequest, query: string): boolean {
+function matchesQuery(r: DemandRequest, query: string): boolean {
    const q = query.trim().toLowerCase();
    if (!q) return true;
    return [r.projectName, r.teamName, r.requestedBy, r.role, ...r.skills].some((v) => (v ?? "").toLowerCase().includes(q));
 }
 
-export function matchesTile(r: DemandRequest, tile: DemandTile, todayIso: string): boolean {
+function matchesTile(r: DemandRequest, tile: DemandTile, todayIso: string): boolean {
    if (!isOpen(r)) return false;
    if (tile === "crit") return r.priority === "CRITICAL";
    if (tile === "unmet") return gapOf(r) > 0;

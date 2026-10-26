@@ -3,10 +3,10 @@
 import type { EffectiveResourceContext } from "@/lib/resource/effectiveContextCore";
 
 /** Origin of a review's scoring owner. LEGACY = recorded before dynamic ownership existed. */
-export type ScoringOwnerType = "TEAM_LEAD" | "HOD" | "MANAGER_FALLBACK" | "LEGACY";
-export type ScoringResourceState = "SINGLE" | "SHARED" | "BENCH";
+type ScoringOwnerType = "TEAM_LEAD" | "HOD" | "MANAGER_FALLBACK" | "LEGACY";
+type ScoringResourceState = "SINGLE" | "SHARED" | "BENCH";
 
-export type OwnershipErrorCode =
+type OwnershipErrorCode =
    | "REVIEW_PERIOD_NOT_FOUND"
    | "TARGET_NOT_ELIGIBLE"
    | "RESOURCE_CONTEXT_UNAVAILABLE"

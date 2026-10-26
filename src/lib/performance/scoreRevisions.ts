@@ -1,6 +1,6 @@
 // Pure helpers for the existing WeeklyScore.revisionHistory JSON (no Prisma / server-only).
 
-export type RevisionKind = "SUPERSEDED_SUBMISSION" | "MANAGEMENT_OVERRIDE";
+type RevisionKind = "SUPERSEDED_SUBMISSION" | "MANAGEMENT_OVERRIDE";
 
 export interface RevisionRating {
    templateItemId: number | null;
@@ -93,7 +93,7 @@ export function diffRatings(before: RevisionRating[], after: RevisionRating[]): 
    });
 }
 
-export const MIN_OVERRIDE_REASON_LENGTH = 10;
+const MIN_OVERRIDE_REASON_LENGTH = 10;
 
 export function validateOverrideReason(reason: string | null | undefined): string {
    const trimmed = (reason ?? "").trim();

@@ -69,7 +69,7 @@ export async function getTeamDashboardData(scopeUserIds: number[]): Promise<Team
   return { people, scores };
 }
 
-export interface WeeklyTrendPoint {
+interface WeeklyTrendPoint {
   isoWeek: string;
   percent: number;
 }

@@ -19,7 +19,7 @@ export interface LeaveScope {
    relations: Map<number, LeaveViewerRelation>;
 }
 
-export const isOrgWideLeaveViewer = (actor: UserWithRole): boolean =>
+const isOrgWideLeaveViewer = (actor: UserWithRole): boolean =>
    isSuperAdmin(actor) || actor.role?.isTopOfHierarchy === true || hasCapability(actor, "canViewAllLeave") || hasCapability(actor, "canViewAllResources");
 
 export async function getLeaveScope(actor: UserWithRole, now: Date = new Date()): Promise<LeaveScope> {

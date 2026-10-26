@@ -1,8 +1,8 @@
 export type ListStatus = "BENCH" | "PARTIALLY_AVAILABLE" | "FULLY_ALLOCATED" | "OVERALLOCATED";
 export type ListSort = "free" | "busy" | "name" | "leave";
-export type LeaveTone = "danger" | "warning" | "neutral";
+type LeaveTone = "danger" | "warning" | "neutral";
 
-export interface ListProject {
+interface ListProject {
    id: number;
    name: string;
    percent: number;
@@ -31,12 +31,6 @@ export const LIST_SORTS: { key: ListSort; label: string }[] = [
    { key: "name", label: "Name A to Z" },
    { key: "leave", label: "Leaving soonest" },
 ];
-
-export const PROJECT_COLORS = ["#378ADD", "#1D9E75", "#D85A30", "#7F77DD", "#D4537E", "#BA7517", "#639922", "#888780"];
-
-export function projectColor(projectId: number): string {
-   return PROJECT_COLORS[Math.abs(projectId) % PROJECT_COLORS.length];
-}
 
 /** Bar widths as a share of the bar: the real % up to 100, scaled down when a person is over-allocated. */
 export function barSegments(person: Pick<ListPerson, "total" | "projects">): { id: number; name: string; percent: number; width: number }[] {

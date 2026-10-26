@@ -1,7 +1,7 @@
 // Pure reporting logic — no Prisma or server-only imports so it runs in the client component and in unit tests.
 
 export type ReportStatus = "PENDING" | "APPROVED" | "REJECTED";
-export type ReportRating = "MET" | "PARTIAL" | "NOT_MET";
+type ReportRating = "MET" | "PARTIAL" | "NOT_MET";
 
 export interface ReportScore {
   id: number;
@@ -41,7 +41,7 @@ export interface ReportProject {
 }
 
 export const LATEST = "latest";
-export const STRONG_PERCENT = 85;
+const STRONG_PERCENT = 85;
 
 export type Band = "strong" | "ok" | "low" | "none";
 export type ReviewState = ReportStatus | "NONE";
@@ -104,7 +104,7 @@ export function summarizePeople(people: ReportPerson[], period: string, threshol
   return summary;
 }
 
-export type AttentionKind = "changes_requested" | "low_streak" | "no_review" | "awaiting_approval";
+type AttentionKind = "changes_requested" | "low_streak" | "no_review" | "awaiting_approval";
 
 export interface AttentionItem {
   personId: number;
@@ -138,7 +138,7 @@ export function attentionItems(people: ReportPerson[], period: string, threshold
   return items.sort((a, b) => ATTENTION_ORDER[a.kind] - ATTENTION_ORDER[b.kind] || a.personId - b.personId);
 }
 
-export interface ProjectMember {
+interface ProjectMember {
   person: ReportPerson;
   score: ReportScore | null;
 }

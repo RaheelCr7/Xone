@@ -3,7 +3,7 @@
  * Everyone else (Shared Services, Sales, Managed Services, Management, ...) is never "on the bench"
  * or "not on a project" just because they have no assignment. They can still be assigned to projects.
  */
-export const PROJECT_REQUIRED_UNITS: readonly string[] = ["Project Delivery"];
+const PROJECT_REQUIRED_UNITS: readonly string[] = ["Project Delivery"];
 
 /**
  * `unitName` is the name of the unit the person's department belongs to.

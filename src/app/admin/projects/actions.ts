@@ -2,14 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireUser, requireCapability, hasCapability, isSuperAdmin } from "@/lib/auth";
+import { requireCapability } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { writeOperationalAudit } from "@/lib/auditLog";
 import { createProject, updateProject } from "@/lib/resourceProjects";
 import { createTeam, updateTeam } from "@/lib/resourceTeams";
 import { LeadershipRuleError } from "@/lib/projectLeadershipRules";
 import { ResourceCommandError } from "@/lib/resourceAssignments";
-import { addProjectDepartment, removeProjectDepartment, ProjectDepartmentError } from "@/lib/reporting/projectDepartments";
+import { ProjectDepartmentError } from "@/lib/reporting/projectDepartments";
 
 function fail(message: string, path: string): never {
    redirect(`${path}${path.includes("?") ? "&" : "?"}error=${encodeURIComponent(message)}`);
@@ -75,25 +75,6 @@ export async function setDepartmentHeadAction(formData: FormData) {
    revalidatePath(`/admin/projects/${projectId}`);
    revalidatePath("/admin/departments");
    redirect(withFlag(back, "saved"));
-}
-
-export async function addProjectDepartmentAction(formData: FormData) {
-   const actor = await requireCapability("canEditProjects");
-   const projectId = Number(formData.get("projectId"));
-   const departmentId = Number(formData.get("departmentId"));
-   if (!departmentId) fail("Choose a department to add.", `/admin/projects/${projectId}`);
-   await runOrFail(`/admin/projects/${projectId}`, () => addProjectDepartment(projectId, departmentId, actor.id));
-   revalidatePath(`/admin/projects/${projectId}`);
-   redirect(`/admin/projects/${projectId}`);
-}
-
-export async function removeProjectDepartmentAction(formData: FormData) {
-   const actor = await requireCapability("canEditProjects");
-   const projectId = Number(formData.get("projectId"));
-   const departmentId = Number(formData.get("departmentId"));
-   await runOrFail(`/admin/projects/${projectId}`, () => removeProjectDepartment(projectId, departmentId, actor.id));
-   revalidatePath(`/admin/projects/${projectId}`);
-   redirect(`/admin/projects/${projectId}`);
 }
 
 export async function createProjectAction(formData: FormData) {
@@ -223,23 +204,6 @@ export async function createTeamAction(formData: FormData) {
    redirect(withFlag(back, "teamSaved"));
 }
 
-export async function updateTeamAction(formData: FormData) {
-   const actor = await requireCapability("canManageProjectTeams");
-
-   const teamId = Number(formData.get("teamId"));
-   const projectId = Number(formData.get("projectId"));
-   const name = String(formData.get("name") ?? "").trim();
-   const teamLeadUserId = formData.get("teamLeadUserId") ? Number(formData.get("teamLeadUserId")) : null;
-   const description = String(formData.get("description") ?? "").trim() || null;
-
-   if (!teamId) fail("Team ID is required.", `/admin/projects/${projectId}`);
-
-   await runOrFail(`/admin/projects/${projectId}`, () => updateTeam(teamId, { name, teamLeadUserId, description }, actor.id));
-
-   revalidatePath(`/admin/projects/${projectId}`);
-   redirect(`/admin/projects/${projectId}?teamSaved=1`);
-}
-
 export async function removeTeamLeadAction(formData: FormData) {
    const actor = await requireCapability("canManageProjectTeams");
    const teamId = Number(formData.get("teamId"));
@@ -270,16 +234,4 @@ export async function activateProjectAction(formData: FormData) {
    await runOrFail(`/admin/projects/${projectId}`, () => updateProject(projectId, { status: "ACTIVE" }, actor.id));
    revalidatePath(`/admin/projects/${projectId}`);
    redirect(`/admin/projects/${projectId}?saved=1`);
-}
-
-export async function canManageTeam(teamId: number): Promise<boolean> {
-   const user = await requireUser();
-   if (isSuperAdmin(user)) return true;
-   if (hasCapability(user, "canManageProjectTeams")) return true;
-
-   const team = await prisma.projectTeam.findUnique({
-      where: { id: teamId },
-      select: { teamLeadUserId: true },
-   });
-   return team?.teamLeadUserId === user.id;
 }

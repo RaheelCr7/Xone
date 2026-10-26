@@ -1,3 +1,4 @@
+import { localDayStart } from "@/lib/dates";
 import { requireUser, hasCapability } from "@/lib/auth";
 import { calculateDemandAging } from "@/lib/resourceForecast";
 import Card from "@/components/ui/Card";
@@ -10,8 +11,7 @@ export default async function DemandAnalyticsPage() {
    const canView = hasCapability(user, "canViewDemandAnalytics") || hasCapability(user, "canViewUtilization");
    if (!canView) return <NoAccess />;
 
-   const today = new Date();
-   today.setHours(0, 0, 0, 0);
+   const today = localDayStart();
 
    // Fetch demand aging data
    const openRequests = await (await import("@/lib/prisma")).prisma.resourceRequest.findMany({

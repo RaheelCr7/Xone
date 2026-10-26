@@ -2,7 +2,7 @@
 // Resource context for a user on a date. No Prisma / server-only imports.
 import { deriveUtilizationStatus, isAssignmentEffective, type UtilizationStatus } from "@/lib/resourceAllocationMath";
 
-export interface TeamLeadRef {
+interface TeamLeadRef {
    userId: number;
    fullName: string;
    /** Active and not suspended. Undefined = not asserted by the caller (treated as true). */

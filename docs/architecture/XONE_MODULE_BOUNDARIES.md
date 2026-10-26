@@ -35,7 +35,7 @@ XOne is a modular monolith. Each business module owns its domain logic and expos
 **Owner:** Resource Management Domain  
 **Entities:** Project, ProjectTeam, ProjectResourceAssignment, ResourceRequest, ResourceRequestCandidate, ResourceRequestSkill, ResourceNote  
 **Public Contract:** `src/lib/resource/public.ts`  
-**Services:** resourceAllocation, resourceAssignments, resourceBench, resourceBoard, resourceBulk, resourceCandidates, resourceCapacity, resourceExport, resourceForecast, resourceImport, resourceNotes, resourceProjects, resourceReleases, resourceRequests, resourceSkills, resourceTeams  
+**Services:** resourceAllocation, resourceAssignments, resourceBench, resourceBoard, resourceCandidates, resourceCapacity, resourceForecast, resourceImport, resourceProjects, resourceReleases, resourceRequests, resourceSkills, resourceTeams  
 **Consumers:** AI, Insights, Performance (read-only)
 
 ### Skill Module (Shared Capability)
@@ -194,3 +194,15 @@ The Attention Centre (`/attention`) is a composition layer that aggregates autho
 Each item links to the authoritative detail screen. No business logic is duplicated.
 
 Cross-module compositions return explicit AVAILABLE, PARTIAL, or UNAVAILABLE status. Data from a failed module is not presented as a healthy zero.
+
+## Enforcement (since the Phase 4 cleanup, October 2026)
+
+- `eslint.config.mjs` forbids `prisma.projectResourceAssignment` in `src/app/**` (pages, actions, routes), except under
+  `src/app/resources/**`, which is the Resource module's own UI. App code reads allocation facts through
+  `src/lib/resource/public.ts` (`getLiveAllocation`, `getAllocationByUser`, `getProjectNamesByUser`, …) or a service in
+  `src/lib/resource/`.
+- Resource services live in `src/lib/resource/`. The old `src/lib/resource*.ts` paths are one-line re-exports kept for one
+  release so that nothing breaks while imports are moved; new code imports from `@/lib/resource/<service>`.
+- Libraries outside the module that still read the assignment table directly (insights, leave visibility, reporting,
+  project scope) are the "current boundary exceptions" above; they are the next candidates for public-contract functions.
+- `knip` (`npm run knip`) reports unused files and exports; run it before a release and delete what it finds.

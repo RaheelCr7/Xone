@@ -12,11 +12,11 @@ import {
    legendProjects,
    peopleText,
    personMatches,
-   projectColor,
    type TimelineData,
    type TimelineItem,
    type TimelinePerson,
 } from "@/lib/timelineView";
+import { projectColor } from "@/lib/project/colors";
 
 export interface TimelineNav {
    rangeText: string;

@@ -2,9 +2,9 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import type { ReviewFrequency } from "@/generated/prisma/client";
 
-export const DEFAULT_DANGER_THRESHOLD_PERCENT = 60;
-export const DEFAULT_DANGER_CONSECUTIVE_WEEKS = 2;
-export const DEFAULT_REVIEW_FREQUENCY: ReviewFrequency = "WEEKLY";
+const DEFAULT_DANGER_THRESHOLD_PERCENT = 60;
+const DEFAULT_DANGER_CONSECUTIVE_WEEKS = 2;
+const DEFAULT_REVIEW_FREQUENCY: ReviewFrequency = "WEEKLY";
 
 export interface ScoringPolicyValues {
   dangerThresholdPercent: number;

@@ -1,3 +1,4 @@
+import { projectFill } from "@/lib/project/colors";
 import { requireUser, canViewStaffLevel, hasCapability } from "@/lib/auth";
 import { getAuthorizedResourceContext, getAuthorizedResourceHistory } from "@/lib/resource/public";
 import { getAuthorizedPerformanceSummary } from "@/lib/performance/public";
@@ -12,7 +13,6 @@ import ResourceActions from "@/components/ResourceActions";
 import WarningBadge from "@/components/WarningBadge";
 import InfoTabs, { type InfoTab } from "@/components/InfoTabs";
 import { AllocationBar, ProjectChips } from "@/components/AllocationBar";
-import { projectColor } from "@/lib/allocationList";
 import ResourceFeedback, { type ResourceFeedbackParams } from "@/components/ResourceFeedback";
 
 const ASSIGNMENT_STATUS_LABEL: Record<string, string> = {
@@ -85,7 +85,7 @@ export default async function Resource360Page({ params, searchParams }: { params
       <div data-testid="current-assignments">
          {activeAssignments.map((a) => (
             <div key={a.assignmentId} className={rowClass} data-testid="current-assignment">
-               <span className="h-2 w-2 rounded-full" style={{ background: projectColor(a.projectId) }} aria-hidden />
+               <span className="h-2 w-2 rounded-full" style={{ background: projectFill(a.projectId) }} aria-hidden />
                <div className="min-w-[160px] flex-1">
                   <p className="font-medium text-ink">{a.projectName} <span className="font-mono text-xs text-slate-400">{a.projectCode}</span></p>
                   <p className="text-xs text-slate-500">{[a.projectRole, a.teamLeadName && `Team Lead ${a.teamLeadName}`, a.developmentManagerName && `DM ${a.developmentManagerName}`].filter(Boolean).join(" · ") || "—"}</p>
@@ -103,7 +103,7 @@ export default async function Resource360Page({ params, searchParams }: { params
       <div>
          {futureAssignments.map((a) => (
             <div key={a.assignmentId} className={rowClass} data-testid="future-assignment">
-               <span className="h-2 w-2 rounded-full" style={{ background: projectColor(a.projectId) }} aria-hidden />
+               <span className="h-2 w-2 rounded-full" style={{ background: projectFill(a.projectId) }} aria-hidden />
                <div className="min-w-[160px] flex-1">
                   <p className="font-medium text-ink">{a.projectName}</p>
                   <p className="text-xs text-slate-500">{[a.projectRole, a.teamLeadName && `Team Lead ${a.teamLeadName}`].filter(Boolean).join(" · ") || "—"}</p>

@@ -1,3 +1,4 @@
+import { DAY_MS } from "@/lib/dates";
 import { DomainError } from "@/lib/errors";
 // Pure Leave rules (no Prisma / server-only). One place defines what a leave interval means.
 //
@@ -18,8 +19,7 @@ export class LeaveRuleError extends DomainError {
    constructor(message: string) { super(message, "LEAVE_RULE"); }
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-export const MAX_LEAVE_DAYS = 366;
+const MAX_LEAVE_DAYS = 366;
 
 export interface LeaveInterval {
    startDate: Date;

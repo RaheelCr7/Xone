@@ -16,7 +16,7 @@ async function allActiveUserIds(): Promise<number[]> {
  * F1 ownership: people currently (or in future) assigned to work this user owns as the responsible Team Lead
  * (assignment snapshot, else the active project team they lead) or oversees as the project's Development Manager.
  */
-export async function getOwnedResourceIds(userId: number, now: Date = new Date()): Promise<number[]> {
+async function getOwnedResourceIds(userId: number, now: Date = new Date()): Promise<number[]> {
   const rows = (await prisma.projectResourceAssignment.findMany({
     where: {
       status: { not: "CANCELLED" },

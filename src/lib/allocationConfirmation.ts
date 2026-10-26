@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export type AllocationConfirmationKind = "CREATE" | "UPDATE" | "MOVE";
+type AllocationConfirmationKind = "CREATE" | "UPDATE" | "MOVE";
 
 export interface AllocationConfirmationPayload {
    kind: AllocationConfirmationKind;

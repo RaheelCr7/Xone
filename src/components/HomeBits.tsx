@@ -31,7 +31,7 @@ const ICON_PATHS = {
 
 export type HomeIcon = keyof typeof ICON_PATHS;
 
-export function Icon({ name, className = "h-5 w-5" }: { name: HomeIcon; className?: string }) {
+function Icon({ name, className = "h-5 w-5" }: { name: HomeIcon; className?: string }) {
    return (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
          <path d={ICON_PATHS[name]} />

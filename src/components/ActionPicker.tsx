@@ -1,10 +1,10 @@
 "use client";
+import { projectFill } from "@/lib/project/colors";
 
 import { useState } from "react";
 import Button from "@/components/ui/Button";
 import ConfirmSubmitButton from "@/components/ConfirmSubmitButton";
 import { AllocationBar, ProjectChips } from "@/components/AllocationBar";
-import { projectColor } from "@/lib/allocationList";
 import { previewAllocation, quickPercents, type PreviewChange, type PreviewItem } from "@/lib/allocationPreview";
 
 type FormAction = (formData: FormData) => void | Promise<void>;
@@ -58,7 +58,7 @@ function OptionCard({ selected, onSelect, colorId, title, detail }: { selected: 
          onClick={onSelect}
          className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition ${selected ? "border-primary bg-primary-soft" : "border-slate-200 bg-surface hover:border-slate-300"}`}
       >
-         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: projectColor(colorId) }} aria-hidden />
+         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: projectFill(colorId) }} aria-hidden />
          <span className="min-w-0 flex-1">
             <span className="block truncate font-medium text-ink">{title}</span>
             {detail && <span className="block truncate text-xs text-slate-500">{detail}</span>}

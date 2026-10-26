@@ -65,10 +65,6 @@ export async function getApprovalQueue(actor: UserWithRole): Promise<{ pending: 
    return { pending: pending.map((row) => toRow(row, actor.id)), recent: recent.map((row) => toRow(row, actor.id)) };
 }
 
-export async function countPendingApprovals(userId: number): Promise<number> {
-   return prisma.leaveRequest.count({ where: { approverId: userId, status: "PENDING" } });
-}
-
 export async function getLeaveRequestForViewer(actor: UserWithRole, id: number): Promise<LeaveRow | null> {
    const raw = await prisma.leaveRequest.findUnique({ where: { id }, include: rowInclude });
    if (!raw) return null;

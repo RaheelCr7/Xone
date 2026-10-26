@@ -15,19 +15,19 @@ import { getAttentionCentre, type AttentionItem } from "@/lib/insights/attention
 import { getProjectReadiness } from "@/lib/project/readiness";
 import { available, type ModuleAvailability } from "@/lib/insights/availability";
 
-export interface HomeWork {
+interface HomeWork {
    state: "SINGLE" | "SHARED" | "BENCH" | "NO_PROJECT";
    assignments: EffectiveAssignmentContext[];
    upcoming: EffectiveAssignmentContext[];
 }
 
-export interface HomePerformance {
+interface HomePerformance {
    periodLabel: string | null;
    myReviewStatus: string | null;
    latestScorePercent: number | null;
 }
 
-export interface HomeResponsibilities {
+interface HomeResponsibilities {
    scoringDue: number | null;
    leaveApprovalsWaiting: number;
    performanceApprovalsWaiting: number;

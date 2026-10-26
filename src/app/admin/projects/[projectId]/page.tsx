@@ -1,7 +1,7 @@
-import { Fragment, type ReactNode } from "react";
+
+import { Fragment } from "react";
 import Link from "next/link";
 import { requireUser, hasCapability } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { readAllocationConfirmation } from "@/lib/allocationConfirmation";
 import { getProjectById, PROJECT_STATUS_LABEL } from "@/lib/resourceProjects";
 import { getUnitOptions } from "@/lib/units";
@@ -10,8 +10,8 @@ import { evaluateProjectReadiness, MAX_TEAM_LEADS_PER_PROJECT } from "@/lib/proj
 import { isAssignmentEffective } from "@/lib/resourceAllocationMath";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
-import Button from "@/components/ui/Button";
 import Avatar from "@/components/ui/Avatar";
+import Button from "@/components/ui/Button";
 import { buttonClass } from "@/components/ui/buttonStyles";
 import { createTeamAction, removeTeamLeadAction, setDevelopmentManagerAction, activateProjectAction, updateProjectReportingAction, updateProjectAction, setDepartmentHeadAction } from "../actions";
 import {
@@ -30,6 +30,8 @@ import NoAccess from "@/components/NoAccess";
 import ConfirmSubmitButton from "@/components/ConfirmSubmitButton";
 import TeamBoard, { type BoardCard, type BoardColumn } from "@/components/TeamBoard";
 import { projectTimeline } from "@/lib/projectHealth";
+import { countEffectiveAssignmentsByUser, listAssignablePeople, listMoveTargets } from "@/lib/project/adminProjectQueries";
+import { ActionBox, InlinePicker, PersonCard } from "@/components/admin/ProjectPageBits";
 
 const STATUS_VARIANT: Record<string, "success" | "warning" | "danger" | "neutral"> = {
    PLANNED: "neutral",
@@ -62,37 +64,6 @@ const chipClass = (on: boolean) => `rounded-full px-3 py-1 text-xs font-medium t
 
 const fmtDate = (d: Date | null) => (d ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : null);
 const isoDate = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
-
-function PersonCard({ label, name, testId }: { label: string; name: string | null; testId?: string }) {
-   return (
-      <Card className="flex items-center gap-3">
-         {name ? <Avatar name={name.split(", ")[0]} size={36} /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400">&ndash;</span>}
-         <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</p>
-            <p className={`break-words text-sm leading-tight font-semibold ${name ? "text-ink" : "text-slate-400"}`} data-testid={testId} title={name ?? undefined}>{name ?? "Not set"}</p>
-         </div>
-      </Card>
-   );
-}
-
-function InlinePicker({ label, primary = false, children }: { label: string; primary?: boolean; children: ReactNode }) {
-   return (
-      <details className="group inline-block text-left">
-         <summary className={`${buttonClass({ variant: primary ? "primary" : "secondary", size: "sm" })} cursor-pointer list-none`}>{label}</summary>
-         <div className="mt-2 rounded-2xl border border-slate-200 bg-surface p-3 shadow-[var(--shadow-card)]">{children}</div>
-      </details>
-   );
-}
-
-function ActionBox({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
-   return (
-      <div className="rounded-xl border border-slate-200 bg-surface p-3">
-         <p className="text-sm font-semibold text-ink">{title}</p>
-         {hint && <p className="mb-2 text-xs text-slate-400">{hint}</p>}
-         {children}
-      </div>
-   );
-}
 
 export default async function ProjectDetailPage({
    params,
@@ -143,20 +114,10 @@ export default async function ProjectDetailPage({
       && project.assignments.some((assignment) => assignment.id === moveConfirmation.subjectId);
 
    const departmentHeads = tab === "leadership" ? await getProjectDepartmentHeads(pid) : [];
-   const allUsers = canAssign || canEditProject || canManageTeams || canManageDepartments
-      ? await prisma.user.findMany({
-         where: { isActive: true, isSuspended: false },
-         select: { id: true, fullName: true, role: { select: { name: true } } },
-         orderBy: { fullName: "asc" },
-      })
-      : [];
-   const moveTargets = canMove
-      ? await prisma.project.findMany({
-         where: { id: { not: pid }, status: { in: ["ACTIVE", "PLANNED"] } },
-         select: { id: true, name: true, developmentManagerUserId: true, teams: { where: { active: true, teamLeadUserId: { not: null } }, select: { teamLead: { select: { id: true, fullName: true } } } } },
-         orderBy: { name: "asc" },
-      })
-      : [];
+   const [allUsers, moveTargets] = await Promise.all([
+      canAssign || canEditProject || canManageTeams || canManageDepartments ? listAssignablePeople() : [],
+      canMove ? listMoveTargets(pid) : [],
+   ]);
 
    const now = new Date();
    const isEnded = (a: { status: string; actualReleaseDate: Date | null }) => a.status === "RELEASED" || (a.actualReleaseDate !== null && a.actualReleaseDate.getTime() <= now.getTime());
@@ -199,12 +160,7 @@ export default async function ProjectDetailPage({
       activeTeamLeadIds: teamLeads.map((team) => team.teamLead!.id),
    });
 
-   const resourceIds = [...new Set(project.assignments.map((assignment) => assignment.userId))];
-   const orgAssignments = resourceIds.length === 0 ? [] : await prisma.projectResourceAssignment.findMany({ where: { userId: { in: resourceIds } } });
-   const effectiveByUser = new Map<number, number>();
-   for (const row of orgAssignments) {
-      if (isAssignmentEffective(row, now)) effectiveByUser.set(row.userId, (effectiveByUser.get(row.userId) ?? 0) + 1);
-   }
+   const effectiveByUser = await countEffectiveAssignmentsByUser([...new Set(project.assignments.map((assignment) => assignment.userId))], now);
 
    const effectiveAssignments = project.assignments.filter((a) => isAssignmentEffective(a, now));
    const showActions = canScheduleRelease || canEditAssignment;

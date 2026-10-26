@@ -128,25 +128,6 @@ export async function addKpiAction(formData: FormData) {
   redirect(back);
 }
 
-export async function updateKpiAction(formData: FormData) {
-  const actor = await requireCapability("canManageStaffRoles");
-  const kpiId = Number(formData.get("kpiId"));
-  const back = kpiPath(await roleIdOfKpi(kpiId));
-  const text = String(formData.get("text") ?? "").trim();
-  const weight = Number(formData.get("weight")) || 0;
-  if (!text) fail("KPI text can't be empty.", back);
-  if (weight < 0) fail("Weight can't be negative.", back);
-
-  await prisma.$transaction(async (tx) => {
-    await tx.kpi.update({ where: { id: kpiId }, data: { text, weight } });
-    await writeOperationalAudit(tx, { category: "ADMIN", actorId: actor.id, action: "ROLE_KPI_UPDATED", details: `Updated KPI #${kpiId}.` });
-  });
-
-  revalidatePath("/admin/kpis");
-  revalidatePath("/admin/roles");
-  redirect(back);
-}
-
 export async function deleteKpiAction(formData: FormData) {
   const actor = await requireCapability("canManageStaffRoles");
   const kpiId = Number(formData.get("kpiId"));

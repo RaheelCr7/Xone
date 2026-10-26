@@ -1,11 +1,11 @@
 "use server";
+import { getAssignmentOwnership } from "@/lib/resourceAssignments";
 
 import { findApprovedLeaveOverlap } from "@/lib/leave/availability";
 import { formatLeaveRange } from "@/lib/leave/leaveRules";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, requireCapability, hasCapability } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { readAllocationConfirmation } from "@/lib/allocationConfirmation";
 import { safeResourceReturnTo } from "@/lib/resourceReturnTo";
 import {
@@ -14,12 +14,7 @@ import {
    updateAssignmentWithConfirmation,
 } from "@/lib/resourceAssignments";
 import { cancelScheduledTransfer, changeAssignmentTeamLead, moveResource, type RevisionResult } from "@/lib/resourceTransfers";
-import {
-   scheduleRelease,
-   cancelScheduledRelease,
-   changeReleaseDate,
-   bulkScheduleRelease,
-} from "@/lib/resourceReleases";
+import { scheduleRelease, cancelScheduledRelease, changeReleaseDate } from "@/lib/resourceReleases";
 
 function fail(message: string, path: string): never {
    redirect(`${path}?error=${encodeURIComponent(message)}`);
@@ -117,7 +112,7 @@ export async function editAssignmentAction(formData: FormData) {
 
    const assignmentId = Number(formData.get("assignmentId"));
    const projectId = Number(formData.get("projectId"));
-   const assignment = await prisma.projectResourceAssignment.findUnique({ where: { id: assignmentId }, select: { projectId: true } });
+   const assignment = await getAssignmentOwnership(assignmentId);
    if (!assignment || assignment.projectId !== projectId) fail("Assignment not found in this project.", `/admin/projects/${projectId}`);
    const confirmed = formData.get("confirmed") === "true";
    const confirmationToken = String(formData.get("confirmationToken") ?? "");
@@ -165,16 +160,8 @@ export async function scheduleReleaseAction(formData: FormData) {
    const releaseReason = String(formData.get("releaseReason") ?? "").trim() || null;
 
    if (!canSchedule && !canManageAll) {
-      const assignment = await prisma.projectResourceAssignment.findUnique({
-         where: { id: assignmentId },
-         include: { projectTeam: true },
-      });
-      if (!assignment?.projectTeamId) fail("Not authorized.", back);
-      const team = await prisma.projectTeam.findUnique({
-         where: { id: assignment.projectTeamId },
-         select: { teamLeadUserId: true },
-      });
-      if (team?.teamLeadUserId !== user.id) fail("Not authorized.", back);
+      const ownership = await getAssignmentOwnership(assignmentId);
+      if (!ownership?.projectTeamId || ownership.teamLeadUserId !== user.id) fail("Not authorized.", back);
    }
 
    const released = await runOrFail(back, () => scheduleRelease(assignmentId, {
@@ -198,16 +185,8 @@ export async function cancelReleaseAction(formData: FormData) {
    const back = backPath(formData, projectId);
 
    if (!canSchedule) {
-      const assignment = await prisma.projectResourceAssignment.findUnique({
-         where: { id: assignmentId },
-         include: { projectTeam: true },
-      });
-      if (!assignment?.projectTeamId) fail("Not authorized.", back);
-      const team = await prisma.projectTeam.findUnique({
-         where: { id: assignment.projectTeamId },
-         select: { teamLeadUserId: true },
-      });
-      if (team?.teamLeadUserId !== user.id) fail("Not authorized.", back);
+      const ownership = await getAssignmentOwnership(assignmentId);
+      if (!ownership?.projectTeamId || ownership.teamLeadUserId !== user.id) fail("Not authorized.", back);
    }
 
    const restored = await runOrFail(back, () => cancelScheduledRelease(assignmentId, user.id));
@@ -229,16 +208,8 @@ export async function changeReleaseAction(formData: FormData) {
    const releaseReason = String(formData.get("releaseReason") ?? "").trim() || null;
 
    if (!canSchedule) {
-      const assignment = await prisma.projectResourceAssignment.findUnique({
-         where: { id: assignmentId },
-         include: { projectTeam: true },
-      });
-      if (!assignment?.projectTeamId) fail("Not authorized.", back);
-      const team = await prisma.projectTeam.findUnique({
-         where: { id: assignment.projectTeamId },
-         select: { teamLeadUserId: true },
-      });
-      if (team?.teamLeadUserId !== user.id) fail("Not authorized.", back);
+      const ownership = await getAssignmentOwnership(assignmentId);
+      if (!ownership?.projectTeamId || ownership.teamLeadUserId !== user.id) fail("Not authorized.", back);
    }
 
    const changed = await runOrFail(back, () => changeReleaseDate(assignmentId, {
@@ -251,36 +222,6 @@ export async function changeReleaseAction(formData: FormData) {
    revalidatePath(`/resources/${changed.userId}`);
    revalidatePath("/resources");
    redirect(`${back}?releaseChanged=1`);
-}
-
-export async function bulkReleaseAction(formData: FormData) {
-   const user = await requireUser();
-   const canSchedule = hasCapability(user, "canScheduleRelease");
-
-   const teamId = Number(formData.get("teamId"));
-   const projectId = Number(formData.get("projectId"));
-   const plannedReleaseDate = new Date(String(formData.get("plannedReleaseDate")));
-   const releaseReason = String(formData.get("releaseReason") ?? "").trim() || null;
-   const notes = String(formData.get("notes") ?? "").trim() || null;
-
-   if (!canSchedule) {
-      const team = await prisma.projectTeam.findUnique({
-         where: { id: teamId },
-         select: { teamLeadUserId: true },
-      });
-      if (team?.teamLeadUserId !== user.id) fail("Not authorized.", `/admin/projects/${projectId}`);
-   }
-
-   await runOrFail(`/admin/projects/${projectId}`, () => bulkScheduleRelease(teamId, {
-      plannedReleaseDate,
-      releaseReason,
-      notes,
-      scheduledByUserId: user.id,
-   }));
-
-   revalidatePath(`/admin/projects/${projectId}`);
-   revalidatePath("/resources");
-   redirect(`/admin/projects/${projectId}?bulkReleased=1`);
 }
 
 
@@ -321,7 +262,7 @@ export async function moveResourceAction(formData: FormData) {
    if (!assignmentId || !targetProjectId || !targetTeamLeadUserId || !effectiveDate) {
       fail("Choose the target project and Team Lead, and an effective date.", back);
    }
-   const source = await prisma.projectResourceAssignment.findUnique({ where: { id: assignmentId }, select: { projectId: true } });
+   const source = await getAssignmentOwnership(assignmentId);
    if (!source || source.projectId !== projectId) fail("Assignment not found in this project.", back);
    const allocation = String(formData.get("allocationPercentage") ?? "").trim();
    const result = await runOrFail(back, () => moveResource({
@@ -345,7 +286,7 @@ export async function changeTeamLeadAction(formData: FormData) {
    if (!assignmentId || !targetTeamLeadUserId || !effectiveDate) {
       fail("Choose the new Team Lead and effective date.", back);
    }
-   const source = await prisma.projectResourceAssignment.findUnique({ where: { id: assignmentId }, select: { projectId: true } });
+   const source = await getAssignmentOwnership(assignmentId);
    if (!source || source.projectId !== projectId) fail("Assignment not found in this project.", back);
    const result = await runOrFail(back, () => changeAssignmentTeamLead({
       assignmentId, targetTeamLeadUserId, effectiveDate,
@@ -398,7 +339,7 @@ export async function cancelTransferAction(formData: FormData) {
    const projectId = Number(formData.get("projectId"));
    const back = backPath(formData, projectId);
    const assignmentId = Number(formData.get("assignmentId"));
-   const source = await prisma.projectResourceAssignment.findUnique({ where: { id: assignmentId }, select: { projectId: true } });
+   const source = await getAssignmentOwnership(assignmentId);
    if (!source || source.projectId !== projectId) fail("Assignment not found in this project.", back);
    await runOrFail(back, () => cancelScheduledTransfer(assignmentId, actor.id));
    revalidatePath(`/admin/projects/${projectId}`);

@@ -1,3 +1,4 @@
+import { userRef } from "@/lib/selects";
 /**
  * F4 — Project Leadership Readiness (server). Read side composes the F1 effective-context contract;
  * the write side is a controlled, explicit Team Lead backfill for assignments that have no responsible Team Lead.
@@ -13,7 +14,7 @@ import {
    type AssignmentOwnershipIssue, type ProjectReadiness,
 } from "@/lib/project/readinessCore";
 
-export interface ReadinessAssignment {
+interface ReadinessAssignment {
    assignmentId: number;
    userId: number;
    fullName: string;
@@ -41,7 +42,7 @@ export async function getProjectReadiness(projectId?: number, now: Date = new Da
       where: { ...(projectId ? { id: projectId } : {}), status: { notIn: ["COMPLETED", "CANCELLED"] } },
       select: {
          id: true, projectCode: true, name: true, status: true,
-         developmentManager: { select: { id: true, fullName: true } },
+         developmentManager: { select: userRef },
          teams: { where: { active: true, teamLeadUserId: { not: null } }, select: { teamLead: { select: { id: true, fullName: true, isActive: true, isSuspended: true } } } },
       },
       orderBy: { name: "asc" },

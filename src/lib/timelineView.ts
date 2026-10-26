@@ -1,16 +1,16 @@
+import { DAY_MS } from "@/lib/dates";
 // Pure helpers for the assignment timeline. No Prisma / server-only imports, so the server page,
 // the client component and unit tests can all use them. Days are UTC calendar days; "offsets" are
 // whole days counted from the first day of the visible window.
 
-const DAY_MS = 86_400_000;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export const RANGE_OPTIONS = [
+const RANGE_OPTIONS = [
    { weeks: 4, label: "1 month" },
    { weeks: 12, label: "3 months" },
    { weeks: 26, label: "6 months" },
 ] as const;
-export const DEFAULT_WEEKS = 12;
+const DEFAULT_WEEKS = 12;
 export const MAX_TIMELINE_PEOPLE = 80;
 
 export interface TimelineItem {
@@ -28,7 +28,7 @@ export interface TimelineItem {
    startsLater: boolean;
 }
 
-export interface TimelineLeave {
+interface TimelineLeave {
    id: number;
    startOff: number;
    /** Exclusive end. */
@@ -61,8 +61,8 @@ export interface TimelineData {
    people: TimelinePerson[];
 }
 
-export const dayNumber = (iso: string): number => Math.floor(new Date(`${iso}T00:00:00Z`).getTime() / DAY_MS);
-export const isoFromDayNumber = (n: number): string => new Date(n * DAY_MS).toISOString().slice(0, 10);
+const dayNumber = (iso: string): number => Math.floor(new Date(`${iso}T00:00:00Z`).getTime() / DAY_MS);
+const isoFromDayNumber = (n: number): string => new Date(n * DAY_MS).toISOString().slice(0, 10);
 
 export function addIsoDays(iso: string, days: number): string {
    return isoFromDayNumber(dayNumber(iso) + days);
@@ -165,19 +165,6 @@ export function personMatches(person: Pick<TimelinePerson, "name" | "subtitle">,
 export function peopleText(count: number): string {
    return count === 1 ? "1 person" : `${count} people`;
 }
-
-export const PROJECT_PALETTE = [
-   { fill: "#AFA9EC", ink: "#26215C" },
-   { fill: "#5DCAA5", ink: "#04342C" },
-   { fill: "#F0997B", ink: "#4A1B0C" },
-   { fill: "#85B7EB", ink: "#042C53" },
-   { fill: "#EF9F27", ink: "#412402" },
-   { fill: "#97C459", ink: "#173404" },
-   { fill: "#ED93B1", ink: "#4B1528" },
-   { fill: "#C9B458", ink: "#3B2F04" },
-] as const;
-
-export const projectColor = (projectId: number) => PROJECT_PALETTE[Math.abs(projectId) % PROJECT_PALETTE.length];
 
 export interface ProjectLegendEntry {
    projectId: number;

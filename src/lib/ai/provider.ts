@@ -8,7 +8,7 @@ export interface AIMessage {
    toolCalls?: AIToolCall[];
 }
 
-export interface AIToolCall {
+interface AIToolCall {
    id: string;
    name: string;
    arguments: Record<string, unknown>;

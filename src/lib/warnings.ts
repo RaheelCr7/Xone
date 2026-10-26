@@ -5,7 +5,6 @@ import { getScoringPolicy, type ScoringPolicyValues } from "@/lib/scoringPolicy"
 import { Prisma } from "@/generated/prisma/client";
 
 export type { WarningStatus } from "@/lib/warningTypes";
-export { WARNING_LABEL } from "@/lib/warningTypes";
 
 /**
  * Reads the `dangerConsecutiveWeeks` most recent *approved* reviews

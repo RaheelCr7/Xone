@@ -1,3 +1,4 @@
+import { userRef } from "@/lib/selects";
 /**
  * F4 — V1 release reconciliation. READ-ONLY: this module only reads. It has no session/auth dependency so the
  * release script (`scripts/v1-reconcile.ts`) and real-DB tests can both call it.
@@ -14,7 +15,7 @@ import { decideScoringOwnership, ownershipDateForPeriod, type PersonRef } from "
 import { intervalsOverlap } from "@/lib/leave/leaveRules";
 import { isValidTimezone } from "@/lib/timezone";
 
-export type FindingLevel = "PASS" | "WARNING" | "BLOCKER";
+type FindingLevel = "PASS" | "WARNING" | "BLOCKER";
 export interface Finding { level: FindingLevel; area: string; message: string; count?: number }
 
 const pass = (area: string, message: string, count?: number): Finding => ({ level: "PASS", area, message, count });
@@ -49,7 +50,7 @@ export async function runV1Reconciliation(options: ReconcileOptions = {}): Promi
    // ── Users, roles, capabilities
    const [users, topRoleUsers, admins] = await Promise.all([
       prisma.user.findMany({ select: { id: true, username: true, isActive: true, isSuspended: true, roleId: true, reportsToId: true, isSuperAdmin: true, adminRoleId: true, role: { select: { isTopOfHierarchy: true } } } }),
-      prisma.user.findMany({ where: { isActive: true, isSuspended: false, role: { isTopOfHierarchy: true } }, select: { id: true, fullName: true } }),
+      prisma.user.findMany({ where: { isActive: true, isSuspended: false, role: { isTopOfHierarchy: true } }, select: userRef }),
       prisma.user.count({ where: { isActive: true, isSuspended: false, OR: [{ isSuperAdmin: true }, { adminRole: { canManageAdminRoles: true } }] } }),
    ]);
    const active = users.filter((user) => user.isActive);

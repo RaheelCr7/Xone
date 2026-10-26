@@ -1,3 +1,4 @@
+import { userRef } from "@/lib/selects";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Management 360 Composition Service
@@ -224,7 +225,7 @@ export async function getManagement360(actor: UserWithRole): Promise<Management3
    const teamResult = await available(async () => {
    const tlAssignments = await prisma.projectTeam.findMany({
       where: { active: true, teamLeadUserId: { not: null } },
-      include: { teamLead: { select: { id: true, fullName: true } } },
+      include: { teamLead: { select: userRef } },
    });
    const teamIds = tlAssignments.map((team) => team.id);
    const leadIds = [...new Set(tlAssignments.map((team) => team.teamLeadUserId!).filter(Boolean))];

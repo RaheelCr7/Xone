@@ -19,7 +19,7 @@ import { isAssignmentEffective } from "@/lib/resourceAllocationMath";
 import { available, compositionStatus } from "@/lib/insights/availability";
 import { getLeaveOverlay, type LeaveOverlay } from "@/lib/leave/resourceOverlay";
 
-export interface TeamMemberSummary {
+interface TeamMemberSummary {
    userId: number;
    fullName: string;
    roleName: string | null;

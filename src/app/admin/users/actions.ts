@@ -1,4 +1,5 @@
 "use server";
+import { userRef } from "@/lib/selects";
 
 import { revalidatePath } from "next/cache";
 import { parseDiscipline } from "@/lib/discipline";
@@ -9,8 +10,9 @@ import { hasActiveDirectReports, isSelfOrDescendant } from "@/lib/hierarchy";
 import { notify } from "@/lib/email";
 import { writeOperationalAudit } from "@/lib/auditLog";
 import { isValidGrade, normalizeEmployeeNo, normalizeGrade, parseEmploymentType, parseJoiningDate } from "@/lib/employeeRecord";
-import { generateTempPassword, parseCsv, suggestUsername, toImportRows, type ImportResult } from "@/lib/userImport";
+import { parseCsv, toImportRows, type ImportResult } from "@/lib/userImport";
 import { failure, succeed as importSucceeded, type ActionResult } from "@/lib/actionResult";
+import { importPeople } from "@/lib/user/importPeople";
 import { field, parseForm } from "@/lib/forms";
 import { z } from "zod";
 
@@ -124,60 +126,6 @@ export async function createUserAction(formData: FormData) {
 
   revalidatePath("/admin/users");
   redirect(`/admin/users/${newUserId}`);
-}
-
-export async function updateUserAction(formData: FormData) {
-  const admin = await requireCapability("canManageUsers");
-
-  const userId = Number(formData.get("userId"));
-  const roleId = Number(formData.get("roleId"));
-  const departmentIdRaw = formData.get("departmentId");
-  const departmentIdInput = departmentIdRaw ? Number(departmentIdRaw) : null;
-  const discipline = parseDiscipline(formData.get("discipline"));
-  const jobTitle = String(formData.get("jobTitle") ?? "").trim() || null;
-  const reportsToIdRaw = formData.get("reportsToId");
-  const reportsToId = reportsToIdRaw ? Number(reportsToIdRaw) : null;
-
-  const target = await prisma.user.findUnique({ where: { id: userId } });
-  if (!target) failTo(returnTo(formData), "User not found.");
-  if ((target.isSuperAdmin || (target.isAdmin && target.roleId === null)) && !isSuperAdmin(admin)) failTo(returnTo(formData), "Only a Super Admin can change a Super Admin account.");
-
-  const role = await prisma.role.findUnique({ where: { id: roleId } });
-  if (!role) failTo(returnTo(formData), "Invalid staff role.");
-
-  if (role.isTopOfHierarchy) {
-    if (reportsToId) failTo(returnTo(formData), "A top-of-hierarchy role can't have a manager.");
-  } else {
-    if (!reportsToId) failTo(returnTo(formData), "Choose a manager.");
-    if (reportsToId === userId) failTo(returnTo(formData), "A user can't report to themselves.");
-
-    const wouldCycle = await isSelfOrDescendant(userId, reportsToId);
-    if (wouldCycle) failTo(returnTo(formData), "Can't set a manager who reports (directly or indirectly) to this person.");
-
-    const manager = await prisma.user.findUnique({ where: { id: reportsToId } });
-    if (!manager || !manager.isActive) failTo(returnTo(formData), "Selected manager is not valid.");
-  }
-
-  const departmentId = role.departmentId ?? departmentIdInput;
-  await prisma.$transaction(async (tx) => {
-    await tx.user.update({
-      where: { id: userId },
-      data: {
-      roleId: role.id,
-      departmentId,
-      discipline,
-      jobTitle,
-      reportsToId: role.isTopOfHierarchy ? null : reportsToId,
-      },
-    });
-    await writeOperationalAudit(tx, {
-      category: "ADMIN", actorId: admin.id, action: "USER_UPDATED", targetUserId: userId,
-      details: `Set staff role "${role.name}", job title, discipline, department, and manager for ${target.fullName}.`,
-    });
-  });
-
-  revalidatePath("/admin/users");
-  succeed(returnTo(formData));
 }
 
 /**
@@ -521,7 +469,7 @@ export async function updateUserFieldAction(formData: FormData) {
   } else if (field === "employeeNo") {
     const employeeNo = normalizeEmployeeNo(value);
     if (employeeNo) {
-      const taken = await prisma.user.findUnique({ where: { employeeNo }, select: { id: true, fullName: true } });
+      const taken = await prisma.user.findUnique({ where: { employeeNo }, select: userRef });
       if (taken && taken.id !== userId) bad(`Employee number ${employeeNo} already belongs to ${taken.fullName}.`);
     }
     data.employeeNo = employeeNo;
@@ -659,10 +607,15 @@ export async function bulkUpdateUsersAction(formData: FormData) {
 
 const MAX_IMPORT_ROWS = 500;
 
-/** CSV import. Each row is created independently; the result lists temp passwords once and any row errors. */
+const importDefaultsSchema = z.object({
+  defaultRoleId: field.optionalId(),
+  defaultDepartmentId: field.optionalId(),
+  defaultReportsToId: field.optionalId(),
+});
+
+/** CSV import. The rows are created by importPeople (src/lib/user); the result lists temp passwords once and any row errors. */
 export async function importUsersAction(_previous: ActionResult<ImportResult> | null, formData: FormData): Promise<ActionResult<ImportResult>> {
   const admin = await requireCapability("canManageUsers");
-  const result: ImportResult = { created: [], errors: [] };
 
   const file = formData.get("file");
   const pasted = String(formData.get("csv") ?? "");
@@ -671,84 +624,10 @@ export async function importUsersAction(_previous: ActionResult<ImportResult> | 
   if (rows.length === 0) return failure("No rows found. Add a header line (Name, Email, Level, Department, Job title, Reports to) and at least one person.", "csv");
   if (rows.length > MAX_IMPORT_ROWS) return failure(`Import at most ${MAX_IMPORT_ROWS} people at a time.`, "csv");
 
-  const defaultRoleId = Number(formData.get("defaultRoleId")) || null;
-  const defaultDepartmentId = Number(formData.get("defaultDepartmentId")) || null;
-  const defaultReportsToId = Number(formData.get("defaultReportsToId")) || null;
+  const defaults = parseForm(importDefaultsSchema, formData);
+  if (!defaults.ok) return failure(defaults.error, defaults.field);
 
-  const [roles, departments, users] = await Promise.all([
-    prisma.role.findMany(),
-    prisma.department.findMany(),
-    prisma.user.findMany({ select: { id: true, fullName: true, username: true, email: true, isActive: true } }),
-  ]);
-  const roleByName = new Map(roles.map((r) => [r.name.toLowerCase(), r]));
-  const roleById = new Map(roles.map((r) => [r.id, r]));
-  const departmentByName = new Map(departments.map((d) => [d.name.toLowerCase(), d]));
-  const takenUsernames = new Set(users.map((u) => u.username.toLowerCase()));
-  const takenEmails = new Set(users.flatMap((u) => (u.email ? [u.email.toLowerCase()] : [])));
-  const managers = new Map<string, { id: number; isActive: boolean }>();
-  for (const u of users) {
-    managers.set(u.username.toLowerCase(), u);
-    managers.set(u.fullName.toLowerCase(), u);
-    if (u.email) managers.set(u.email.toLowerCase(), u);
-  }
-  const managerById = new Map(users.map((u) => [u.id, u]));
-
-  for (const [index, row] of rows.entries()) {
-    const line = index + 2;
-    const problem = (message: string) => result.errors.push({ row: line, message: `${row.fullName || "(no name)"}: ${message}` });
-
-    if (!row.fullName) { problem("name is missing."); continue; }
-    const email = row.email.toLowerCase() || null;
-    if (email && !EMAIL_PATTERN.test(email)) { problem("email isn't valid."); continue; }
-    if (email && takenEmails.has(email)) { problem("that email already belongs to someone."); continue; }
-
-    const role = row.level ? roleByName.get(row.level.toLowerCase()) : defaultRoleId ? roleById.get(defaultRoleId) : undefined;
-    if (!role) { problem(row.level ? `unknown level "${row.level}".` : "no level given and no default chosen."); continue; }
-
-    let departmentId: number | null = role.departmentId;
-    if (departmentId === null) {
-      if (row.department) {
-        const department = departmentByName.get(row.department.toLowerCase());
-        if (!department) { problem(`unknown department "${row.department}".`); continue; }
-        departmentId = department.id;
-      } else departmentId = defaultDepartmentId;
-    }
-
-    let reportsToId: number | null = null;
-    if (!role.isTopOfHierarchy) {
-      const manager = row.reportsTo ? managers.get(row.reportsTo.toLowerCase()) : defaultReportsToId ? managerById.get(defaultReportsToId) : undefined;
-      if (!manager || !manager.isActive) { problem(row.reportsTo ? `couldn't find an active manager "${row.reportsTo}".` : "no manager given and no default chosen."); continue; }
-      reportsToId = manager.id;
-    }
-
-    const username = row.username ? row.username.toLowerCase() : suggestUsername(row.fullName, takenUsernames);
-    if (takenUsernames.has(username)) { problem(`username "${username}" is already taken.`); continue; }
-
-    const password = generateTempPassword();
-    const passwordHash = await hashPassword(password);
-    try {
-      const created = await prisma.$transaction(async (tx) => {
-        const user = await tx.user.create({
-          data: { fullName: row.fullName, username, email, passwordHash, roleId: role.id, departmentId, jobTitle: row.jobTitle || null, reportsToId, isAdmin: false },
-        });
-        await writeOperationalAudit(tx, {
-          category: "ADMIN", actorId: admin.id, action: "USER_CREATED", targetUserId: user.id,
-          details: `Imported ${row.fullName} (${username}), level "${role.name}".`,
-        });
-        return user;
-      });
-      takenUsernames.add(username);
-      if (email) takenEmails.add(email);
-      const entry = { id: created.id, isActive: true, fullName: row.fullName, username, email };
-      managers.set(username, entry);
-      managers.set(row.fullName.toLowerCase(), entry);
-      managerById.set(created.id, entry);
-      result.created.push({ row: line, fullName: row.fullName, username, password });
-    } catch (error: unknown) {
-      if (error && typeof error === "object" && "code" in error && error.code === "P2002") problem("username or email is already taken.");
-      else throw error;
-    }
-  }
+  const result = await importPeople(admin.id, rows, { roleId: defaults.data.defaultRoleId, departmentId: defaults.data.defaultDepartmentId, reportsToId: defaults.data.defaultReportsToId });
 
   revalidatePath("/admin/users");
   return importSucceeded(result);

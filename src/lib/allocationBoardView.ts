@@ -35,7 +35,7 @@ export interface BoardCard {
    starts: { on: string; cancelAssignmentId: number | null } | null;
 }
 
-export interface BoardTeamLead {
+interface BoardTeamLead {
    userId: number;
    name: string;
 }

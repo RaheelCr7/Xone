@@ -7,7 +7,6 @@ import {
 } from "@/lib/resourceAssignments";
 import { approvedAllocationMaximum, readAllocationConfirmation } from "@/lib/allocationConfirmation";
 import { assignResourceAction } from "@/app/admin/projects/[projectId]/actions";
-import { bulkTransfer } from "@/lib/resourceBulk";
 
 vi.mock("@/lib/email", () => ({ notify: vi.fn(async () => undefined) }));
 vi.mock("@/lib/auth", () => ({ requireCapability: vi.fn(async () => ({ id: 9 })) }));
@@ -145,19 +144,5 @@ describe("amount-bound direct over-allocation confirmation", () => {
       expect(tx.projectResourceAssignment.create).toHaveBeenCalledWith(expect.objectContaining({
          data: expect.objectContaining({ projectTeamId: 3, teamLeadUserId: 7, projectRole: "Engineer", notes: "Keep the original details" }),
       }));
-   });
-
-   it("keeps bulk transfer blocked when another assignment starts later in its target interval", async () => {
-      vi.mocked(prisma.projectResourceAssignment.findMany).mockResolvedValue([current] as never);
-      tx.projectResourceAssignment.findMany.mockResolvedValueOnce([
-         current,
-         { ...existing(100), startDate: date("2026-03-01") },
-      ]);
-      const result = await bulkTransfer({
-         assignmentIds: [5], targetProjectId: 4, targetStartDate: date("2026-02-01"),
-         targetAllocation: 50, transferredByUserId: 9,
-      });
-      expect(result).toMatchObject({ transferred: 0, failed: [{ assignmentId: 5, reason: expect.stringContaining("150%") }] });
-      expect(tx.projectResourceAssignment.create).not.toHaveBeenCalled();
    });
 });

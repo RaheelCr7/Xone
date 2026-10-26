@@ -61,28 +61,6 @@ export async function getAllDescendants(userId: number): Promise<UserRow[]> {
   return result;
 }
 
-/**
- * User ids this user is allowed to see full KPI-level detail for, on the
- * Dashboard. A top-of-hierarchy role (or admin) sees everyone, global
- * scope. Anyone with active direct reports sees their own reporting
- * subtree — this is role-independent: a Team Lead with Developers under
- * them gets a team Dashboard the same as a Dev Manager would. Everyone
- * else only sees themselves.
- */
-export async function getVisibleScopeUserIds(user: UserWithRole): Promise<number[]> {
-  if (isSuperAdmin(user) || user.role?.isTopOfHierarchy) {
-    const all = await prisma.user.findMany({ select: { id: true } });
-    return all.map((u) => u.id);
-  }
-
-  if (await hasActiveDirectReports(user.id)) {
-    const descendants = await getAllDescendants(user.id);
-    return [user.id, ...descendants.map((u) => u.id)];
-  }
-
-  return [user.id];
-}
-
 /** Does this user get a team Dashboard (vs. only their own personal view)? */
 export async function hasTeamDashboard(user: UserWithRole): Promise<boolean> {
   if (isSuperAdmin(user) || user.role?.isTopOfHierarchy) return true;

@@ -1,3 +1,4 @@
+import { userRef } from "@/lib/selects";
 // XOne AI Tool Registry — controlled functions the LLM may invoke.
 // Every tool enforces permissions before returning data.
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -423,7 +424,7 @@ export const AI_TOOLS: AITool[] = [
           const contexts = await resolveEffectiveResourceContexts(scope.slice(0, 2000), new Date());
           const shared = [...contexts.values()].filter((context) => context.isShared);
           const { prisma } = await import("@/lib/prisma");
-          const names = new Map((await prisma.user.findMany({ where: { id: { in: shared.map((context) => context.userId) } }, select: { id: true, fullName: true } })).map((user) => [user.id, user.fullName]));
+          const names = new Map((await prisma.user.findMany({ where: { id: { in: shared.map((context) => context.userId) } }, select: userRef })).map((user) => [user.id, user.fullName]));
           return shared.map((context) => ({ name: names.get(context.userId) ?? `User ${context.userId}`, totalAllocation: `${context.totalAllocation}%`, projects: context.assignments.map((assignment) => `${assignment.projectName} (${assignment.allocationPercentage}%)`) }));
        },
     },

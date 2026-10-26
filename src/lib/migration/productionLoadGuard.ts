@@ -2,8 +2,8 @@
 // No Prisma / fs / server-only imports: the script gathers the facts, this decides. Every condition is required.
 import { isValidTimezone } from "@/lib/timezone";
 
-export const DRY_RUN_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-export const BACKUP_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const DRY_RUN_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const BACKUP_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export interface DryRunEvidence {
    mode?: string;

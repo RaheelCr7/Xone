@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:db": "vitest run --config vitest.db.config.mts",
     "db:seed": "tsx prisma/seed.ts",
-    "db:seed:rm": "tsx prisma/seed-resource-management.ts"
+    "db:seed:rm": "tsx prisma/seed-resource-management.ts",
+    "knip": "knip"
   },
   "dependencies": {
     "@prisma/adapter-mariadb": "^7.9.1",
@@ -41,6 +42,7 @@
     "dotenv": "^17.4.2",
     "eslint": "^9",
     "eslint-config-next": "16.3.0",
+    "knip": "^6.43.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.7",
     "typescript": "^5",

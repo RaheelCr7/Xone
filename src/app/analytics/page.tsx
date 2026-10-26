@@ -1,3 +1,4 @@
+import { userRef } from "@/lib/selects";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -69,7 +70,7 @@ export default async function AnalyticsPage() {
 
   const teamRoots = await prisma.user.findMany({
     where: { id: { in: scopeIds }, isActive: true, reportsToId: { in: topOfHierarchyUsers.map((u) => u.id) } },
-    select: { id: true, fullName: true },
+    select: userRef,
     orderBy: { fullName: "asc" },
   });
 

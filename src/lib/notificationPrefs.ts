@@ -11,7 +11,7 @@ export interface PreferenceRow {
 }
 
 /** Events the person may mute: everything except account-security mail. */
-export function isMutable(key: NotificationEventKey): boolean {
+function isMutable(key: NotificationEventKey): boolean {
   return !ALWAYS_IMMEDIATE_EVENTS.includes(key);
 }
 

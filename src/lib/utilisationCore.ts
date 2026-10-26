@@ -103,7 +103,7 @@ export function utilisationTotals(list: Pick<ResourceUtilisation, "phase" | "man
 }
 
 /** Serializable shape the Reports page hands to the client. */
-export interface UtilisationResource {
+interface UtilisationResource {
   userId: number;
   name: string;
   subtitle: string;

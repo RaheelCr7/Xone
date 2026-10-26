@@ -1,3 +1,4 @@
+import { userRef } from "@/lib/selects";
 /**
  * F2 — Dynamic scoring ownership (Performance side).
  *
@@ -24,15 +25,14 @@ import {
 } from "@/lib/performance/scoringOwnershipCore";
 
 export type { ScoringOwnershipResult, ScoringOwnershipSnapshot };
-export { ownershipDateForPeriod };
 
 const unresolved = (code: Extract<ScoringOwnershipResult, { status: "UNRESOLVED" }>["code"], message: string): ScoringOwnershipResult => ({ status: "UNRESOLVED", code, message });
 
 /** Head of Delivery = active, non-suspended users whose staff role is top of hierarchy. */
-export async function loadHodCandidates(): Promise<PersonRef[]> {
+async function loadHodCandidates(): Promise<PersonRef[]> {
    const users = await prisma.user.findMany({
       where: { isActive: true, isSuspended: false, role: { isTopOfHierarchy: true } },
-      select: { id: true, fullName: true },
+      select: userRef,
    });
    return users.map((user) => ({ userId: user.id, fullName: user.fullName }));
 }

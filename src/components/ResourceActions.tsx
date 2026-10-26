@@ -1,7 +1,8 @@
+import { projectFill } from "@/lib/project/colors";
+import { DAY_MS } from "@/lib/dates";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
-import { projectColor } from "@/lib/allocationList";
 import ActionPicker, { type PickerAssignment } from "@/components/ActionPicker";
 import type { ResourceManageContext } from "@/lib/resourceManage";
 import {
@@ -13,7 +14,6 @@ import {
    scheduleReleaseAction,
 } from "@/app/admin/projects/[projectId]/actions";
 
-const DAY_MS = 86_400_000;
 const dateOnly = (date: Date) => date.toISOString().slice(0, 10);
 const addDays = (iso: string, days: number) => dateOnly(new Date(new Date(`${iso}T00:00:00Z`).getTime() + days * DAY_MS));
 const maxDate = (a: string, b: string) => (a > b ? a : b);
@@ -77,7 +77,7 @@ export default function ResourceActions({ userId, userName, returnTo = `/resourc
                {context.assignments.map((a) => (
                   <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                      <span>
-                        <span className="mr-2 inline-block h-2 w-2 rounded-full" style={{ background: projectColor(a.projectId) }} aria-hidden />
+                        <span className="mr-2 inline-block h-2 w-2 rounded-full" style={{ background: projectFill(a.projectId) }} aria-hidden />
                         <span className="font-medium text-ink">{a.projectName}</span>
                         <span className="text-slate-500"> &middot; {a.allocationPercentage}% &middot; Team Lead {a.teamLeadName ?? "—"}</span>
                      </span>

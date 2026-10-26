@@ -6,7 +6,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { runV1Reconciliation, type Finding } from "@/lib/reconcile/v1Reconcile";
 
-export type StepState = "DONE" | "TODO" | "REVIEW";
+type StepState = "DONE" | "TODO" | "REVIEW";
 export interface SetupStep { id: string; title: string; state: StepState; detail: string; href: string }
 
 const DONE = "Nothing to do.";

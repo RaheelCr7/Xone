@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getAllocationByUser } from "@/lib/resource/public";
 import { requireAnyCapability, hasCapability } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import {
@@ -30,7 +31,7 @@ export default async function AdminUsersPage({
   ]);
   const { error, passwordReset, profileUpdated, notice } = await searchParams;
 
-  const [users, departments, roles, adminRoles, projectCounts, allocations, units] = await Promise.all([
+  const [users, departments, roles, adminRoles, allocation, units] = await Promise.all([
     prisma.user.findMany({
       select: {
         id: true,
@@ -56,16 +57,7 @@ export default async function AdminUsersPage({
     prisma.department.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, unitId: true } }),
     prisma.role.findMany({ orderBy: { name: "asc" } }),
     prisma.adminRole.findMany({ select: { id: true, name: true } }),
-    prisma.projectResourceAssignment.groupBy({
-      by: ["userId"],
-      where: { status: { in: [...CURRENT_ASSIGNMENT_STATUSES] } },
-      _count: { _all: true },
-    }),
-    prisma.projectResourceAssignment.groupBy({
-      by: ["userId"],
-      where: { status: { in: ["ACTIVE", "RELEASE_SCHEDULED"] }, startDate: { lte: new Date() } },
-      _sum: { allocationPercentage: true },
-    }),
+    getAllocationByUser(CURRENT_ASSIGNMENT_STATUSES),
     getUnitOptions(),
   ]);
 
@@ -73,8 +65,7 @@ export default async function AdminUsersPage({
   const rolesById = new Map(roles.map((r) => [r.id, r]));
   const adminRolesById = new Map(adminRoles.map((a) => [a.id, a.name]));
   const usersById = new Map(users.map((u) => [u.id, u]));
-  const projectCountByUser = new Map(projectCounts.map((p) => [p.userId, p._count._all]));
-  const allocationByUser = new Map(allocations.map((a) => [a.userId, a._sum.allocationPercentage ?? 0]));
+  const { projectCountByUser, allocationByUser } = allocation;
   const unitsById = new Map(units.map((unit) => [unit.id, unit]));
 
   const userRows = users.map((u) => {

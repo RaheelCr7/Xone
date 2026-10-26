@@ -1,5 +1,4 @@
-/** The image formats accepted for uploads (profile pictures and post images). */
-export const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
+
 
 /**
  * Reads the real format from the first bytes of an upload. The browser-declared `File.type` is only a hint, and the

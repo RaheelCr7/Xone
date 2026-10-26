@@ -1,7 +1,7 @@
 // Pure classification of the authoritative allocation source against the target's users (no fuzzy matching, ever).
 export type SourceClass = "MATCHED" | "NEW_USER_REQUIRED" | "DATA_REQUIRED" | "UNRESOLVED" | "EXIT_PATH" | "TO_BE_ALLOCATED" | "RESIGNED" | "MANUAL_SPLIT_REQUIRED";
 
-export const ONBOARDING_REQUIRED_FIELDS = ["username", "fullName", "email", "staffRole", "reportsTo", "department"] as const;
+const ONBOARDING_REQUIRED_FIELDS = ["username", "fullName", "email", "staffRole", "reportsTo", "department"] as const;
 export type OnboardingRecord = Partial<Record<(typeof ONBOARDING_REQUIRED_FIELDS)[number], string>>;
 
 export interface SourceRow { employeeId: string; migrationAction: string }

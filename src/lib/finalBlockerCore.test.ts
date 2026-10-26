@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assessIntervalCapacity, type EffectiveAssignment } from "@/lib/resourceAllocationMath";
 import { scorePeriodLabel, weeksOverlappingMonth } from "@/lib/reviewPeriodDisplay";
-import { toCSV } from "@/lib/resourceExport";
 import { assertDisposableDatabaseUrl, assertResourceSeedPrerequisites } from "../../prisma/verificationDatabase";
 import { canViewRequestDetail } from "@/lib/requestVisibility";
 import type { UserWithRole } from "@/lib/auth";
@@ -89,11 +88,6 @@ describe("safety preflights", () => {
 });
 
 describe("Resource CSV and request scope", () => {
-   it("neutralizes every spreadsheet formula prefix and quotes hostile fields", () => {
-      const csv = toCSV(["Name"], ["=1+1", "+CMD", "-1+2", "@SUM(A1:A2)", "a,\"b\"\r\nc"].map((Name) => ({ Name })));
-      for (const prefix of ["'=1+1", "'+CMD", "'-1+2", "'@SUM(A1:A2)"]) expect(csv).toContain(prefix);
-      expect(csv).toContain('"a,\"\"b\"\" c"');
-   });
    it("permits the requester/current lead and scoped manager but denies unrelated leads", () => {
       const actor = (id: number, capability: "canCreateRequest" | "canManageRequests" | "canViewAllRequests"): UserWithRole =>
          ({ id, isSuperAdmin: false, adminRole: { [capability]: true } } as unknown as UserWithRole);

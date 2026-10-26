@@ -1,4 +1,5 @@
 import "server-only";
+import { userRef } from "@/lib/selects";
 import { prisma } from "@/lib/prisma";
 import { buildUnitStats, unitSplitsFor, type UnitStats } from "@/lib/unitsCore";
 import { requiresProject } from "@/lib/projectRequirement";
@@ -13,7 +14,7 @@ export interface UnitSummary extends UnitStats {
 
 async function loadBase(now = new Date()) {
    const [units, departments, projects, people, assignments] = await Promise.all([
-      prisma.unit.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], include: { head: { select: { id: true, fullName: true } } } }),
+      prisma.unit.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], include: { head: { select: userRef } } }),
       prisma.department.findMany({ where: { active: true }, select: { id: true, name: true, unitId: true } }),
       prisma.project.findMany({ where: { status: { notIn: ["COMPLETED", "CANCELLED"] } }, select: { id: true, name: true, projectCode: true, unitId: true } }),
       prisma.user.findMany({ where: { isActive: true, isSuspended: false }, select: { id: true, fullName: true, departmentId: true } }),

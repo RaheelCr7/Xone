@@ -1,4 +1,5 @@
 import "server-only";
+import { userRef } from "@/lib/selects";
 import { prisma } from "@/lib/prisma";
 
 export type DepartmentKindValue = "DEVELOPMENT" | "PMO" | "SHARED_FUNCTION";
@@ -25,7 +26,7 @@ async function load(now = new Date()) {
       prisma.department.findMany({
          orderBy: { name: "asc" },
          include: {
-            hod: { select: { id: true, fullName: true } },
+            hod: { select: userRef },
             unit: { select: { id: true, name: true } },
             projects: { where: { active: true, project: { status: { notIn: ["COMPLETED", "CANCELLED"] } } }, select: { project: { select: { id: true, name: true, projectCode: true, status: true } } } },
          },

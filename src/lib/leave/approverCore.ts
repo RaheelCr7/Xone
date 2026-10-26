@@ -9,7 +9,7 @@ export interface ApproverPerson {
    active: boolean;
 }
 
-export type ApproverSource = "DIRECT_MANAGER" | "TOP_OF_HIERARCHY";
+type ApproverSource = "DIRECT_MANAGER" | "TOP_OF_HIERARCHY";
 
 export type ApproverDecision =
    | { status: "RESOLVED"; approverId: number; approverName: string; source: ApproverSource }

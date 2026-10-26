@@ -14,7 +14,7 @@ import {
    type AvailabilityStatus, type LeavePortionValue, type LeaveRecord,
 } from "@/lib/leave/leaveRules";
 
-export type { AvailabilityStatus, LeavePortionValue };
+export type { AvailabilityStatus };
 
 export interface UserAvailability {
    userId: number;
@@ -97,10 +97,4 @@ export async function resolveUserAvailability(userId: number, date: Date = local
 /** Approved leave overlapping [from, to] for one person, e.g. to warn about an assignment window. */
 export async function findApprovedLeaveOverlap(userId: number, from: Date, to: Date): Promise<ApprovedLeaveSpan[]> {
    return listApprovedLeave([userId], from, to);
-}
-
-/** Who among `userIds` is fully or partly on approved leave on `date`. */
-export async function listUnavailableOn(userIds: number[], date: Date = localCalendarDay()): Promise<UserAvailability[]> {
-   const map = await resolveUserAvailabilities(userIds, date);
-   return [...map.values()].filter((entry) => entry.status === "ON_LEAVE" || entry.status === "PARTIAL");
 }

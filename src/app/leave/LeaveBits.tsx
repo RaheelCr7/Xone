@@ -11,7 +11,7 @@ export function LeaveStatusBadge({ status }: { status: LeaveStatusValue }) {
    return <Badge variant={STATUS_VARIANT[status]}>{STATUS_LABEL[status]}</Badge>;
 }
 
-export const AVAILABILITY_LABEL: Record<AvailabilityStatus, string> = {
+const AVAILABILITY_LABEL: Record<AvailabilityStatus, string> = {
    AVAILABLE: "Available", PARTIAL: "Partially available", ON_LEAVE: "On leave", INACTIVE: "Inactive",
 };
 

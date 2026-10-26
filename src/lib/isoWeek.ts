@@ -17,10 +17,6 @@ export function isoWeekOf(date: Date): string {
   return `${year}-W${week}`;
 }
 
-export function currentIsoWeek(): string {
-  return isoWeekOf(new Date());
-}
-
 /** Monday of the given ISO week (e.g. "2026-W32"). */
 function isoWeekStart(isoWeek: string): Date {
   const [yearStr, weekStr] = isoWeek.split("-W");

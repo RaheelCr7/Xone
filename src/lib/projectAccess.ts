@@ -1,4 +1,5 @@
 import "server-only";
+import { userRef } from "@/lib/selects";
 import { prisma } from "@/lib/prisma";
 import { hasCapability, type UserWithRole } from "@/lib/auth";
 import { isAssignmentEffective } from "@/lib/resourceAllocationMath";
@@ -9,8 +10,6 @@ import {
    type ViewerRelationship,
 } from "@/lib/projectAccessRules";
 import { getUserProjectScopeOverride } from "@/lib/projectScope";
-
-export type { ProjectViewScope };
 
 /** Org-wide-view capability, narrowed by the viewer's own UserProjectScope override if they have one. */
 async function hasOrganizationView(actor: UserWithRole, projectId: number): Promise<boolean> {
@@ -97,7 +96,7 @@ export async function getMyProjects(actor: UserWithRole): Promise<MyProjectSumma
    return [...byProject.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export interface ProjectViewAssignment {
+interface ProjectViewAssignment {
    assignmentId: number;
    userId: number;
    fullName: string;
@@ -134,8 +133,8 @@ export async function getProjectViewForActor(actor: UserWithRole, projectId: num
    const project = await prisma.project.findUnique({
       where: { id: projectId },
       include: {
-         developmentManager: { select: { id: true, fullName: true } },
-         teams: { where: { active: true }, include: { teamLead: { select: { id: true, fullName: true } } }, orderBy: { name: "asc" } },
+         developmentManager: { select: userRef },
+         teams: { where: { active: true }, include: { teamLead: { select: userRef } }, orderBy: { name: "asc" } },
       },
    });
    if (!project) return null;
@@ -150,8 +149,8 @@ export async function getProjectViewForActor(actor: UserWithRole, projectId: num
       where: { projectId, status: { not: "CANCELLED" } },
       include: {
          user: { select: { id: true, fullName: true, role: { select: { name: true } } } },
-         teamLead: { select: { id: true, fullName: true } },
-         projectTeam: { select: { teamLead: { select: { id: true, fullName: true } } } },
+         teamLead: { select: userRef },
+         projectTeam: { select: { teamLead: { select: userRef } } },
          successorAssignments: { orderBy: { id: "asc" }, select: { projectId: true, startDate: true } },
       },
       orderBy: [{ startDate: "desc" }],

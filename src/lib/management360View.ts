@@ -11,7 +11,7 @@ export function workloadWord(percent: number | null): string {
    return "Free";
 }
 
-export function workloadTone(percent: number | null): Tone {
+function workloadTone(percent: number | null): Tone {
    if (percent === null) return "muted";
    if (percent > 100) return "bad";
    if (percent >= 85) return "warn";

@@ -1,3 +1,4 @@
+import { userRef } from "@/lib/selects";
 import { requireUser, hasCapability } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import Card from "@/components/ui/Card";
@@ -13,7 +14,7 @@ export default async function CalibrationPage() {
    cutoff.setFullYear(cutoff.getFullYear() - 1);
    const approvedScores = await prisma.weeklyScore.findMany({
       where: { status: "APPROVED", submittedAt: { gte: cutoff } },
-      include: { scorer: { select: { id: true, fullName: true } }, targetUser: { select: { role: { select: { name: true } } } } },
+      include: { scorer: { select: userRef }, targetUser: { select: { role: { select: { name: true } } } } },
       orderBy: { scorerId: "asc" },
    });
 

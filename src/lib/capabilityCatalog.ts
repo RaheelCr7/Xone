@@ -1,6 +1,6 @@
 import { CAPABILITY_KEYS, type AdminCapability } from "@/lib/capabilities";
 
-export interface CapabilityInfo {
+interface CapabilityInfo {
    key: AdminCapability;
    label: string;
    description: string;
@@ -151,4 +151,10 @@ export function areaCoverage(area: CapabilityArea, enabled: ReadonlySet<AdminCap
    const total = area.items.length;
    const on = area.items.filter((item) => enabled.has(item.key)).length;
    return { on, total, level: on === 0 ? "none" : on === total ? "all" : "some" };
+}
+
+/** Plain-English list of what an admin role allows, grouped by area; empty areas are dropped. */
+export function describeCapabilities(role: Partial<Record<AdminCapability, boolean>> | null | undefined): { title: string; items: string[] }[] {
+   if (!role) return [];
+   return CAPABILITY_AREAS.map((area) => ({ title: area.title, items: area.items.filter((item) => role[item.key] === true).map((item) => item.label) })).filter((area) => area.items.length > 0);
 }

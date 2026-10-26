@@ -1,3 +1,4 @@
+import { userRef } from "@/lib/selects";
 /**
  * F1 → F2 contract: effective Resource context for a person on a date.
  *
@@ -37,7 +38,7 @@ export async function resolveEffectiveResourceContexts(
    const assignments = await prisma.projectResourceAssignment.findMany({
       where: { userId: { in: ids }, status: { not: "CANCELLED" } },
       include: {
-         project: { select: { id: true, name: true, projectCode: true, developmentManager: { select: { id: true, fullName: true } } } },
+         project: { select: { id: true, name: true, projectCode: true, developmentManager: { select: userRef } } },
          teamLead: { select: { id: true, fullName: true, isActive: true, isSuspended: true } },
          projectTeam: { select: { teamLead: { select: { id: true, fullName: true, isActive: true, isSuspended: true } } } },
       },

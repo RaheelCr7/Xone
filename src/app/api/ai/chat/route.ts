@@ -1,3 +1,4 @@
+import { localDayStart } from "@/lib/dates";
 import { NextResponse } from "next/server";
 import { requireUser, hasCapability, isSuperAdmin } from "@/lib/auth";
 import { logAudit } from "@/lib/auditLog";
@@ -144,7 +145,7 @@ export async function POST(request: Request) {
       const dailyLimit = Number(process.env.AI_DAILY_LIMIT_PER_USER ?? 100);
       if (dailyLimit > 0) {
          const { prisma } = await import("@/lib/prisma");
-         const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
+         const startOfDay = localDayStart();
          let usedToday: number;
          try {
             usedToday = await prisma.aIInteraction.count({ where: { userId: user.id, quickAnswer: false, createdAt: { gte: startOfDay } } });

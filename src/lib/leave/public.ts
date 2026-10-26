@@ -1,3 +1,4 @@
+import { userRef } from "@/lib/selects";
 /**
  * F3 — public, authorized Leave contract for AI and other composition layers.
  * Read-only. Every result is limited to what `getLeaveScope` allows and NEVER contains a reason
@@ -19,7 +20,7 @@ export interface AuthorizedAvailability {
 }
 
 async function names(ids: number[]): Promise<Map<number, string>> {
-   const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, fullName: true } });
+   const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: userRef });
    return new Map(users.map((user) => [user.id, user.fullName]));
 }
 
@@ -79,7 +80,7 @@ export async function findAuthorizedUserByName(actor: UserWithRole, name: string
    const scope = await getLeaveScope(actor);
    const matches = await prisma.user.findMany({
       where: { isActive: true, fullName: { contains: name.trim() }, ...(scope.orgWide ? {} : { id: { in: [...scope.relations.keys()] } }) },
-      select: { id: true, fullName: true }, take: 5,
+      select: userRef, take: 5,
    });
    return matches;
 }

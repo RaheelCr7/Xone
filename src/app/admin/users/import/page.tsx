@@ -1,3 +1,4 @@
+import { userRef } from "@/lib/selects";
 import Link from "next/link";
 import { requireCapability } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -10,7 +11,7 @@ export default async function ImportUsersPage() {
   const [roles, departments, managers] = await Promise.all([
     prisma.role.findMany({ orderBy: { name: "asc" } }),
     prisma.department.findMany({ orderBy: { name: "asc" } }),
-    prisma.user.findMany({ where: { isActive: true, roleId: { not: null } }, select: { id: true, fullName: true }, orderBy: { fullName: "asc" } }),
+    prisma.user.findMany({ where: { isActive: true, roleId: { not: null } }, select: userRef, orderBy: { fullName: "asc" } }),
   ]);
 
   return (

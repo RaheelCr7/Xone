@@ -1,3 +1,4 @@
+import { DAY_MS } from "@/lib/dates";
 // Pure helpers for the Bench screen (no server-only imports so the client view and tests share them).
 import type { ResourceGroup } from "@/lib/resourceGroups";
 
@@ -30,7 +31,6 @@ export function parseBenchSort(value: string | null | undefined): BenchSort {
    return BENCH_SORTS.some((s) => s.key === value) ? (value as BenchSort) : "since";
 }
 
-const DAY_MS = 86_400_000;
 const dayNumber = (iso: string) => Math.floor(new Date(`${iso}T00:00:00Z`).getTime() / DAY_MS);
 
 /** Whole days on the bench as of today, or null when unknown. Never negative. */
@@ -49,7 +49,7 @@ export function benchWaitText(days: number | null): string {
    return days === 1 ? "1 day on bench" : `${days} days on bench`;
 }
 
-export function matchesQuery(person: BenchPerson, query: string): boolean {
+function matchesQuery(person: BenchPerson, query: string): boolean {
    const q = query.trim().toLowerCase();
    if (!q) return true;
    return [person.name, person.staffRole, person.department, person.manager, person.lastProject].some((v) => (v ?? "").toLowerCase().includes(q));

@@ -1,3 +1,4 @@
+import { userRef } from "@/lib/selects";
 import { requireCapability } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import Card from "@/components/ui/Card";
@@ -17,7 +18,7 @@ export default async function NewProjectPage({
    const units = await getUnitOptions();
    const users = await prisma.user.findMany({
       where: { isActive: true },
-      select: { id: true, fullName: true },
+      select: userRef,
       orderBy: { fullName: "asc" },
    });
 

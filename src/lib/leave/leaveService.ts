@@ -1,3 +1,4 @@
+import { userRef } from "@/lib/selects";
 import { DomainError } from "@/lib/errors";
 /**
  * F3 — Leave mutations. Every state change is one transaction: lock, validate, guarded write, audit.
@@ -68,7 +69,7 @@ export async function submitLeave(actor: UserWithRole, input: SubmitLeaveInput):
          const type = await tx.leaveType.findUnique({ where: { id: input.leaveTypeId } });
          if (!type || !type.active) throw new LeaveError("That leave type is not available.");
 
-         const top = await tx.user.findMany({ where: { isActive: true, isSuspended: false, role: { isTopOfHierarchy: true } }, select: { id: true, fullName: true } });
+         const top = await tx.user.findMany({ where: { isActive: true, isSuspended: false, role: { isTopOfHierarchy: true } }, select: userRef });
          const decision = decideLeaveApprover({
             requesterId: requester.id,
             directManager: requester.reportsTo ? { userId: requester.reportsTo.id, fullName: requester.reportsTo.fullName, active: requester.reportsTo.isActive && !requester.reportsTo.isSuspended } : null,
@@ -313,5 +314,3 @@ export async function reassignLeaveApprover(actor: UserWithRole, leaveRequestId:
       link: "/leave/approvals", idempotencyKey: `leave-reassigned:${leaveRequestId}:${done.next.id}`,
    });
 }
-
-export { formatCalendarDay };

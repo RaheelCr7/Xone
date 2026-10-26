@@ -1,3 +1,4 @@
+import { userRef } from "@/lib/selects";
 import { Fragment } from "react";
 import Link from "next/link";
 import { requireAnyCapability, hasCapability, canViewStaffLevel, isSuperAdmin } from "@/lib/auth";
@@ -9,9 +10,10 @@ import { getAllDescendants, getApprovalChain, getDirectReports } from "@/lib/hie
 import { DISCIPLINES } from "@/lib/discipline";
 import { available } from "@/lib/insights/availability";
 import { currentMonthKey } from "@/lib/isoWeek";
-import { describeCapabilities } from "@/lib/capabilityLabels";
+import { describeCapabilities } from "@/lib/capabilityCatalog";
 import { attentionFlags } from "@/lib/userAdminFlags";
 import { requiresProject } from "@/lib/projectRequirement";
+import { getLiveAllocation } from "@/lib/resource/public";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import Avatar from "@/components/ui/Avatar";
@@ -131,7 +133,7 @@ export default async function UserDetailPage({
 
   const target = await prisma.user.findUnique({
     where: { id: userId },
-    include: { role: true, department: { include: { unit: true } }, adminRole: true, reportsTo: { select: { id: true, fullName: true } } },
+    include: { role: true, department: { include: { unit: true } }, adminRole: true, reportsTo: { select: userRef } },
   });
   if (!target) return <div className="p-8 text-slate-500">User not found.</div>;
 
@@ -175,11 +177,11 @@ export default async function UserDetailPage({
   });
 
   // The tab-specific lookups are independent, so they run together instead of one after another.
-  const [departments, roles, managerCandidates, performanceResult, manageContext, adminRoles, allProjects, scopeOverride, auditRows, liveAssignments] = await Promise.all([
+  const [departments, roles, managerCandidates, performanceResult, manageContext, adminRoles, allProjects, scopeOverride, auditRows, liveAllocation] = await Promise.all([
     tab === "overview" && canEdit ? prisma.department.findMany({ orderBy: { name: "asc" } }) : [],
     tab === "overview" && canEdit ? prisma.role.findMany({ orderBy: { name: "asc" } }) : [],
     tab === "overview" && canEdit && target.role && !target.role.isTopOfHierarchy
-      ? prisma.user.findMany({ where: { isActive: true, roleId: { not: null } }, select: { id: true, fullName: true }, orderBy: { fullName: "asc" } })
+      ? prisma.user.findMany({ where: { isActive: true, roleId: { not: null } }, select: userRef, orderBy: { fullName: "asc" } })
       : [],
     tab === "performance" ? available(() => getAuthorizedPerformanceSummary(currentUser, userId), "Performance data could not be loaded.") : null,
     tab === "projects" && target.isActive && (canAssign || canRelease) ? getResourceManageContext(userId) : null,
@@ -189,17 +191,13 @@ export default async function UserDetailPage({
     tab === "history" && canSeeHistory
       ? prisma.auditLog.findMany({ where: { targetUserId: userId }, include: { actor: { select: { fullName: true } } }, orderBy: { createdAt: "desc" }, take: 60 })
       : [],
-    prisma.projectResourceAssignment.findMany({
-      where: { userId: target.id, status: { in: ["ACTIVE", "RELEASE_SCHEDULED"] }, startDate: { lte: new Date() } },
-      select: { allocationPercentage: true },
-    }),
+    getLiveAllocation(target.id),
   ]);
   const excluded = new Set([userId, ...descendants.map((d) => d.id)]);
   const performanceSummary = performanceResult && performanceResult.status === "AVAILABLE" ? performanceResult.data : null;
   const hasOrgWideDefaultCapability = ORG_WIDE_DEFAULT_CAPABILITIES.some((cap) => target.adminRole?.[cap] === true);
 
   const statusLabel = !target.isActive ? "Removed" : target.isSuspended ? "Suspended" : "Active";
-  const allocated = liveAssignments.reduce((sum, a) => sum + a.allocationPercentage, 0);
   const heroStyle = toneOf(target.department?.unit?.tone ?? "gray");
 
   return (
@@ -267,8 +265,8 @@ export default async function UserDetailPage({
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="person-stats">
-        <Stat label="Projects" value={liveAssignments.length} />
-        <Stat label="Allocated" value={`${allocated}%`} />
+        <Stat label="Projects" value={liveAllocation.projects} />
+        <Stat label="Allocated" value={`${liveAllocation.percent}%`} />
         <Stat label="Unit" value={<span className="text-lg">{target.department?.unit?.name ?? "No unit"}</span>} />
         <Stat label="Reports to" value={<span className="text-lg">{target.reportsTo?.fullName ?? "Not set"}</span>} />
       </div>

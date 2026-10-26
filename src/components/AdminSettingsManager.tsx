@@ -8,7 +8,7 @@ import { NOTIFICATION_EVENTS } from "@/lib/notificationEvents";
 type Action = (formData: FormData) => Promise<void>;
 type Cadence = "WEEKLY" | "MONTHLY" | "QUARTERLY" | "ANNUAL";
 
-export interface PolicyValues {
+interface PolicyValues {
    dangerThresholdPercent: number;
    dangerConsecutiveWeeks: number;
    defaultReviewFrequency: Cadence;

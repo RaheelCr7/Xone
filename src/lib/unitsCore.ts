@@ -1,4 +1,4 @@
-export interface UnitPerson {
+interface UnitPerson {
    id: number;
    fullName: string;
    departmentId: number | null;

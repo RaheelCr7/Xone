@@ -13,7 +13,7 @@ export interface LeaveOverlay {
    upcoming: { startDate: Date; endDate: Date } | null;
 }
 
-export const UPCOMING_LEAVE_DAYS = 14;
+const UPCOMING_LEAVE_DAYS = 14;
 
 export async function getLeaveOverlay(userIds: number[], horizonDays: number = UPCOMING_LEAVE_DAYS): Promise<Map<number, LeaveOverlay>> {
    const today = localCalendarDay();

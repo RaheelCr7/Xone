@@ -1,3 +1,4 @@
+import { userRef } from "@/lib/selects";
 /**
  * Unified Attention Centre Composition Service
  *
@@ -23,8 +24,8 @@ import { available, compositionStatus, type ModuleAvailability, type Composition
 
 // ─── Types ───
 
-export type AttentionSeverity = "CRITICAL" | "WARNING" | "INFO";
-export type AttentionCategory = "RESOURCE" | "PERFORMANCE" | "APPROVAL" | "DEMAND" | "WARNING" | "SYSTEM";
+type AttentionSeverity = "CRITICAL" | "WARNING" | "INFO";
+type AttentionCategory = "RESOURCE" | "PERFORMANCE" | "APPROVAL" | "DEMAND" | "WARNING" | "SYSTEM";
 
 export interface AttentionItem {
    id: string;
@@ -82,7 +83,7 @@ export async function getAttentionCentre(user: UserWithRole, scopeUserIds?: numb
       // F3: only genuinely actionable leave items — requests waiting for THIS user's decision.
       if (!scopeUserIds) addLeaveApprovalAttentionItems(items, await prisma.leaveRequest.findMany({
          where: { approverId: user.id, status: "PENDING" },
-         select: { id: true, startDate: true, endDate: true, startPortion: true, endPortion: true, submittedAt: true, user: { select: { id: true, fullName: true } } },
+         select: { id: true, startDate: true, endDate: true, startPortion: true, endPortion: true, submittedAt: true, user: { select: userRef } },
          orderBy: { startDate: "asc" },
          take: 100,
       }));

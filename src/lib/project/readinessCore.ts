@@ -5,16 +5,16 @@
 // missing ownership is reported, never inferred.
 import { MAX_TEAM_LEADS_PER_PROJECT, MIN_TEAM_LEADS_PER_PROJECT } from "@/lib/projectLeadershipRules";
 
-export type ReadinessState = "READY" | "BLOCKED";
+type ReadinessState = "READY" | "BLOCKED";
 
-export type ReadinessBlockerCode =
+type ReadinessBlockerCode =
    | "MISSING_DEVELOPMENT_MANAGER"
    | "NO_TEAM_LEAD"
    | "TOO_MANY_TEAM_LEADS"
    | "ASSIGNMENT_MISSING_TEAM_LEAD"
    | "ASSIGNMENT_INVALID_TEAM_LEAD";
 
-export interface ReadinessBlocker {
+interface ReadinessBlocker {
    code: ReadinessBlockerCode;
    message: string;
    /** Number of assignments for the assignment-level blockers. */

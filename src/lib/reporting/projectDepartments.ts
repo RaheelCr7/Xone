@@ -73,7 +73,7 @@ export async function removeProjectDepartment(projectId: number, departmentId: n
    });
 }
 
-export interface ProjectDepartmentRow {
+interface ProjectDepartmentRow {
    id: number;
    departmentId: number;
    name: string;
@@ -82,7 +82,7 @@ export interface ProjectDepartmentRow {
    hodName: string | null;
 }
 
-export async function listProjectDepartments(projectId: number): Promise<ProjectDepartmentRow[]> {
+async function listProjectDepartments(projectId: number): Promise<ProjectDepartmentRow[]> {
    const rows = await prisma.projectDepartment.findMany({
       where: { projectId, active: true },
       select: { departmentId: true, department: { select: { id: true, name: true, kind: true, hodId: true, hod: { select: { fullName: true } } } } },

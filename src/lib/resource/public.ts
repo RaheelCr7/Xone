@@ -458,16 +458,36 @@ export async function getAuthorizedResourceHistory(actor: UserWithRole, userId: 
 
 // F1 → F2 contract (effective assignments, responsible Team Lead, Development Manager, Bench/Shared).
 import { resolveEffectiveResourceContext, resolveEffectiveResourceContexts } from "@/lib/resource/effectiveContext";
-import type { EffectiveResourceContext } from "@/lib/resource/effectiveContext";
 export { resolveEffectiveResourceContext, resolveEffectiveResourceContexts };
-export type { EffectiveResourceContext, EffectiveAssignmentContext } from "@/lib/resource/effectiveContext";
 
-/** Actor-scoped variant: returns null when the actor may not view the resource. */
-export async function getAuthorizedEffectiveResourceContext(
-   actor: UserWithRole,
-   userId: number,
-   effectiveDate?: Date,
-): Promise<EffectiveResourceContext | null> {
-   if (!(await canViewResourceUser(actor, userId))) return null;
-   return resolveEffectiveResourceContext(userId, effectiveDate);
+// ─── Allocation facts for admin screens (kept here so pages never touch the assignment table) ───
+
+/** Allocation currently in effect for one person: live assignments and their total percentage. */
+export async function getLiveAllocation(userId: number, now: Date = new Date()): Promise<{ projects: number; percent: number }> {
+   const rows = await prisma.projectResourceAssignment.findMany({
+      where: { userId, status: { in: ["ACTIVE", "RELEASE_SCHEDULED"] }, startDate: { lte: now } },
+      select: { allocationPercentage: true },
+   });
+   return { projects: rows.length, percent: rows.reduce((sum, row) => sum + row.allocationPercentage, 0) };
+}
+
+/** Per-person counts for the people list: open assignments (any planned or live status) and live allocation %. */
+export async function getAllocationByUser(currentStatuses: readonly ("PLANNED" | "ACTIVE" | "RELEASE_SCHEDULED")[], now: Date = new Date()): Promise<{ projectCountByUser: Map<number, number>; allocationByUser: Map<number, number> }> {
+   const [projectCounts, allocations] = await Promise.all([
+      prisma.projectResourceAssignment.groupBy({ by: ["userId"], where: { status: { in: [...currentStatuses] } }, _count: { _all: true } }),
+      prisma.projectResourceAssignment.groupBy({ by: ["userId"], where: { status: { in: ["ACTIVE", "RELEASE_SCHEDULED"] }, startDate: { lte: now } }, _sum: { allocationPercentage: true } }),
+   ]);
+   return {
+      projectCountByUser: new Map(projectCounts.map((row) => [row.userId, row._count._all])),
+      allocationByUser: new Map(allocations.map((row) => [row.userId, row._sum.allocationPercentage ?? 0])),
+   };
+}
+
+/** Names of the projects each person is or was on (not cancelled), for reports. */
+export async function getProjectNamesByUser(userIds: number[]): Promise<Map<number, Set<string>>> {
+   const names = new Map<number, Set<string>>();
+   if (userIds.length === 0) return names;
+   const rows = await prisma.projectResourceAssignment.findMany({ where: { userId: { in: userIds }, status: { not: "CANCELLED" } }, select: { userId: true, project: { select: { name: true } } } });
+   for (const row of rows) names.set(row.userId, (names.get(row.userId) ?? new Set()).add(row.project.name));
+   return names;
 }

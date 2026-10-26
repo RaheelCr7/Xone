@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, requireCapability, hasCapability, isSuperAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { createRequest, cancelRequest, updateRequestStatus } from "@/lib/resourceRequests";
+import { createRequest, updateRequestStatus } from "@/lib/resourceRequests";
 import { proposeCandidate, allocateCandidate, rejectCandidate } from "@/lib/resourceCandidates";
 import { canProposeToRequest } from "@/lib/requestVisibility";
 import { ResourceCommandError } from "@/lib/resourceAssignments";
@@ -68,34 +68,6 @@ export async function createResourceRequestAction(formData: FormData) {
    revalidatePath("/resources/requests");
    revalidatePath("/admin/resource-demand");
    redirect(`/resources/requests/${request.id}?created=1`);
-}
-
-export async function cancelRequestAction(formData: FormData) {
-   const user = await requireUser();
-   const requestId = Number(formData.get("requestId"));
-
-   if (!requestId) fail("Request ID is required.", "/resources/requests");
-
-   const request = await prisma.resourceRequest.findUnique({
-      where: { id: requestId },
-      select: { requestedByUserId: true, status: true },
-   });
-
-   if (!request) fail("Request not found.", "/resources/requests");
-
-   const isOwner = request.requestedByUserId === user.id;
-   const canManage = hasCapability(user, "canManageRequests");
-   if (!isOwner && !canManage) fail("Not authorized.", "/resources/requests");
-
-   if (request.status === "FULFILLED" || request.status === "REJECTED") {
-      fail("Cannot cancel a completed request.", `/resources/requests/${requestId}`);
-   }
-
-   await cancelRequest(requestId, user.id);
-
-   revalidatePath("/resources/requests");
-   revalidatePath("/admin/resource-demand");
-   redirect("/resources/requests?cancelled=1");
 }
 
 export async function startReviewAction(formData: FormData) {

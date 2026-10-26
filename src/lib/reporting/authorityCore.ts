@@ -13,10 +13,10 @@
  *                     Department HOD when a level is missing.
  */
 
-export type AuthorityType = "ORGANIZATIONAL" | "FUNCTIONAL" | "PROJECT";
-export type AuthorityLevel = "TEAM_LEAD" | "DEVELOPMENT_MANAGER" | "PROJECT_MANAGER" | "HOP" | "DEPARTMENT_HOD";
+type AuthorityType = "ORGANIZATIONAL" | "FUNCTIONAL" | "PROJECT";
+type AuthorityLevel = "TEAM_LEAD" | "DEVELOPMENT_MANAGER" | "PROJECT_MANAGER" | "HOP" | "DEPARTMENT_HOD";
 
-export interface ReportingAuthorityResult {
+interface ReportingAuthorityResult {
   authorityUserId: number;
   authorityType: AuthorityType;
   authorityLevel: AuthorityLevel;
@@ -24,7 +24,7 @@ export interface ReportingAuthorityResult {
   departmentId?: number;
 }
 
-export type ReportingAuthorityErrorCode = "NO_REPORTING_AUTHORITY" | "NO_FUNCTIONAL_AUTHORITY";
+type ReportingAuthorityErrorCode = "NO_REPORTING_AUTHORITY" | "NO_FUNCTIONAL_AUTHORITY";
 export interface ReportingAuthorityError {
   error: ReportingAuthorityErrorCode;
 }
