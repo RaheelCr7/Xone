@@ -69,7 +69,7 @@ if [ "${DEPLOY_SKIP_BACKUP:-0}" = "1" ]; then
 else
   echo "4/8 Backing up the database (before any migration runs)..."
   as_xone <<EOS
-cd "$IDLE" && BACKUP_DIR="$PRE_BACKUPS" BACKUP_RETAIN_DAYS=30 bash scripts/backup-db.sh
+cd "$IDLE" && BACKUP_DIR="$PRE_BACKUPS" BACKUP_RETAIN_DAYS=30 bash scripts/ops/backup-db.sh
 EOS
 fi
 

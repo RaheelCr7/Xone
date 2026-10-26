@@ -31,7 +31,7 @@ The old August project assignment is NOT carried forward.
 Copy:
 
 - `main_allocation_migration.json` -> `scripts/data/main_allocation_migration.json`
-- `migrate-main-allocation.ts` -> `scripts/migrate-main-allocation.ts`
+- `migrate-main-allocation.ts` -> `scripts/import/migrate-main-allocation.ts`
 
 Then wire the adapter layer to the current XOne repository:
 
@@ -51,7 +51,7 @@ Dry run:
 XONE_ALLOW_MAIN_ALLOCATION_MIGRATION=true \
 XONE_MIGRATION_DRY_RUN=true \
 MIGRATION_EFFECTIVE_DATE=2026-09-24 \
-npx tsx scripts/migrate-main-allocation.ts
+npx tsx scripts/import/migrate-main-allocation.ts
 ```
 
 Only after reconciling the dry-run report:
@@ -60,7 +60,7 @@ Only after reconciling the dry-run report:
 XONE_ALLOW_MAIN_ALLOCATION_MIGRATION=true \
 XONE_MIGRATION_DRY_RUN=false \
 MIGRATION_EFFECTIVE_DATE=2026-09-24 \
-npx tsx scripts/migrate-main-allocation.ts
+npx tsx scripts/import/migrate-main-allocation.ts
 ```
 
 A write run will deliberately stop with a manual-review blocker while Ghulam Dastageer's WIFAK/DIB allocation split is unresolved.

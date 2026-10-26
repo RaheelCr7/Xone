@@ -6,7 +6,7 @@ Run migration verification only against a disposable MySQL database whose actual
 
 1. Create an empty disposable database such as `xone_verify_fresh`.
 2. Export its `DATABASE_URL`, set `NODE_ENV=development`, and set `XONE_MIGRATION_VERIFY=true`.
-3. Run `bash scripts/verify-migrations.sh`.
+3. Run `bash scripts/ops/verify-migrations.sh`.
 4. Confirm `User.sessionVersion`, P1 review/template fields, and P3 `bootstrapKey` / notification `idempotencyKey` columns and unique indexes exist.
 
 ## Upgrade database

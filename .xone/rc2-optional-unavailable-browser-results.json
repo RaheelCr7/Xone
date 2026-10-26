@@ -1,9 +1,0 @@
-{
-  "step": "Management 360 renders unavailable resource module without fabricated healthy counts",
-  "status": "PASS",
-  "statusText": [
-    "resource: Resource data could not be loaded."
-  ],
-  "bench": "Bench\n\nUnavailable",
-  "overallocated": "Overallocated\n\nUnavailable"
-}

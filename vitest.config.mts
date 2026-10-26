@@ -12,6 +12,6 @@ export default defineConfig({
       include: ["src/**/*.test.ts"],
       // Real-database scenarios run separately: npm run test:db (needs a disposable xone_f2_* database).
       exclude: [...configDefaults.exclude, "**/*.db.test.ts"],
-      setupFiles: [path.resolve(import.meta.dirname, "./src/lib/ai/__tests__/setup.ts")],
+      setupFiles: [path.resolve(import.meta.dirname, "./src/test/setup.ts")],
    },
 });

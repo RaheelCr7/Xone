@@ -517,13 +517,14 @@ export async function updateUserFieldAction(formData: FormData) {
 
 /** Set department / reports-to / suspend for many people at once; skips what isn't allowed and says so. */
 export async function bulkUpdateUsersAction(formData: FormData) {
-  const back = returnTo(formData);
+  // Authorise before reading anything else from the form, like every other action.
   const op = String(formData.get("op") ?? "");
+  const admin = op === "suspend" ? await requireCapability("canSuspendUsers") : await requireCapability("canManageUsers");
+  const back = returnTo(formData);
   const value = String(formData.get("value") ?? "").trim();
   const userIds = [...new Set(formData.getAll("userIds").map(Number).filter((n) => Number.isInteger(n) && n > 0))];
   if (userIds.length === 0) failTo(back, "Select at least one person first.");
 
-  const admin = op === "suspend" ? await requireCapability("canSuspendUsers") : await requireCapability("canManageUsers");
   const targets = await prisma.user.findMany({ where: { id: { in: userIds } }, include: { role: true } });
   let changed = 0;
   const skipped: string[] = [];

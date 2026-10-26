@@ -50,7 +50,7 @@ next-env.d.ts
 skills-lock.json
 
 # one-off data-import scripts (contain real employee PII / temp passwords)
-/scripts/import-users.ts
+/scripts/import/import-users.ts
 
 # Local database backups and master exports contain credentials/PII.
 /.xone/backups/
@@ -63,3 +63,6 @@ skills-lock.json
 # Browser-validation scratch output
 /.xone/*-browser-validation-results.json
 /.xone/rc2-management-browser-probe.json
+
+# Validation and migration result files are scratch output, not source (runbooks live in docs/runbooks/).
+/.xone/*.json

@@ -20,15 +20,16 @@ export async function onRequestError(
 ) {
    const err = error as { message?: string; digest?: string };
    const event = {
-      at: new Date().toISOString(),
       path: request.path.split("?")[0],
       method: request.method,
       route: context.routePath,
       type: context.routeType,
+      // The digest is what the error page shows people, so a report can be matched to this line.
       digest: err.digest,
       message: String(err.message ?? "unknown error").slice(0, 300),
    };
-   console.error(`[server-error] ${JSON.stringify(event)}`);
+   const { log } = await import("@/lib/log");
+   log.error(event, "server-error");
    const url = process.env.ERROR_WEBHOOK_URL;
    if (!url) return;
    try {
