@@ -7,10 +7,15 @@ import { establishSession, hashPassword, verifyPassword } from "@/lib/auth";
 import { clearLoginFailures, consumeLoginAttempt, consumeLoginIpAttempt, SLOWDOWN_MS } from "@/lib/loginThrottle";
 import { safeNextPath } from "@/lib/safeNext";
 
-/** The address the request came from: the first X-Forwarded-For entry behind nginx/Vercel, else a shared bucket. */
+/**
+ * The address the request came from, for the per-address login limit. Uses the LAST X-Forwarded-For entry: nginx
+ * (`$proxy_add_x_forwarded_for`) appends the connecting address after whatever the client sent, and Vercel overwrites
+ * the header with the client's address, so the last entry is the one a proxy we run wrote. Earlier entries are
+ * client-supplied and would let anyone dodge the limit by sending a new fake address each attempt.
+ */
 async function clientAddress(): Promise<string> {
   const requestHeaders = await headers();
-  const forwarded = requestHeaders.get("x-forwarded-for")?.split(",")[0].trim();
+  const forwarded = requestHeaders.get("x-forwarded-for")?.split(",").at(-1)?.trim();
   return forwarded || requestHeaders.get("x-real-ip")?.trim() || "local";
 }
 

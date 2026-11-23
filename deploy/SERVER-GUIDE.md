@@ -96,6 +96,10 @@ location / {
 
 Reload with `sudo nginx -t && sudo systemctl reload nginx`.
 
+The login limit per client address uses the last `X-Forwarded-For` entry, which is the one nginx appends. If another proxy or
+load balancer is ever put in front of nginx, that last entry becomes the proxy's address and every login shares one limit. In
+that case, set nginx's `real_ip_header` / `set_real_ip_from` so that `$remote_addr` is the real client again.
+
 **Database.** The desk reads identity through the read-only `sd_identity_v1_*` views only. Its MySQL login must never see the
 underlying tables (they hold password hashes):
 

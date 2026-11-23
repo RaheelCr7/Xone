@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 
-let forwardedFor: string | null = "203.0.113.9, 10.0.0.1";
+let forwardedFor: string | null = "10.9.9.9, 203.0.113.9";
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => ({ get: (name: string) => (name === "x-forwarded-for" ? forwardedFor : null) })),
 }));
@@ -27,12 +27,23 @@ const activeUser = { id: 7, username: "raheel", passwordHash: "$real-hash", isAc
 describe("loginAction throttling and redirect-back", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    forwardedFor = "203.0.113.9, 10.0.0.1";
+    forwardedFor = "10.9.9.9, 203.0.113.9";
     vi.mocked(consumeRateLimit).mockResolvedValue({ allowed: true });
     vi.mocked(prisma.user.findUnique).mockResolvedValue(activeUser as never);
   });
 
-  it("counts the attempt against the client's address (first X-Forwarded-For entry) and the username", async () => {
+  it("counts the attempt against the proxy-appended address (last X-Forwarded-For entry), not a client-supplied one", async () => {
+    forwardedFor = "198.51.100.77";
+    await expect(loginAction(form({ username: "raheel", password: "correct horse" }))).rejects.toThrow("REDIRECT:/home");
+    forwardedFor = "1.1.1.1, 198.51.100.77";
+    await expect(loginAction(form({ username: "raheel", password: "correct horse" }))).rejects.toThrow("REDIRECT:/home");
+    forwardedFor = "2.2.2.2, 3.3.3.3, 198.51.100.77";
+    await expect(loginAction(form({ username: "raheel", password: "correct horse" }))).rejects.toThrow("REDIRECT:/home");
+    const ipKeys = vi.mocked(consumeRateLimit).mock.calls.filter(([scope]) => scope === "login-ip").map(([, key]) => key);
+    expect(ipKeys).toEqual(["198.51.100.77", "198.51.100.77", "198.51.100.77"]);
+  });
+
+  it("counts the attempt against the client's address and the username", async () => {
     await expect(loginAction(form({ username: "Raheel", password: "correct horse" }))).rejects.toThrow("REDIRECT:/home");
     expect(consumeRateLimit).toHaveBeenCalledWith("login-ip", "203.0.113.9", IP_ATTEMPT_LIMIT, expect.any(Number), expect.anything());
     expect(consumeRateLimit).toHaveBeenCalledWith("login", "raheel", USERNAME_ATTEMPT_LIMIT, expect.any(Number), expect.anything());
