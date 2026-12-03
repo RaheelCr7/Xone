@@ -29,7 +29,8 @@ Everything else in `.env.example` is optional (email, AI, the cron secret, error
 | `npx prisma migrate dev --name <change>` | Create a migration after editing `prisma/schema.prisma` (TiDB needs one clause per statement) |
 
 A pre-commit hook (husky + lint-staged) runs ESLint on staged files and the type check. CI (`.github/workflows/ci.yml`)
-runs the type checks, lint, both test suites and the build on every push.
+runs the type checks, lint, both test suites and the build on every push; `bitbucket-pipelines.yml` runs the same
+checks on the Bitbucket mirror.
 
 ## Where things are
 

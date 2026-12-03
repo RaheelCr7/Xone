@@ -1,0 +1,46 @@
+# Bitbucket Pipelines: the same checks as .github/workflows/ci.yml, for pushes to the Bitbucket mirror.
+# Runs on every push to every branch. The MySQL service is reachable from the build container at 127.0.0.1.
+# If the Next build runs out of memory, raise the step to `size: 2x` (8 GB, double the minutes).
+
+image: node:22
+
+definitions:
+  caches:
+    npm: ~/.npm
+  services:
+    mysql:
+      image: mysql:8.0
+      variables:
+        MYSQL_ROOT_PASSWORD: root
+        MYSQL_DATABASE: xone_f4_ci
+        MYSQL_USER: kpi_app
+        MYSQL_PASSWORD: kpi_app_ci_pw
+
+pipelines:
+  default:
+    - step:
+        name: Checks
+        services:
+          - mysql
+        caches:
+          - npm
+        script:
+          # CI-only values, identical to the GitHub workflow. Not used anywhere else.
+          - export DATABASE_URL=mysql://kpi_app:kpi_app_ci_pw@127.0.0.1:3306/xone_f4_ci
+          - export XONE_DB_TEST_URL=mysql://kpi_app:kpi_app_ci_pw@127.0.0.1:3306/xone_f4_ci
+          - export SESSION_SECRET=ci-only-session-secret-not-used-anywhere-else-0123456789
+          - npm ci
+          # Pipelines has no service health check, so wait until MySQL answers before touching it.
+          - apt-get update -qq && apt-get install -y -qq --no-install-recommends default-mysql-client > /dev/null
+          - for i in $(seq 1 30); do mysqladmin ping -h 127.0.0.1 -uroot -proot --silent && break; echo "waiting for mysql ($i)"; sleep 2; done
+          - mysqladmin ping -h 127.0.0.1 -uroot -proot
+          - mysql -h 127.0.0.1 -uroot -proot -e "GRANT ALL ON *.* TO 'kpi_app'@'%'; FLUSH PRIVILEGES;"
+          - npx prisma generate
+          - npx prisma validate
+          - npx prisma migrate deploy
+          - echo "Type check" && npx tsc --noEmit --incremental false
+          - echo "Type check tests" && npx tsc -p tsconfig.test.json --noEmit
+          - npm run lint
+          - echo "Unit tests" && npm test
+          - echo "Real-MySQL tests" && npm run test:db
+          - npm run build
