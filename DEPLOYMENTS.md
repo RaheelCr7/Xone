@@ -7,34 +7,16 @@ database `kpi_scorecard`. Nothing is deployed without the owner's explicit say-s
 
 | | |
 |---|---|
-| Deployment | `dpl_96Lx8NRCLLvjhwXevYHBmC8yYUxf` |
-| Deployed | 2026-10-02 07:57 UTC (CLI deploy of the working folder, not from a git commit) |
+| Deployment | `dpl_GvVBfsj7coQLXfQ8xAERWnCfPCD3` |
+| Deployed | 2026-12-09 13:37 UTC (`vercel --prod` from branch `vercel-production`, clean tree) |
 | Alias | `kpi-scorecard-rho.vercel.app` |
-| Inspector | https://vercel.com/team-x-28eb/kpi-scorecard/96Lx8NRCLLvjhwXevYHBmC8yYUxf |
-| What it was | The isolation-level hotfix (TiDB init SQL) on top of the 1 Oct "deploy everything" build |
-| Git commit | None. This deployment pre-dates committing, so its source can't be reproduced exactly from git. |
+| Git commit | `b1f9a44` "Improve resource planning, employee permissions, and project visibility" (tip of `feature/resource-optimization`, on Bitbucket) |
+| Database | All 49 migrations applied (schema up to date). Legacy `AdminRole` permissions were carried onto the 18 staff `Role` rows the same day (Role table only; no `User` row changed; audit action `STAFF_ROLE_PERMISSIONS_MERGED`). Backup before the change: `.xone/backups/kpi_scorecard-20261209T124125Z.sql.gz`, role snapshot `.xone/backups/role-permissions-before-1796823377638.json`. |
 
-> The next Vercel deploy must follow the branch process below so that it has a commit. Until then this row is the only record of what is live.
+Follow-up for the owner: user 680 ("Human Resource") has no staff role and therefore no admin access until one is assigned in Administration → Employee Roles.
 
-### What differs between live and the `local` branch
-
-70 source files changed after this deployment. The biggest user-visible differences: Units, the Departments, Users
-and Projects tile screens, the Resources menu and Overview, the unit-wise Excel report, the login redesign, and the
-employee number, employment type, joining date and grade fields.
-
-Database: production does **not** have these migrations yet, so the code on `local` must not be deployed until they
-are applied there:
-
-1. `20261005090000_units`
-2. `20261006090000_employee_hr_fields`
-3. `20261006100000_user_joining_date`
-4. `20261015100000_service_desk_capabilities`
-5. `20261015100100_service_desk_identity_views`
-6. `20261026120000_query_indexes` (indexes only; safe to apply while the old code runs)
-
-Vercel's file listing for this deployment is incomplete, so only 12 changed files could be matched exactly
-(`prisma/schema.prisma`, `src/components/{DownloadMenu,Nav,ProjectsList,SidebarShell,UsersListClient}.tsx`,
-`src/lib/{adminNav,resourceBoard,resourceProjects,resourceRequests,resourceSheet}.ts` and the `resourceSheet` test).
+> Note: Homebrew `mysqldump` 9.x cannot connect to TiDB (missing `mysql_native_password` client plugin), so `scripts/ops/backup-db.sh`
+> fails against production. The 2026-12-09 backup was taken with a one-off Node script over the `mariadb` driver.
 
 ## How we deploy from now on
 
@@ -51,6 +33,7 @@ So that every production deployment can be traced to an exact commit:
 | Deployment | Date (UTC) | Commit | Notes |
 |---|---|---|---|
 | `dpl_96Lx8NRCLLvjhwXevYHBmC8yYUxf` | 2026-10-02 07:57 | none (uncommitted folder) | Isolation-level hotfix |
+| `dpl_GvVBfsj7coQLXfQ8xAERWnCfPCD3` | 2026-12-09 13:37 | `b1f9a44` | Resource optimization release: units, HR fields, service-desk views, PMO milestones/risks, leadership bookings, staff-role permissions, department and profile visibility. 12 migrations applied first; permissions carried onto staff roles. |
 
 ## Office server (192.168.1.45)
 
