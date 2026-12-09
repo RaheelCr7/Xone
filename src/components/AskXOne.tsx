@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import SimpleMarkdown from "@/components/ui/SimpleMarkdown";
 
 interface Message {
@@ -59,7 +60,7 @@ function pageLinks(tools: string[]): { label: string; href: string }[] {
 function sourceLabels(tools: string[]): string {
    const labels = new Set<string>();
    for (const tool of tools) for (const [pattern, label] of SOURCE_LABELS) if (pattern.test(tool)) { labels.add(label); break; }
-   return [...labels].join(", ") || "XOne data";
+   return [...labels].join(", ") || "XD Resource Portal data";
 }
 
 function extractPageContext(pathname: string): { pageType?: string; entityId?: number } {
@@ -169,7 +170,7 @@ export default function AskXOne() {
             {
                id: (now + 3).toString(),
                role: "assistant",
-               content: "XOne AI is temporarily unavailable. Please try again later.",
+               content: "XD Resource Portal AI is temporarily unavailable. Please try again later.",
                failed: true,
                timestamp: new Date(now + 3),
             },
@@ -197,7 +198,7 @@ export default function AskXOne() {
          <button
             onClick={() => setIsOpen(true)}
             className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-hover text-white shadow-lg transition hover:scale-105 active:scale-95"
-            title="Ask XOne"
+            title="Ask the XD Resource Portal"
          >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-6 w-6">
                <path d="M12 2a3 3 0 0 0-3 3v1a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
@@ -213,10 +214,8 @@ export default function AskXOne() {
       <div className="fixed bottom-6 right-6 z-50 flex h-[600px] w-[460px] max-w-[calc(100vw-2rem)] flex-col rounded-2xl border border-slate-200 bg-surface shadow-2xl">
          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <div className="flex items-center gap-2">
-               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary-hover text-sm font-bold text-white">
-                  X
-               </span>
-               <span className="text-sm font-semibold text-ink">Ask XOne</span>
+               <Image src="/brand/logo-mark.svg" alt="" width={32} height={25} className="h-6 w-8" />
+               <span className="text-sm font-semibold text-ink">Ask the portal</span>
             </div>
             <div className="flex items-center gap-1">
             {messages.length > 0 && (
@@ -236,7 +235,7 @@ export default function AskXOne() {
          <div className="flex-1 overflow-y-auto px-4 py-3">
             {messages.length === 0 && (
                <div className="flex h-full flex-col items-center justify-center text-center">
-                  <p className="text-sm font-medium text-ink">Ask XOne anything</p>
+                  <p className="text-sm font-medium text-ink">Ask the portal anything</p>
                   <p className="mt-1 text-xs text-slate-400">Resources, projects, departments and leave...</p>
                   <div className="mt-4 flex flex-wrap justify-center gap-2">
                      {SUGGESTED_QUESTIONS.map((q) => (
@@ -297,7 +296,7 @@ export default function AskXOne() {
                         <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400" style={{ animationDelay: "300ms" }} />
                      </div>
                      <p className="mt-1.5 text-[11px] text-slate-500">
-                        {elapsed < 4 ? "Checking XOne data…" : elapsed < 12 ? "Putting the answer together…" : "Still working — larger questions can take up to 30 seconds."}
+                        {elapsed < 4 ? "Checking XD Resource Portal data…" : elapsed < 12 ? "Putting the answer together…" : "Still working — larger questions can take up to 30 seconds."}
                      </p>
                   </div>
                </div>

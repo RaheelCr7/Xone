@@ -79,7 +79,7 @@ export async function approveScoreAction(formData: FormData) {
       subject: `Score pending your approval — ${targetUser?.fullName ?? "a team member"}`,
       text: `${targetUser?.fullName ?? "A team member"}'s ${scorePeriodLabel(score)} score (${Math.round(
         score.averagePercent,
-      )}%) is pending your approval in XOne.`,
+      )}%) is pending your approval in the XD Resource Portal.`,
       link: "/approvals",
     });
   } else {
@@ -93,7 +93,7 @@ export async function approveScoreAction(formData: FormData) {
       subject: `Your ${scorePeriodLabel(score)} score was approved`,
       text: `Your ${scorePeriodLabel(score)} score (${Math.round(
         score.averagePercent,
-      )}%) has been fully approved in XOne.`,
+      )}%) has been fully approved in the XD Resource Portal.`,
       link: "/me",
     });
   }

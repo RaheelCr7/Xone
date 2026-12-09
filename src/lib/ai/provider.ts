@@ -140,7 +140,7 @@ export class MockAIProvider implements AIProvider {
    async generate(messages: AIMessage[], tools: AIToolDefinition[]): Promise<AIResponse> {
       const lastMsg = messages[messages.length - 1];
       if (lastMsg?.role === "tool") {
-         return { content: `Retrieved authorized XOne data: ${lastMsg.content}`, toolCalls: [] };
+         return { content: `Retrieved authorized XD Resource Portal data: ${lastMsg.content}`, toolCalls: [] };
       }
       const question = lastMsg?.content?.toLowerCase() || "";
       // A direct provider unit test may omit definitions; the route always

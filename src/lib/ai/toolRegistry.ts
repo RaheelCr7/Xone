@@ -1,6 +1,6 @@
 import { SCORING_ENABLED, isScoringCapability } from "@/lib/features";
 import { userRef } from "@/lib/selects";
-// XOne AI Tool Registry — controlled functions the LLM may invoke.
+// XD Resource Portal AI Tool Registry — controlled functions the LLM may invoke.
 // Every tool enforces permissions before returning data.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -703,7 +703,7 @@ export async function executeAITool(toolName: string, args: Record<string, unkno
 
    // Permission check
    if (!isSuperAdmin(context.user) && !hasCapability(context.user, "canUseAI")) {
-      return { toolCallId: "", name: toolName, result: null, error: "You do not have permission to use XOne AI." };
+      return { toolCallId: "", name: toolName, result: null, error: "You do not have permission to use XD Resource Portal AI." };
    }
    if (!hasCapabilities(context.user, tool.requiredCapabilities)) {
       return { toolCallId: "", name: toolName, result: null, error: "You do not have permission to access this data." };

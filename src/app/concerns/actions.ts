@@ -53,7 +53,7 @@ export async function raiseConcernAction(formData: FormData) {
   const subject = `Request raised about ${user.fullName}'s ${scorePeriodLabel(score)} score`;
   const text = `${user.fullName} raised a request about their ${scorePeriodLabel(score)} score (${Math.round(
     score.averagePercent,
-  )}%):\n\n"${note}"\n\nReview it under Requests in XOne.`;
+  )}%):\n\n"${note}"\n\nReview it under Requests in the XD Resource Portal.`;
 
   await Promise.all(
     Array.from(recipients.entries()).map(([recipientId, to]) =>

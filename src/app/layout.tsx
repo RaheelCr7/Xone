@@ -4,8 +4,12 @@ import AskXOne from "@/components/AskXOne";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "XOne",
-  description: "Project and resource planning",
+  title: {
+    default: "XD Resource Portal",
+    template: "%s · XD Resource Portal",
+  },
+  applicationName: "XD Resource Portal",
+  description: "Xpert Digital's people and project planning portal",
 };
 
 // Runs before first paint so a dark-mode user never sees a white flash.

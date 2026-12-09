@@ -36,7 +36,7 @@ export async function onRequestError(
       await fetch(url, {
          method: "POST",
          headers: { "Content-Type": "application/json" },
-         body: JSON.stringify({ text: `XOne error on ${event.method} ${event.path}: ${event.message}`, ...event }),
+         body: JSON.stringify({ text: `XD Resource Portal error on ${event.method} ${event.path}: ${event.message}`, ...event }),
          signal: AbortSignal.timeout(3000),
       });
    } catch {

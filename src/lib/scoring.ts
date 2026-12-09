@@ -433,7 +433,7 @@ export async function submitWeeklyScore(params: {
       subject: `Score pending your approval — ${targetUser?.fullName ?? "a team member"}`,
       text: `${targetUser?.fullName ?? "A team member"}'s ${reviewPeriod.label} score (${Math.round(
         averagePercent,
-      )}%) is pending your approval in XOne.`,
+      )}%) is pending your approval in the XD Resource Portal.`,
       link: "/approvals",
     });
   }

@@ -51,7 +51,7 @@ export default function ImportUsersForm({
               Columns: Name, Email, Level, Department, Job title, Reports to (a username or full name). Only Name is always required.{" "}
               <a
                 href={`data:text/csv;charset=utf-8,${encodeURIComponent(IMPORT_TEMPLATE)}`}
-                download="xone-people-template.csv"
+                download="xd-resource-portal-people-template.csv"
                 className="font-medium text-primary hover:underline"
               >
                 Download a template

@@ -115,7 +115,7 @@ export async function notify(
   }
 
   const transport = getTransport();
-  const from = process.env.SMTP_FROM || "XOne <no-reply@example.com>";
+  const from = process.env.SMTP_FROM || "XD Resource Portal <no-reply@example.com>";
 
   if (!transport) {
     console.log(`[email:${eventKey}] SMTP not configured — would send to ${params.to}: "${params.subject}"`);

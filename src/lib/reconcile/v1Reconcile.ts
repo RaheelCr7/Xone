@@ -45,7 +45,7 @@ export async function runV1Reconciliation(options: ReconcileOptions = {}): Promi
    if (!env.SESSION_SECRET) findings.push(block("config", "SESSION_SECRET is not set."));
    if (!env.CRON_SECRET) findings.push(warn("config", "CRON_SECRET is not set; scheduled reminders cannot be authenticated."));
    if (!(env.SMTP_HOST && env.SMTP_PORT && env.SMTP_USER && env.SMTP_PASSWORD)) findings.push(warn("config", "SMTP is not configured; notifications stay in-app only."));
-   if (env.AI_ENABLED === "true" && (env.AI_PROVIDER ?? "mock") === "mock") findings.push(warn("config", "XOne AI is enabled with the mock provider."));
+   if (env.AI_ENABLED === "true" && (env.AI_PROVIDER ?? "mock") === "mock") findings.push(warn("config", "XD Resource Portal AI is enabled with the mock provider."));
 
    // ── Users, roles, capabilities
    const [users, topRoleUsers, admins] = await Promise.all([
