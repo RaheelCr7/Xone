@@ -49,7 +49,7 @@ describe("P0 authorization behavior", () => {
 
   it("rejects AI use before any tool handler can disclose data", async () => {
     const result = await executeAITool("getPerson360", { userId: 999 }, { user: user({ role: { canViewResources: true, canUseAIResourceQuery: true, canUseAI: false } }) });
-    expect(result.error).toContain("permission to use XOne AI");
+    expect(result.error).toContain("permission to use XD Resource Portal AI");
   });
 
   it("requires every declared AI capability", async () => {

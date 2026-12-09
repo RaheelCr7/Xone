@@ -2,7 +2,7 @@ import { SCORING_ENABLED } from "@/lib/features";
 import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 /**
  * Performance Public Service Contract
- * © 2026 XOne — Public API for the Performance domain.
+ * © 2026 Xpert Digital — XD Resource Portal public API for the Performance domain.
  */
 /**
  * Performance Public Service Contract

@@ -30,7 +30,7 @@ export async function sendWeeklyDigests(now = new Date()): Promise<DigestSummary
   const transport = SMTP_HOST && SMTP_PORT && SMTP_USER && SMTP_PASSWORD
     ? nodemailer.createTransport({ host: SMTP_HOST, port: Number(SMTP_PORT), secure: Number(SMTP_PORT) === 465, auth: { user: SMTP_USER, pass: SMTP_PASSWORD } })
     : null;
-  const from = process.env.SMTP_FROM || "XOne <no-reply@example.com>";
+  const from = process.env.SMTP_FROM || "XD Resource Portal <no-reply@example.com>";
 
   const summary: DigestSummary = { recipients: 0, emailsSent: 0, skippedMuted: 0 };
   for (const user of users) {
@@ -50,8 +50,8 @@ export async function sendWeeklyDigests(now = new Date()): Promise<DigestSummary
     summary.recipients++;
 
     const lines = relevant.slice(0, MAX_LINES).map((item) => `- ${item.title}`);
-    if (relevant.length > MAX_LINES) lines.push(`…and ${relevant.length - MAX_LINES} more in XOne.`);
-    const subject = `Your XOne weekly summary: ${relevant.length} update${relevant.length > 1 ? "s" : ""}`;
+    if (relevant.length > MAX_LINES) lines.push(`…and ${relevant.length - MAX_LINES} more in the XD Resource Portal.`);
+    const subject = `Your XD Resource Portal weekly summary: ${relevant.length} update${relevant.length > 1 ? "s" : ""}`;
     const text = `Here is what happened for you in the last ${DIGEST_DAYS} days:\n\n${lines.join("\n")}`;
     if (!transport) {
       console.log(`[digest] SMTP not configured — would send to ${user.email}: "${subject}"`);

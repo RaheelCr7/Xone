@@ -655,7 +655,7 @@ export default async function UserDetailPage({
           <Card>
             <h2 className="text-sm font-semibold text-ink">What they can do</h2>
             {target.isSuperAdmin ? (
-              <p className="mt-2 text-sm text-slate-600">Super Admin — everything in XOne, including managing other admins.</p>
+              <p className="mt-2 text-sm text-slate-600">Super Admin — everything in the XD Resource Portal, including managing other admins.</p>
             ) : target.role ? (
               <div className="mt-2 space-y-3">
                 <p className="text-sm text-slate-600">

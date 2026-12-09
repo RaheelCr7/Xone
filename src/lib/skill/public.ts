@@ -1,6 +1,6 @@
 /**
  * Skill Public Service Contract
- * © 2026 XOne — Public API for the Skill domain.
+ * © 2026 Xpert Digital — XD Resource Portal public API for the Skill domain.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 

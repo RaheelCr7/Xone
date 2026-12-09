@@ -36,7 +36,7 @@ describe("F4 AI failure behavior (route level)", () => {
       generate.mockRejectedValue(new Error("connect ECONNREFUSED 10.0.0.5:443 at Object.<anonymous> (/srv/app/secret.ts:12) sk-live-ABC123"));
       const { status, body } = await ask("Who is on leave today in the Artea team?");
       expect(status).toBe(503);
-      expect(JSON.stringify(body)).toBe(JSON.stringify({ error: "XOne AI is temporarily unavailable. Please try again later." }));
+      expect(JSON.stringify(body)).toBe(JSON.stringify({ error: "XD Resource Portal AI is temporarily unavailable. Please try again later." }));
       expect(JSON.stringify(body)).not.toMatch(/ECONNREFUSED|sk-live|secret\.ts|at Object/);
    });
 
@@ -77,7 +77,7 @@ describe("F4 AI failure behavior (route level)", () => {
    it("an internal-data question answered without any tool is replaced by an honest refusal (no ungrounded answer)", async () => {
       generate.mockResolvedValue({ content: "Alice and Bob are on leave today.", toolCalls: [] });
       const { body } = await ask("Who is on leave today in the Artea team?");
-      expect(body.content).toBe("I don't have authorized XOne data for that.");
+      expect(body.content).toBe("I don't have authorized XD Resource Portal data for that.");
    });
 
    it("rejects oversized questions and history before reaching the provider", async () => {

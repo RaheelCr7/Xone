@@ -126,8 +126,8 @@ export async function createUserAction(formData: FormData) {
   await notify("USER_CREATED", {
     userId: newUserId,
     to: email,
-    subject: "Welcome to XOne",
-    text: `Hi ${fullName},\n\nAn account has been created for you in XOne. Your username is "${username}" — ask your admin for your password.\n\nLog in at your organization's XOne URL to get started.`,
+    subject: "Welcome to XD Resource Portal",
+    text: `Hi ${fullName},\n\nAn account has been created for you in XD Resource Portal. Your username is "${username}" — ask your admin for your password.\n\nLog in at your organization's XD Resource Portal URL to get started.`,
     link: "/home",
   });
 
@@ -230,7 +230,7 @@ export async function updateUserProfileAction(formData: FormData) {
     userId,
     to: email,
     subject: "Your profile was updated",
-    text: `Hi ${target.fullName},\n\nYour contact details in XOne were just updated by an admin. If you weren't expecting this, contact your admin.`,
+    text: `Hi ${target.fullName},\n\nYour contact details in XD Resource Portal were just updated by an admin. If you weren't expecting this, contact your admin.`,
     link: "/profile",
   });
 
@@ -267,7 +267,7 @@ export async function resetPasswordAction(formData: FormData) {
     userId,
     to: target.email,
     subject: "Your password was reset",
-    text: `Hi ${target.fullName},\n\nYour XOne password was just reset by an admin. If you weren't expecting this, contact your admin.`,
+    text: `Hi ${target.fullName},\n\nYour XD Resource Portal password was just reset by an admin. If you weren't expecting this, contact your admin.`,
   });
 
   revalidatePath("/admin/users");
@@ -342,7 +342,7 @@ export async function suspendUserAction(formData: FormData) {
     userId,
     to: target.email,
     subject: "Your account has been temporarily suspended",
-    text: `Hi ${target.fullName},\n\nYour XOne account has been temporarily suspended by an admin. You won't be able to log in until it's lifted. Contact your admin with any questions.`,
+    text: `Hi ${target.fullName},\n\nYour XD Resource Portal account has been temporarily suspended by an admin. You won't be able to log in until it's lifted. Contact your admin with any questions.`,
   });
 
   revalidatePath("/admin/users");
@@ -369,7 +369,7 @@ export async function unsuspendUserAction(formData: FormData) {
     userId,
     to: target.email,
     subject: "Your account suspension has been lifted",
-    text: `Hi ${target.fullName},\n\nYour XOne account is no longer suspended — you can log in again.`,
+    text: `Hi ${target.fullName},\n\nYour XD Resource Portal account is no longer suspended — you can log in again.`,
   });
 
   revalidatePath("/admin/users");
@@ -578,7 +578,7 @@ export async function bulkUpdateUsersAction(formData: FormData) {
         userId: target.id,
         to: target.email,
         subject: "Your account has been temporarily suspended",
-        text: `Hi ${target.fullName},\n\nYour XOne account has been temporarily suspended by an admin. You won't be able to log in until it's lifted. Contact your admin with any questions.`,
+        text: `Hi ${target.fullName},\n\nYour XD Resource Portal account has been temporarily suspended by an admin. You won't be able to log in until it's lifted. Contact your admin with any questions.`,
       });
       changed += 1;
     }

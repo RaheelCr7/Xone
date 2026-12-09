@@ -21,10 +21,10 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Public font files must load on the unauthenticated login page.
+  // Public fonts, the Xpert Digital logos under /brand and the tab/home-screen icons must load on the unauthenticated login page.
   // Excludes /api/** too — API routes (e.g. /api/cron/reminders) handle their
   // own auth and are hit by server-to-server callers with no session cookie
   // (Vercel Cron, external schedulers) — redirecting them to the /login page
   // would silently break them instead of ever reaching that auth check.
-  matcher: ["/((?!login|api|fonts/|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!login|api|fonts/|brand/|_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png).*)"],
 };

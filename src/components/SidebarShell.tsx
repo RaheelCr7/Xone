@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
 import NavIcon from "@/components/NavIcon";
 import NavUserMenu from "@/components/NavUserMenu";
@@ -162,13 +163,13 @@ export default function SidebarShell({
         } ${expanded && !pinned ? "lg:shadow-[10px_0_40px_rgba(0,0,0,0.35)]" : ""} ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
         <div className="flex h-16 shrink-0 items-center gap-2 overflow-hidden px-4">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl brand-mark text-sm font-bold text-white shadow-[0_6px_16px_-4px_rgba(9,168,184,0.35)]">
-            X
-          </span>
-          <span className={`flex-1 leading-tight ${compact ? "lg:hidden" : ""}`}>
-            <span className="block whitespace-nowrap text-sm font-bold tracking-tight text-white">XOne</span>
-            <span className="block whitespace-nowrap text-[11px] text-white/70">People and projects</span>
-          </span>
+          <Link href="/home" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg" aria-label="XD Resource Portal home" onClick={closeMobile}>
+            <Image src="/brand/logo-mark.svg" alt="" width={36} height={28} priority className="h-7 w-9 shrink-0" />
+            <span className={`min-w-0 flex-1 leading-tight ${compact ? "lg:hidden" : ""}`}>
+              <span className="block whitespace-nowrap text-sm font-semibold tracking-tight text-white">XD Resource Portal</span>
+              <span className="block whitespace-nowrap text-[11px] text-white/70">Xpert Digital</span>
+            </span>
+          </Link>
           <button
             type="button"
             onClick={() => setPinnedPersist(!pinned)}
@@ -235,11 +236,11 @@ export default function SidebarShell({
                             tabIndex={open ? undefined : -1}
                             className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                               active
-                                ? "bg-gradient-to-r from-white/[0.16] to-white/[0.04] text-white before:absolute before:-left-3 before:bottom-2 before:top-2 before:w-1 before:rounded-r-full before:bg-[#73bf43]"
+                                ? "bg-gradient-to-r from-white/[0.16] to-white/[0.04] text-white before:absolute before:-left-3 before:bottom-2 before:top-2 before:w-1 before:rounded-r-full before:bg-brand-green"
                                 : "text-white/75 hover:bg-white/[0.06] hover:text-white"
                             }`}
                           >
-                            <NavIcon id={item.icon} className={`h-5 w-5 shrink-0 transition ${active ? "text-[#67e8f9]" : "group-hover:scale-110"}`} />
+                            <NavIcon id={item.icon} className={`h-5 w-5 shrink-0 transition ${active ? "text-brand-cyan-light" : "group-hover:scale-110"}`} />
                             <span className="flex-1 truncate">{item.label}</span>
                             {item.badge ? (
                               <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-semibold text-white">

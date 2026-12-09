@@ -1,4 +1,4 @@
-// Organization timezone. XOne has ONE business timezone (not per-user): "today", review-period ownership dates,
+// Organization timezone. The portal has ONE business timezone (not per-user): "today", review-period ownership dates,
 // leave calendar days, release dates and forecast horizons are all evaluated in it. Setting APP_TIMEZONE pins the
 // process timezone at startup so every local-date computation in the codebase agrees.
 

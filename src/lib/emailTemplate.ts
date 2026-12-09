@@ -53,8 +53,8 @@ export function renderEmailHtml(
   const ctaHtml = fullLink
     ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:6px;">
         <tr>
-          <td style="border-radius:9999px;background-color:#14b8a6;">
-            <a href="${fullLink}" style="display:inline-block;padding:12px 28px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:9999px;">Open in XOne &rarr;</a>
+          <td style="border-radius:9999px;background-color:#087b91;">
+            <a href="${fullLink}" style="display:inline-block;padding:12px 28px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:9999px;">Open in the XD Resource Portal &rarr;</a>
           </td>
         </tr>
       </table>`
@@ -72,13 +72,13 @@ export function renderEmailHtml(
         <td align="center">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background-color:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 2px 24px rgba(15,23,42,0.08);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
             <tr>
-              <td style="background-color:#14b8a6;background-image:linear-gradient(135deg,#38bdf8,#14b8a6);padding:22px 32px;">
+              <td style="background-color:#087b91;background-image:linear-gradient(100deg,#16a9dd,#10b69a);padding:22px 32px;">
                 <table role="presentation" cellpadding="0" cellspacing="0">
                   <tr>
                     <td style="width:30px;height:30px;background-color:rgba(255,255,255,0.22);border-radius:8px;text-align:center;">
-                      <span style="font-size:15px;font-weight:700;color:#ffffff;line-height:30px;">X</span>
+                      <span style="font-size:13px;font-weight:700;color:#ffffff;line-height:30px;letter-spacing:0.02em;">XD</span>
                     </td>
-                    <td style="padding-left:10px;font-size:16px;font-weight:700;color:#ffffff;">XOne</td>
+                    <td style="padding-left:10px;font-size:16px;font-weight:700;color:#ffffff;">XD Resource Portal</td>
                   </tr>
                 </table>
               </td>
@@ -86,14 +86,14 @@ export function renderEmailHtml(
             <tr>
               <td style="padding:32px 32px 8px;">
                 <span style="display:inline-block;padding:4px 12px;border-radius:9999px;background-color:${accent.bg};color:${accent.fg};font-size:11px;font-weight:600;letter-spacing:0.02em;text-transform:uppercase;">${escapeHtml(eyebrow)}</span>
-                <h1 style="margin:14px 0 16px;font-size:19px;font-weight:700;color:#16213e;line-height:1.35;">${escapeHtml(subject)}</h1>
+                <h1 style="margin:14px 0 16px;font-size:19px;font-weight:700;color:#061b27;line-height:1.35;">${escapeHtml(subject)}</h1>
                 ${bodyHtml}
                 ${ctaHtml}
               </td>
             </tr>
             <tr>
               <td style="padding:20px 32px;background-color:#f8fafc;border-top:1px solid #eef1f7;">
-                <p style="margin:0;font-size:12px;color:#94a3b8;line-height:1.5;">Automated notification from XOne &mdash; your KPI scoring workspace. If you weren't expecting this, contact your admin.</p>
+                <p style="margin:0;font-size:12px;color:#94a3b8;line-height:1.5;">Automated notification from the XD Resource Portal by Xpert Digital. If you weren't expecting this, contact your admin.</p>
               </td>
             </tr>
           </table>

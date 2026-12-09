@@ -93,7 +93,7 @@ export default async function ProfilePage({
         <div data-testid="notification-prefs"></div>
         <h2 className="text-lg font-semibold text-ink">Email notifications</h2>
         <p className="mt-1 text-sm text-slate-500">
-          Choose which events email you. You still see every update in the bell inside XOne, and account-security emails are always sent.
+          Choose which events email you. You still see every update in the bell inside the XD Resource Portal, and account-security emails are always sent.
         </p>
         {prefs === "saved" && (
           <div className="mt-3 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">Notification preferences saved.</div>

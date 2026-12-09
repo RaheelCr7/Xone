@@ -1,7 +1,7 @@
 import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 /**
  * Resource Public Service Contract
- * © 2026 XOne — Public API for the Resource Management domain.
+ * © 2026 Xpert Digital — XD Resource Portal public API for the Resource Management domain.
  */
 /**
  * Resource Public Service Contract

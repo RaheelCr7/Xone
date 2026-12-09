@@ -1,7 +1,7 @@
 import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 /**
  * Project Reference Public Contract
- * © 2026 XOne — Public API for the Project domain.
+ * © 2026 Xpert Digital — XD Resource Portal public API for the Project domain.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 

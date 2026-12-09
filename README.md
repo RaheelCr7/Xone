@@ -1,6 +1,6 @@
-# XOne (kpi-scorecard)
+# XD Resource Portal (kpi-scorecard)
 
-XOne is the company's internal portal: weekly KPI scorecards and performance reviews, project resource allocation and
+The XD Resource Portal is Xpert Digital's internal portal: weekly KPI scorecards and performance reviews, project resource allocation and
 forecasting, leave, skills, concerns and an AI assistant over all of it. It is a Next.js 16 app on MySQL via Prisma.
 
 ## Staff roles and permissions
@@ -149,6 +149,6 @@ deployment is recorded there with its commit.
 
 ## The IT Service Desk
 
-A separate app (`xone-servicedesk`) on the same host shares XOne's login cookie and reads identity through the
+A separate app (`xone-servicedesk`) on the same host shares the XD Resource Portal's login cookie and reads identity through the
 `sd_identity_v1_*` database views. The deployment notes in `deploy/SERVER-GUIDE.md` cover its nginx routing, database grant
 and shared secret.
