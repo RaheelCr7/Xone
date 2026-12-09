@@ -33,6 +33,7 @@ export const CAPABILITY_KEYS = [
   "canViewUtilization",
   "canViewAllLeave",
   "canManageLeaveTypes",
+  "canManageLeave",
   "canUseAI",
   "canUseAIResourceQuery",
   "canUseAIProjectQuery",

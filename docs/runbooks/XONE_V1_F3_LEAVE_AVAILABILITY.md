@@ -70,6 +70,12 @@ Bench and Shared remain assignment-derived. Real-DB and unit tests prove: a Benc
 
 `/leave/approvals`: waiting-for-you queue with the reason visible to the approver, Approve, Reject (comment required), recently decided list. The nav shows "Leave Approvals" with a badge only for people who have waiting requests.
 
+## 14a. Leave recorded on someone's behalf (added 2026-12-09)
+
+Migration `20261209120000_admin_assign_leave` (additive): `Role.canManageLeave` / `AdminRole.canManageLeave` (default false, in `CAPABILITY_KEYS` under the Leave area as "Record leave for others") and a seeded `MATERNITY` ("Maternity Leave", paid, no yearly allowance) leave type.
+
+`/leave/manage/[userId]` (Super Admin always; otherwise `canManageLeave`, and only for people inside the actor's leave visibility from `getLeaveScope`) is reached from the "Record leave" button on the Resource 360 page and on the admin employee page. `recordLeaveForUser` creates the request directly as APPROVED (`approverSource = LEAVE_MANAGER`, the actor as approver and decider), so no approval workflow runs and availability drops at once everywhere approved leave is read. Past dates are allowed (leave is often recorded after it has started); the same overlap, working-day, 366-day and allowance rules as a request still apply. Audit `LEAVE_RECORDED` (ADMIN, target = the employee, no note text); the employee gets a `LEAVE_DECIDED` notification. A leave manager may also cancel another person's pending or approved leave that has not fully passed (`LEAVE_CANCELLED`, ADMIN category, the employee is notified). A leave manager cannot record their own leave this way (My Leave remains the route); a Super Admin can.
+
 ## 15. TL / DM / Resource Manager / Management Visibility
 
 `src/lib/leave/visibility.ts` (`getLeaveScope`): organization-wide = Super Admin, `canViewAllLeave`, `canViewAllResources`, or top-of-hierarchy role; Team Lead = resources they own through F1 assignment ownership (snapshot Team Lead, falling back to the active project team lead for legacy rows), visibility only; Development Manager = resources on projects they manage, read-only; everyone sees themselves; approvers additionally see requests routed to them. `/leave/team` provides a list with date range, project, department, leave type and status filters; others' leave is limited to APPROVED and PENDING.

@@ -8,6 +8,7 @@ import { userRef } from "@/lib/selects";
 import { Fragment } from "react";
 import Link from "next/link";
 import { requireAnyCapability, hasCapability, canViewStaffLevel, isSuperAdmin } from "@/lib/auth";
+import { canManageLeave } from "@/lib/leave/leaveService";
 import { EMPLOYMENT_TYPES, employmentTypeLabel, formatJoiningDate, joiningDateInputValue } from "@/lib/employeeRecord";
 import { prisma } from "@/lib/prisma";
 import { getAuthorizedPerformanceSummary } from "@/lib/performance/public";
@@ -91,6 +92,8 @@ const AUDIT_LABEL: Record<string, string> = {
   USER_REACTIVATED: "Reactivated",
   PASSWORD_RESET: "Password reset",
   USER_PROJECT_SCOPE_CHANGED: "Project access changed",
+  LEAVE_RECORDED: "Leave recorded on behalf",
+  LEAVE_CANCELLED: "Leave cancelled",
 };
 
 function FieldRow({
@@ -248,6 +251,9 @@ export default async function UserDetailPage({
           </p>
         </div>
         <div className="flex items-start gap-3">
+          {isLive && canManageLeave(currentUser) && (
+            <Link href={`/leave/manage/${target.id}`} className={buttonClass({ variant: "outline" })} data-testid="record-leave">Record leave</Link>
+          )}
           {capabilities.canResetPasswords && (
             <div className="rounded-lg border border-slate-200 bg-surface px-3 py-1.5">
               <ResetPasswordControl userId={target.id} resetPasswordAction={resetPasswordAction} returnTo={returnTo} />

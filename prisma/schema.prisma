@@ -170,6 +170,8 @@ model Role {
   canViewUtilization Boolean @default(false)
   canViewAllLeave Boolean @default(false)
   canManageLeaveTypes Boolean @default(false)
+  // Record approved leave for other people (within the holder's leave visibility) and cancel it.
+  canManageLeave Boolean @default(false)
   canUseAI Boolean @default(false)
   canUseAIResourceQuery Boolean @default(false)
   canUseAIProjectQuery Boolean @default(false)
@@ -275,6 +277,7 @@ model AdminRole {
    // Leave & Availability (F3)
    canViewAllLeave     Boolean @default(false) // organization-wide leave/availability (never the private reason)
    canManageLeaveTypes Boolean @default(false) // configure leave types
+   canManageLeave      Boolean @default(false) // record/cancel approved leave on someone's behalf
    // AI capabilities
    canUseAI            Boolean @default(false) // access XOne AI chat
    canUseAIResourceQuery Boolean @default(false) // AI resource queries
