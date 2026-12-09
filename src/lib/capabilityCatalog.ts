@@ -91,6 +91,7 @@ export const CAPABILITY_AREAS: CapabilityArea[] = [
       items: [
          c("canViewAllLeave", "View all leave", "See everyone's leave"),
          c("canManageLeaveTypes", "Manage leave types", "Add and edit leave types"),
+         c("canManageLeave", "Record leave for others", "Put someone on leave as already approved, including long leave such as maternity, and cancel it. Limited to people within their leave visibility"),
       ],
    },
    {

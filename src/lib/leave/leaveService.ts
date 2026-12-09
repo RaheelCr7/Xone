@@ -7,7 +7,7 @@ import { DomainError } from "@/lib/errors";
  */
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import { hasCapability, type UserWithRole } from "@/lib/auth";
+import { hasCapability, isSuperAdmin, type UserWithRole } from "@/lib/auth";
 import { writeOperationalAudit } from "@/lib/auditLog";
 import { notify } from "@/lib/email";
 import type { Prisma } from "@/generated/prisma/client";
@@ -18,6 +18,7 @@ import {
 import { canDecideLeave, decideLeaveApprover } from "@/lib/leave/approverCore";
 import { checkAllowance, countWorkingDays, yearRange } from "@/lib/leave/workingDays";
 import { getLeaveBalances, loadHolidaySet, workingWeekdays } from "@/lib/leave/leaveBalances";
+import { authorizeLeaveTargets } from "@/lib/leave/visibility";
 
 export class LeaveError extends DomainError {
    constructor(message: string) { super(message, "LEAVE"); }
@@ -161,8 +162,11 @@ export async function decideLeave(actor: UserWithRole, leaveRequestId: number, d
 export async function cancelLeave(actor: UserWithRole, leaveRequestId: number): Promise<void> {
    const done = await wrap(() => prisma.$transaction(async (tx) => {
       await lockRow(tx, "LeaveRequest", leaveRequestId);
-      const request = await tx.leaveRequest.findUnique({ where: { id: leaveRequestId }, include: { leaveType: { select: { name: true } }, user: { select: { fullName: true } }, approver: { select: { email: true } } } });
-      if (!request || request.userId !== actor.id) throw new LeaveError("Leave request not found.");
+      const request = await tx.leaveRequest.findUnique({ where: { id: leaveRequestId }, include: { leaveType: { select: { name: true } }, user: { select: { fullName: true, email: true } }, approver: { select: { email: true } } } });
+      if (!request) throw new LeaveError("Leave request not found.");
+      // Someone else's leave can only be cancelled by a leave manager who may see that person.
+      const onBehalf = request.userId !== actor.id;
+      if (onBehalf && !(canManageLeave(actor) && (await authorizeLeaveTargets(actor, [request.userId])).length > 0)) throw new LeaveError("Leave request not found.");
       assertLeaveTransition(request.status, "CANCELLED");
       if (request.status === "APPROVED" && request.endDate.getTime() < localCalendarDay().getTime()) {
          throw new LeaveError("Leave that has already taken place cannot be cancelled.");
@@ -173,13 +177,21 @@ export async function cancelLeave(actor: UserWithRole, leaveRequestId: number): 
       });
       if (guarded.count !== 1) throw new LeaveError("This leave request was just decided or cancelled. Refresh and try again.");
       await writeOperationalAudit(tx, {
-         category: "USER", actorId: actor.id, action: "LEAVE_CANCELLED", targetUserId: actor.id,
-         details: `Leave request #${request.id} (${request.leaveType.name}) ${formatLeaveRange(request)} cancelled from ${request.status}.`,
+         category: onBehalf ? "ADMIN" : "USER", actorId: actor.id, action: "LEAVE_CANCELLED", targetUserId: request.userId,
+         details: `Leave request #${request.id} (${request.leaveType.name}) ${formatLeaveRange(request)} cancelled from ${request.status}${onBehalf ? " by a leave manager" : ""}.`,
       });
-      return { wasApproved: request.status === "APPROVED", approverId: request.approverId, approverEmail: request.approver?.email, name: request.user.fullName, typeName: request.leaveType.name, range: formatLeaveRange(request) };
+      return { onBehalf, requesterId: request.userId, requesterEmail: request.user.email, wasApproved: request.status === "APPROVED", approverId: request.approverId, approverEmail: request.approver?.email, name: request.user.fullName, typeName: request.leaveType.name, range: formatLeaveRange(request) };
    }, { isolationLevel: "Serializable" }));
 
-   if (done.wasApproved && done.approverId) {
+   if (done.onBehalf) {
+      // Cancelled for them: the person whose leave it was is told, not the approver (who may be the actor).
+      await notify("LEAVE_CANCELLED", {
+         userId: done.requesterId, to: done.requesterEmail,
+         subject: `Your ${done.typeName} was cancelled`,
+         text: `${done.typeName} recorded for you (${done.range}) was cancelled by ${actor.fullName}.`,
+         link: "/leave", idempotencyKey: `leave-cancelled:${leaveRequestId}`,
+      });
+   } else if (done.wasApproved && done.approverId) {
       await notify("LEAVE_CANCELLED", {
          userId: done.approverId, to: done.approverEmail,
          subject: `${done.name} cancelled approved leave`,
@@ -187,6 +199,86 @@ export async function cancelLeave(actor: UserWithRole, leaveRequestId: number): 
          link: "/leave/approvals", idempotencyKey: `leave-cancelled:${leaveRequestId}`,
       });
    }
+}
+
+// ─── Leave recorded on someone's behalf ───
+
+/** Super Admin always; otherwise the `canManageLeave` permission on the person's staff role. */
+export const canManageLeave = (actor: UserWithRole): boolean => hasCapability(actor, "canManageLeave");
+
+export interface RecordLeaveInput extends SubmitLeaveInput {
+   /** The person being put on leave. */
+   userId: number;
+}
+
+/**
+ * Puts another person on leave as already APPROVED, with no approval workflow: for maternity and other long leave,
+ * or when HR records leave that an employee cannot request themselves. The actor becomes the approver of record, so
+ * they (and the employee) may read the note; everyone else sees type and dates only. Past dates are allowed, because
+ * leave is often recorded after it has started. Overlap, working-day and allowance rules are the same as a request.
+ * Availability changes immediately wherever approved leave is read.
+ */
+export async function recordLeaveForUser(actor: UserWithRole, input: RecordLeaveInput): Promise<{ id: number }> {
+   if (!canManageLeave(actor)) throw new LeaveError("You do not have permission to record leave for other people.");
+   if (input.userId === actor.id && !isSuperAdmin(actor)) throw new LeaveError("Request your own leave from My Leave so your manager can approve it.");
+   if ((await authorizeLeaveTargets(actor, [input.userId])).length === 0) throw new LeaveError("That person is outside your leave visibility.");
+
+   const created = await wrap(async () => {
+      const interval = normalizeLeaveInterval(input);
+      const note = clean(input.reason, REASON_MAX, "The note");
+
+      return prisma.$transaction(async (tx) => {
+         await lockRow(tx, "User", input.userId);
+         const target = await tx.user.findUnique({ where: { id: input.userId }, select: { id: true, fullName: true, email: true, isActive: true } });
+         if (!target || !target.isActive) throw new LeaveError("Leave can only be recorded for an active employee.");
+
+         const type = await tx.leaveType.findUnique({ where: { id: input.leaveTypeId } });
+         if (!type || !type.active) throw new LeaveError("That leave type is not available.");
+
+         const existing = await tx.leaveRequest.findMany({
+            where: { userId: target.id, status: { in: EFFECTIVE_LEAVE_STATUSES }, startDate: { lte: interval.endDate }, endDate: { gte: interval.startDate } },
+            select: { startDate: true, endDate: true, startPortion: true, endPortion: true },
+         });
+         if (existing.some((other) => intervalsOverlap(interval, other))) {
+            throw new LeaveError(`${target.fullName} already has pending or approved leave that overlaps these dates.`);
+         }
+
+         const holidays = await loadHolidaySet(new Date(Date.UTC(interval.startDate.getUTCFullYear(), 0, 1)), new Date(Date.UTC(interval.endDate.getUTCFullYear(), 11, 31)));
+         const weekdays = workingWeekdays();
+         if (countWorkingDays(interval, holidays, weekdays) === 0) throw new LeaveError("Those dates fall on weekends or company holidays, so there is nothing to record.");
+         if (type.annualAllowanceDays != null) {
+            for (let year = interval.startDate.getUTCFullYear(); year <= interval.endDate.getUTCFullYear(); year++) {
+               const requested = countWorkingDays(interval, holidays, weekdays, yearRange(year));
+               if (requested === 0) continue;
+               const balance = (await getLeaveBalances(target.id, year, tx)).find((row) => row.leaveTypeId === type.id);
+               const check = checkAllowance({ allowance: type.annualAllowanceDays, used: balance?.used ?? 0, pending: balance?.pending ?? 0, requested, year, typeName: type.name });
+               if (!check.ok) throw new LeaveError(check.message ?? `This exceeds ${target.fullName}'s allowance.`);
+            }
+         }
+
+         const now = new Date();
+         const request = await tx.leaveRequest.create({
+            data: {
+               userId: target.id, leaveTypeId: type.id, ...interval, reason: note,
+               status: "APPROVED", approverId: actor.id, approverSource: "LEAVE_MANAGER",
+               decidedAt: now, decidedById: actor.id,
+            },
+         });
+         await writeOperationalAudit(tx, {
+            category: "ADMIN", actorId: actor.id, action: "LEAVE_RECORDED", targetUserId: target.id,
+            details: `Leave request #${request.id} (${type.name}) ${formatLeaveRange(interval)} recorded as approved for ${target.fullName}.`,
+         });
+         return { id: request.id, userId: target.id, email: target.email, typeName: type.name, range: formatLeaveRange(interval) };
+      }, { isolationLevel: "Serializable" });
+   });
+
+   await notify("LEAVE_DECIDED", {
+      userId: created.userId, to: created.email,
+      subject: `${created.typeName} recorded for you`,
+      text: `${actor.fullName} recorded ${created.typeName} for you: ${created.range}. It is approved and your availability is updated.`,
+      link: "/leave", idempotencyKey: `leave-recorded:${created.id}`,
+   });
+   return { id: created.id };
 }
 
 // ─── Leave types (admin) ───

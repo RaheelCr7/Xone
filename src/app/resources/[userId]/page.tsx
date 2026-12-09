@@ -5,6 +5,7 @@ import NavIcon from "@/components/NavIcon";
 import { SCORING_ENABLED } from "@/lib/features";
 import { projectFill } from "@/lib/project/colors";
 import { requireUser, canViewStaffLevel, hasCapability } from "@/lib/auth";
+import { canManageLeave } from "@/lib/leave/leaveService";
 import { getAuthorizedResourceContext, getAuthorizedResourceHistory } from "@/lib/resource/public";
 import { getAuthorizedPerformanceSummary } from "@/lib/performance/public";
 import { getAuthorizedUserSkills } from "@/lib/skill/public";
@@ -276,6 +277,7 @@ export default async function Resource360Page({ params, searchParams }: { params
                   {resourceCtx.departmentName && <span> &middot; {resourceCtx.departmentName}</span>}
                </p>
             </div>
+            {canManageLeave(currentUser) && <Link href={`/leave/manage/${uid}`} className={`${buttonClass({ variant: "outline" })} inline-flex items-center gap-2`} data-testid="record-leave"><NavIcon id="calendar" className="h-4 w-4" />Record leave</Link>}
             {hasEmployeeProfilePermission(currentUser) && <Link href={`/admin/users/${uid}`} className={`${buttonClass({ variant: "outline" })} inline-flex items-center gap-2`} data-testid="view-employee-profile"><NavIcon id="team" className="h-4 w-4" />View employee profile</Link>}
             {performanceSummary && (
                <div className="text-right">

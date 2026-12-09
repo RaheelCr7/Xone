@@ -25,6 +25,7 @@ const ACTION_LABEL: Record<string, string> = {
   LEAVE_APPROVED: "Leave approved",
   LEAVE_REJECTED: "Leave rejected",
   LEAVE_CANCELLED: "Leave cancelled",
+  LEAVE_RECORDED: "Leave recorded on behalf",
   LEAVE_TYPE_CREATED: "Leave type created",
   LEAVE_TYPE_UPDATED: "Leave type updated",
   LEAVE_TYPE_ACTIVATED: "Leave type activated",

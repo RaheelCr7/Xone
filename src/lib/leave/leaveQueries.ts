@@ -4,10 +4,10 @@
  */
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import type { UserWithRole } from "@/lib/auth";
+import { hasCapability, type UserWithRole } from "@/lib/auth";
 import type { LeavePortionValue, LeaveStatusValue } from "@/lib/leave/leaveRules";
 import { canReadLeaveReason, localCalendarDay, addCalendarDays, parseCalendarDay } from "@/lib/leave/leaveRules";
-import { getLeaveScope, relationTo } from "@/lib/leave/visibility";
+import { authorizeLeaveTargets, getLeaveScope, relationTo } from "@/lib/leave/visibility";
 import { resolveUserAvailability, type UserAvailability } from "@/lib/leave/availability";
 
 export interface LeaveRow {
@@ -119,6 +119,17 @@ export async function getLeaveCalendar(actor: UserWithRole, filters: CalendarFil
    const allowedOthers: LeaveStatusValue[] = ["APPROVED", "PENDING"];
    const visible = rows.filter((row) => row.userId === actor.id || row.approverId === actor.id || allowedOthers.includes(row.status));
    return { rows: visible.map((row) => toRow(row, actor.id)), from, to, orgWide: scope.orgWide };
+}
+
+/**
+ * One person's whole leave record for a leave manager: null unless the actor holds `canManageLeave` and may see that
+ * person. Reasons follow the usual rule (the actor reads only the notes they wrote as the approver of record).
+ */
+export async function getManagedLeave(actor: UserWithRole, userId: number): Promise<LeaveRow[] | null> {
+   if (!hasCapability(actor, "canManageLeave")) return null;
+   if ((await authorizeLeaveTargets(actor, [userId])).length === 0) return null;
+   const raw = await prisma.leaveRequest.findMany({ where: { userId }, include: rowInclude, orderBy: [{ startDate: "desc" }, { id: "desc" }], take: 200 });
+   return raw.map((row) => toRow(row, actor.id));
 }
 
 export async function getActiveLeaveTypes() {
