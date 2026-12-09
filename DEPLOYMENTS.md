@@ -7,11 +7,11 @@ database `kpi_scorecard`. Nothing is deployed without the owner's explicit say-s
 
 | | |
 |---|---|
-| Deployment | `dpl_GvVBfsj7coQLXfQ8xAERWnCfPCD3` |
-| Deployed | 2026-12-09 13:37 UTC (`vercel --prod` from branch `vercel-production`, clean tree) |
+| Deployment | `dpl_2hBzQAdmzgpyrc3wXj8APq6E1ubV` |
+| Deployed | 2026-12-09 14:14 UTC (`vercel --prod` from branch `vercel-production`, clean tree) |
 | Alias | `kpi-scorecard-rho.vercel.app` |
-| Git commit | `b1f9a44` "Improve resource planning, employee permissions, and project visibility" (tip of `feature/resource-optimization`, on Bitbucket) |
-| Database | All 49 migrations applied (schema up to date). Legacy `AdminRole` permissions were carried onto the 18 staff `Role` rows the same day (Role table only; no `User` row changed; audit action `STAFF_ROLE_PERMISSIONS_MERGED`). Backup before the change: `.xone/backups/kpi_scorecard-20261209T124125Z.sql.gz`, role snapshot `.xone/backups/role-permissions-before-1796823377638.json`. |
+| Git commit | `a0b8980` = `b1f9a44` (resource optimization) + `5063c3e` (`feature/admin-assign-leave`) + `2811052` (`feature/xd-branding`), merged on `vercel-production` |
+| Database | All 50 migrations applied (schema up to date; `20261209120000_admin_assign_leave` added `canManageLeave` and the Maternity leave type). Legacy `AdminRole` permissions were carried onto the 18 staff `Role` rows the same day (Role table only; no `User` row changed; audit action `STAFF_ROLE_PERMISSIONS_MERGED`). Backups: `.xone/backups/kpi_scorecard-20261209T124125Z.sql.gz` (before the morning release), `.xone/backups/kpi_scorecard-20261209T141047Z.sql.gz` (before the leave migration), role snapshot `.xone/backups/role-permissions-before-1796823377638.json`. |
 
 Follow-up for the owner: user 680 ("Human Resource") has no staff role and therefore no admin access until one is assigned in Administration → Employee Roles.
 
@@ -34,6 +34,7 @@ So that every production deployment can be traced to an exact commit:
 |---|---|---|---|
 | `dpl_96Lx8NRCLLvjhwXevYHBmC8yYUxf` | 2026-10-02 07:57 | none (uncommitted folder) | Isolation-level hotfix |
 | `dpl_GvVBfsj7coQLXfQ8xAERWnCfPCD3` | 2026-12-09 13:37 | `b1f9a44` | Resource optimization release: units, HR fields, service-desk views, PMO milestones/risks, leadership bookings, staff-role permissions, department and profile visibility. 12 migrations applied first; permissions carried onto staff roles. |
+| `dpl_2hBzQAdmzgpyrc3wXj8APq6E1ubV` | 2026-12-09 14:14 | `a0b8980` | Rebrand to XD Resource Portal (Xpert Digital logo, favicon, palette) and "record leave for others" for Super Admin / `canManageLeave` holders, with the Maternity leave type. Migration `20261209120000_admin_assign_leave` applied first. |
 
 ## Office server (192.168.1.45)
 
