@@ -1,3 +1,4 @@
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 import { userRef } from "@/lib/selects";
 import { requireUser, hasCapability } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -13,7 +14,7 @@ export default async function LeaveApprovalsPage({ searchParams }: { searchParam
    const { pending, recent } = await getApprovalQueue(user);
    const isLeaveAdmin = hasCapability(user, "canManageLeaveTypes");
    const [candidates, stuck] = await Promise.all([
-      prisma.user.findMany({ where: { isActive: true, isSuspended: false, roleId: { not: null } }, select: userRef, orderBy: { fullName: "asc" }, take: 500 }),
+      withAutomaticRelations(prisma.user.findMany({ where: { isActive: true, isSuspended: false, roleId: { not: null } }, select: userRef, orderBy: { fullName: "asc" }, take: 500 })),
       isLeaveAdmin
          ? prisma.leaveRequest.findMany({ where: { status: "PENDING", OR: [{ approverId: null }, { approver: { isActive: false } }, { approver: { isSuspended: true } }] }, include: { user: { select: { fullName: true, id: true } }, leaveType: { select: { name: true } }, approver: { select: { fullName: true } } }, orderBy: { startDate: "asc" }, take: 50 })
          : Promise.resolve([]),

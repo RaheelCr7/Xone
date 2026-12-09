@@ -1,3 +1,4 @@
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 import { userRef } from "@/lib/selects";
 /**
  * F3 — public, authorized Leave contract for AI and other composition layers.
@@ -20,7 +21,7 @@ export interface AuthorizedAvailability {
 }
 
 async function names(ids: number[]): Promise<Map<number, string>> {
-   const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: userRef });
+   const users = await withAutomaticRelations(await prisma.user.findMany({ where: { id: { in: ids } }, select: userRef }));
    return new Map(users.map((user) => [user.id, user.fullName]));
 }
 
@@ -49,10 +50,10 @@ export async function listAuthorizedLeaveInRange(actor: UserWithRole, params: { 
    const scope = await getLeaveScope(actor);
    let candidates: number[];
    if (params.projectId) {
-      const rows = await prisma.projectResourceAssignment.findMany({ where: { projectId: params.projectId, status: { not: "CANCELLED" } }, select: { userId: true } });
+      const rows = await withAutomaticRelations(await prisma.projectResourceAssignment.findMany({ where: { projectId: params.projectId, status: { not: "CANCELLED" } }, select: { userId: true } }));
       candidates = [...new Set(rows.map((row) => row.userId))];
    } else if (scope.orgWide) {
-      candidates = (await prisma.user.findMany({ where: { isActive: true }, select: { id: true } })).map((user) => user.id);
+      candidates = (await withAutomaticRelations(await prisma.user.findMany({ where: { isActive: true }, select: { id: true } }))).map((user) => user.id);
    } else {
       candidates = [...scope.relations.keys()];
    }
@@ -78,9 +79,9 @@ export async function getMyUpcomingLeave(actor: UserWithRole): Promise<{ when: s
 /** Resolve a person by exact-ish name among people the actor may see. */
 export async function findAuthorizedUserByName(actor: UserWithRole, name: string): Promise<{ id: number; fullName: string }[]> {
    const scope = await getLeaveScope(actor);
-   const matches = await prisma.user.findMany({
+   const matches = await withAutomaticRelations(await prisma.user.findMany({
       where: { isActive: true, fullName: { contains: name.trim() }, ...(scope.orgWide ? {} : { id: { in: [...scope.relations.keys()] } }) },
       select: userRef, take: 5,
-   });
+   }));
    return matches;
 }

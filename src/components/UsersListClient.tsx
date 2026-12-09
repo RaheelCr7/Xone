@@ -56,9 +56,7 @@ interface DepartmentOption extends Option {
   unitId: number | null;
 }
 
-interface UnitOption extends Option {
-  tone: string;
-}
+
 
 type SortKey = "name" | "department" | "unit" | "allocation";
 const PAGE_SIZE = 24;
@@ -106,7 +104,6 @@ export default function UsersListClient({
   users,
   roles,
   departments,
-  units,
   capabilities,
   deactivateUserAction,
   reactivateUserAction,
@@ -117,7 +114,6 @@ export default function UsersListClient({
   users: UserRow[];
   roles: Option[];
   departments: DepartmentOption[];
-  units: UnitOption[];
   capabilities: UserManagementCapabilities;
   updateSuperAdminAccessAction?: (formData: FormData) => void;
   deactivateUserAction: (formData: FormData) => void;
@@ -130,7 +126,6 @@ export default function UsersListClient({
   const [roleFilter, setRoleFilter] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("");
   const [disciplineFilter, setDisciplineFilter] = useState("");
-  const [unitFilter, setUnitFilter] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDir, setSortDir] = useState<1 | -1>(1);
   const [shown, setShown] = useState(PAGE_SIZE);
@@ -189,12 +184,11 @@ export default function UsersListClient({
       }
       if (roleFilter && String(u.roleId) !== roleFilter) return false;
       if (departmentFilter && String(u.departmentId) !== departmentFilter) return false;
-      if (unitFilter && String(u.unitId) !== unitFilter) return false;
       if (disciplineFilter && u.discipline !== disciplineFilter) return false;
       if (q && !`${u.fullName} ${u.username} ${u.email ?? ""} ${u.jobTitle ?? ""} ${u.employeeNo ?? ""}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [users, flagged, chip, search, roleFilter, departmentFilter, disciplineFilter, unitFilter]);
+  }, [users, flagged, chip, search, roleFilter, departmentFilter, disciplineFilter]);
 
   const sorted = useMemo(() => {
     const keyOf = (u: UserRow) => (sortKey === "name" ? u.fullName : sortKey === "department" ? u.departmentName ?? "" : sortKey === "unit" ? u.unitName ?? "" : u.allocation);
@@ -233,26 +227,20 @@ export default function UsersListClient({
   }
 
   const departmentOptions = departments.map((d) => ({ value: String(d.id), label: d.name }));
-  const filterDepartmentOptions = departments.filter((d) => !unitFilter || String(d.unitId) === unitFilter).map((d) => ({ value: String(d.id), label: d.name }));
+  const filterDepartmentOptions = departments.map((d) => ({ value: String(d.id), label: d.name }));
   const activeFilters: { key: string; label: string }[] = [];
-  if (unitFilter) activeFilters.push({ key: "unit", label: `Unit: ${units.find((u) => String(u.id) === unitFilter)?.name ?? ""}` });
   if (departmentFilter) activeFilters.push({ key: "department", label: `Department: ${departments.find((d) => String(d.id) === departmentFilter)?.name ?? ""}` });
   if (roleFilter) activeFilters.push({ key: "role", label: `Level: ${roles.find((r) => String(r.id) === roleFilter)?.name ?? ""}` });
   if (disciplineFilter) activeFilters.push({ key: "discipline", label: `Discipline: ${DISCIPLINES.find((d) => d.value === disciplineFilter)?.label ?? ""}` });
   if (search.trim()) activeFilters.push({ key: "search", label: `Search: ${search.trim()}` });
   function removeFilter(key: string) {
     setShown(PAGE_SIZE);
-    if (key === "unit") {
-      setUnitFilter("");
-      setDepartmentFilter("");
-    }
     if (key === "department") setDepartmentFilter("");
     if (key === "role") setRoleFilter("");
     if (key === "discipline") setDisciplineFilter("");
     if (key === "search") setSearch("");
   }
   function clearFilters() {
-    setUnitFilter("");
     setDepartmentFilter("");
     setRoleFilter("");
     setDisciplineFilter("");
@@ -310,7 +298,7 @@ export default function UsersListClient({
           onChange={(value) => { setDepartmentFilter(value); setShown(PAGE_SIZE); }}
           placeholder="All departments"
           className="w-44"
-          options={[{ value: "", label: unitFilter ? "All departments in unit" : "All departments" }, ...filterDepartmentOptions]}
+          options={[{ value: "", label: "All departments" }, ...filterDepartmentOptions]}
         />
         <SearchableSelect
           value={disciplineFilter}
@@ -326,27 +314,6 @@ export default function UsersListClient({
             </button>
           ))}
         </div>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by unit">
-        <span className="w-12 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Unit</span>
-        <button type="button" aria-pressed={unitFilter === ""} onClick={() => { setUnitFilter(""); setShown(PAGE_SIZE); }} className={chipClass(unitFilter === "")}>All units</button>
-        {units.map((u) => (
-          <button
-            key={u.id}
-            type="button"
-            aria-pressed={unitFilter === String(u.id)}
-            onClick={() => {
-              setUnitFilter(String(u.id));
-              setShown(PAGE_SIZE);
-              const dept = departments.find((d) => String(d.id) === departmentFilter);
-              if (dept && dept.unitId !== u.id) setDepartmentFilter("");
-            }}
-            className={chipClass(unitFilter === String(u.id))}
-          >
-            {u.name} ({live.filter((x) => x.unitId === u.id).length})
-          </button>
-        ))}
       </div>
 
       <div className="mt-2.5">
@@ -397,7 +364,7 @@ export default function UsersListClient({
               title={u.fullName}
               subtitle={`${u.jobTitle ?? u.roleName ?? "No job title"}${u.departmentName ? ` · ${u.departmentName}` : ""}${u.employeeNo ? ` · ${u.employeeNo}` : ""}`}
               dimmed={!u.isActive || u.isSuspended}
-              lead={<span className="truncate">{u.unitName ?? "No unit"}{u.isSuspended ? " · Suspended" : !u.isActive ? " · Deactivated" : ""}</span>}
+              lead={<span className="truncate">{u.departmentName ?? "Department required"}{u.isSuspended ? " · Suspended" : !u.isActive ? " · Deactivated" : ""}</span>}
               left={{ value: u.currentProjectCount, label: "projects" }}
               right={{ value: `${u.allocation}%`, label: "allocated" }}
               percent={u.allocation}
@@ -417,7 +384,6 @@ export default function UsersListClient({
               )}
               <th className="px-4 py-3 font-medium"><button type="button" onClick={() => sortBy("name")} className="uppercase tracking-wide hover:text-ink">Person{arrow("name")}</button></th>
               <th className="hidden px-4 py-3 font-medium md:table-cell"><button type="button" onClick={() => sortBy("department")} className="uppercase tracking-wide hover:text-ink">Department{arrow("department")}</button></th>
-              <th className="hidden px-4 py-3 font-medium md:table-cell"><button type="button" onClick={() => sortBy("unit")} className="uppercase tracking-wide hover:text-ink">Unit{arrow("unit")}</button></th>
               <th className="hidden px-4 py-3 font-medium lg:table-cell">Reports to</th>
               <th className="hidden px-4 py-3 font-medium md:table-cell"><button type="button" onClick={() => sortBy("allocation")} className="uppercase tracking-wide hover:text-ink">Projects{arrow("allocation")}</button></th>
               <th className="hidden px-4 py-3 font-medium lg:table-cell">Access</th>
@@ -454,7 +420,6 @@ export default function UsersListClient({
                     </Link>
                   </td>
                   <td className="hidden px-4 py-3 md:table-cell">{u.departmentName ?? (f.noDepartment ? NOT_SET : <span className="text-slate-400">—</span>)}</td>
-                  <td className="hidden px-4 py-3 md:table-cell">{u.unitName ?? <span className="text-slate-400">—</span>}</td>
                   <td className="hidden px-4 py-3 lg:table-cell">
                     {u.reportsToName ? (
                       <Link href={`/admin/users/${u.reportsToId}`} className="text-slate-700 hover:text-primary">{u.reportsToName}</Link>

@@ -178,7 +178,7 @@ describe("request and candidate transactional guards", () => {
       expect(tx.auditLog.create).not.toHaveBeenCalled();
    });
 
-   it("rechecks candidate capacity at allocation and aborts stale proposals", async () => {
+   it.each([false, true])("allocates candidates with automatic shares regardless of historical override=%s", async (confirmed) => {
       vi.mocked(prisma.resourceRequestCandidate.findUnique).mockResolvedValue({
          id: 3, resourceRequestId: 7, userId: 2, proposedAllocationPercentage: 50,
          proposedStartDate: date("2026-01-01"), proposedEndDate: date("2026-04-01"),
@@ -190,9 +190,10 @@ describe("request and candidate transactional guards", () => {
          resourceRequestCandidate: { findUnique: vi.fn(async () => ({
             id: 3, resourceRequestId: 7, userId: 2, status: "PROPOSED",
             proposedAllocationPercentage: 50, proposedStartDate: date("2026-01-01"), proposedEndDate: date("2026-04-01"),
-            overallocationConfirmed: false, confirmedMaxAllocation: null,
+            overallocationConfirmed: confirmed, confirmedMaxAllocation: confirmed ? 200 : null,
             resourceRequest: { id: 7, projectId: 4, projectTeamId: null, status: "REQUESTED", numberOfResources: 1 },
-         })) },
+         })), updateMany: vi.fn(async () => ({ count: 1 })) },
+         resourceRequest: { update: vi.fn() }, auditLog: { create: vi.fn() },
          projectResourceAssignment: {
             count: vi.fn(async () => 0), findFirst: vi.fn(async () => null),
             findMany: vi.fn(async () => [{ id: 8, allocationPercentage: 100, startDate: date("2026-02-01"), plannedReleaseDate: date("2026-03-01"), actualReleaseDate: null, status: "PLANNED" }]),
@@ -200,7 +201,7 @@ describe("request and candidate transactional guards", () => {
          },
       };
       vi.mocked(prisma.$transaction).mockImplementation(async (operation) => (operation as unknown as (client: typeof tx) => Promise<unknown>)(tx) as never);
-      await expect(allocateCandidate(3, 7, 9)).rejects.toThrow("availability changed");
-      expect(tx.projectResourceAssignment.create).not.toHaveBeenCalled();
+      await expect(allocateCandidate(3, 7, 9)).resolves.toBeUndefined();
+      expect(tx.projectResourceAssignment.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ allocationPercentage: 100 }) }));
    });
 });

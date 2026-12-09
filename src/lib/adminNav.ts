@@ -3,14 +3,13 @@ import type { AdminCapability } from "@/lib/auth";
 export const ADMIN_TABS: { href: string; label: string; capabilities: AdminCapability[] }[] = [
    {
       href: "/admin/users",
-      label: "User Management",
+      label: "Employee Management",
       capabilities: ["canManageUsers", "canSuspendUsers", "canResetPasswords", "canManageAdminRoles"],
    },
-   { href: "/admin/units", label: "Units", capabilities: ["canManageDepartments"] },
-   { href: "/admin/departments", label: "Departments", capabilities: ["canManageDepartments"] },
-   { href: "/admin/roles", label: "Staff Roles", capabilities: ["canManageStaffRoles"] },
+   { href: "/admin/hierarchy", label: "Organisation hierarchy", capabilities: ["canManageUsers", "canManageDepartments"] },
+   { href: "/admin/departments", label: "Departments", capabilities: ["canViewDepartments", "canViewAllDepartments"] },
+   { href: "/admin/roles", label: "Employee Roles", capabilities: ["canManageStaffRoles"] },
    { href: "/admin/kpis", label: "KPIs & Reviews", capabilities: ["canManageStaffRoles"] },
-   { href: "/admin/admin-roles", label: "Admin Roles", capabilities: ["canManageAdminRoles"] },
    {
       href: "/admin/projects",
       label: "Projects",

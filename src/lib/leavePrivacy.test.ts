@@ -15,6 +15,7 @@ import { addLeaveApprovalAttentionItems, type AttentionItem } from "@/lib/insigh
 import { executeAITool, getToolDefinitions, AI_TOOLS } from "@/lib/ai/toolRegistry";
 import { addCalendarDays, localCalendarDay } from "@/lib/leave/leaveRules";
 import { NOTIFICATION_EVENTS } from "@/lib/notificationEvents";
+import { getLeaveScope } from "@/lib/leave/visibility";
 
 const as = (id: number, extra: object = {}) => ({ id, role: { isTopOfHierarchy: false }, ...extra }) as unknown as UserWithRole;
 const today = localCalendarDay();
@@ -33,6 +34,15 @@ beforeEach(() => {
 });
 
 describe("F3 privacy: the reason is only visible to the requester and the approver", () => {
+   it.each(["projectManagerUserId", "deliveryManagerUserId", "hopUserId"])("%s can plan project leave dates without reading private reasons", async field => {
+      mocks.projectResourceAssignment.findMany.mockResolvedValue([{ userId: 10, status: "ACTIVE", allocationPercentage: 100, startDate: addCalendarDays(today, -5), plannedReleaseDate: null, actualReleaseDate: null, teamLeadUserId: null, projectTeam: null, project: { developmentManagerUserId: null, [field]: 40 } }]);
+      expect((await getLeaveScope(as(40))).relations.get(10)).toBe("PROJECT_LEADER");
+      expect((await getLeaveScope(as(41))).relations.has(10)).toBe(false);
+      mocks.leaveRequest.findUnique.mockResolvedValue(raw());
+      const row = await getLeaveRequestForViewer(as(40), 1);
+      expect(row?.reason).toBeNull();
+      expect(row?.decisionComment).toBeNull();
+   });
    it("My Leave shows the requester their own reason", async () => {
       mocks.leaveRequest.findMany.mockResolvedValue([raw()]);
       mocks.user.findMany.mockResolvedValue([{ id: 10, isActive: true }]);

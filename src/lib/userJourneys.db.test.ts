@@ -61,7 +61,7 @@ async function seedWorld(): Promise<World> {
    const admin = await user("admin", null);
    await prisma.user.update({ where: { id: admin }, data: { isSuperAdmin: true } });
    await prisma.kpiTemplate.create({ data: { roleId: rDev, version: 1, status: "ACTIVE", effectiveFrom: day(-400), items: { create: [{ text: "Delivery", weight: 60, order: 1 }, { text: "Quality", weight: 40, order: 2 }] } } });
-   const project = (code: string, lead: number) => createProject({ projectCode: code, name: code, developmentManagerUserId: dm, initialTeamLeadUserIds: [lead], createdBy: hod });
+   const project = (code: string, lead: number) => createProject({ projectCode: code, name: code, developmentManagerUserId: dm, initialTeamLeadUserIds: [lead], leadershipAllocationPercentages: { [dm]: 10, [lead]: 10 }, createdBy: hod });
    const A = (await project("Artea", tlA)).id, B = (await project("CFG", tlB)).id;
    await prisma.leaveType.create({ data: { code: "ANNUAL", name: "Annual" } });
    const periods: number[] = [];
@@ -261,7 +261,7 @@ describe("F4 controlled Team Lead backfill", () => {
       ]);
       expect(outcomes.map((o) => o.ok)).toEqual([true, true, false, false, false]);
       expect(outcomes[2].message).toMatch(/does not lead a team/);
-      expect(await prisma.projectResourceAssignment.count()).toBe(3);
+      expect(await prisma.projectResourceAssignment.count({ where: { isLeadershipBooking: false } })).toBe(3);
       const rows = await prisma.projectResourceAssignment.findMany({ where: { id: { in: mine } }, orderBy: { id: "asc" } });
       expect(rows.map((r) => r.teamLeadUserId)).toEqual([w.tlA, w.tlB, null]);
       const audits = await prisma.auditLog.findMany({ where: { action: "RESOURCE_TEAM_LEAD_BACKFILLED" }, orderBy: { id: "asc" } });
@@ -314,7 +314,7 @@ describe("F4 Resource visibility follows F1 ownership", () => {
       const otherTl = await getResourceScope(as(w.tlB, ["canViewResources"]));
       expect(otherTl).toContain(w.emp2);
       expect(otherTl).not.toContain(w.emp);
-      expect(await getResourceScope(as(w.mgr, ["canViewResources"]))).toEqual(expect.arrayContaining([w.emp, w.emp2]));   // direct reports stay visible through the hierarchy
+      expect(await getResourceScope(as(w.mgr, ["canViewResources"]))).toEqual([w.mgr]); // Project-scoped resource permission does not grant unrelated reporting-line access.
       expect((await getResourceScope(as(w.mgmt, ["canViewAllResources"]))).length).toBeGreaterThanOrEqual(9);
       expect(await getResourceScope(as(w.emp))).toEqual([w.emp]);
    });

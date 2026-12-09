@@ -1,3 +1,5 @@
+// These harnesses isolate leave/access rules; automatic shares have database coverage.
+vi.mock("@/lib/resource/automaticAllocationServer", () => ({ withAutomaticRelations: async (value: unknown) => value }));
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 
@@ -75,7 +77,7 @@ describe("F3 Allocation Board: Bench and Shared stay assignment-derived", () => 
       m.user.findMany.mockResolvedValue([{ id: 3, fullName: "Free", role: null, projectAssignments: [assignment(1, 60)] }]);
       resolveUserAvailabilities.mockResolvedValue(new Map([[3, { userId: 3, status: "AVAILABLE", leave: null, nextApprovedLeave: null }]]));
       const { rows } = await getAllocationBoard();
-      expect(rows[0]).toMatchObject({ status: "PARTIALLY_AVAILABLE", availableCapacity: 40, leave: { status: "AVAILABLE", upcoming: null } });
+      expect(rows[0]).toMatchObject({ status: "FULLY_ALLOCATED", availableCapacity: 0, leave: { status: "AVAILABLE", upcoming: null } });
    });
 });
 

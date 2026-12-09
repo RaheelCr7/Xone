@@ -8,7 +8,7 @@ import { userRef } from "@/lib/selects";
  * Resource contract and only adds Core lookups (users, roles).
  *
  *   1 effective project  -> that assignment's responsible Team Lead
- *   2+ effective projects -> the Head of Delivery (the single active user whose staff role is top of hierarchy)
+ *   2+ effective projects -> the Head of Delivery (the single active user whose employee role is top of hierarchy)
  *   0 (Bench)             -> unchanged pre-F2 rule: the person's direct manager
  *
  * Once a review exists, its stored snapshot is the owner; nothing here is consulted again.
@@ -28,7 +28,7 @@ export type { ScoringOwnershipResult, ScoringOwnershipSnapshot };
 
 const unresolved = (code: Extract<ScoringOwnershipResult, { status: "UNRESOLVED" }>["code"], message: string): ScoringOwnershipResult => ({ status: "UNRESOLVED", code, message });
 
-/** Head of Delivery = active, non-suspended users whose staff role is top of hierarchy. */
+/** Head of Delivery = active, non-suspended users whose employee role is top of hierarchy. */
 async function loadHodCandidates(): Promise<PersonRef[]> {
    const users = await prisma.user.findMany({
       where: { isActive: true, isSuspended: false, role: { isTopOfHierarchy: true } },
@@ -69,7 +69,7 @@ export async function resolveScoringOwnershipsForPeriod(
    for (const id of ids) {
       const target = targetById.get(id);
       if (!target || !target.isActive || !target.roleId) {
-         results.set(id, unresolved("TARGET_NOT_ELIGIBLE", "The scored user is not an active user with a staff role."));
+         results.set(id, unresolved("TARGET_NOT_ELIGIBLE", "The scored user is not an active user with an employee role."));
          continue;
       }
       const context = contexts?.get(id);

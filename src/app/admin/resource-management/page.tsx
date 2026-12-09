@@ -1,3 +1,4 @@
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 import { userRef } from "@/lib/selects";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import Link from "next/link";
@@ -29,7 +30,7 @@ export default async function ResourceManagementHomePage() {
 
    const { metrics, futureConflicts, projectRisks } = forecast;
 
-   const people = await prisma.user.findMany({ where: { isActive: true, role: { isNot: null } }, select: userRef });
+   const people = await withAutomaticRelations(await prisma.user.findMany({ where: { isActive: true, role: { isNot: null } }, select: userRef }));
    const overlay = await getLeaveOverlay(people.map((person) => person.id));
    const nameOf = new Map(people.map((person) => [person.id, person.fullName]));
    const onLeave = people.filter((person) => overlay.get(person.id)?.status === "ON_LEAVE");

@@ -202,7 +202,7 @@ export default function DashboardClient({
           <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">
             <tr>
               <th className="px-5 py-3">Name</th>
-              <th className="px-5 py-3">Staff role</th>
+              <th className="px-5 py-3">Employee role</th>
               <th className="px-5 py-3">Department</th>
               <th className="px-5 py-3">Latest week</th>
               <th className="px-5 py-3">Status</th>

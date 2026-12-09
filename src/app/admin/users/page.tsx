@@ -1,3 +1,6 @@
+import { CAPABILITY_KEYS } from "@/lib/capabilities";
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
+import { sortStaffRoles } from "@/lib/staffRoleHierarchy";
 import Link from "next/link";
 import { getAllocationByUser } from "@/lib/resource/public";
 import { requireAnyCapability, hasCapability } from "@/lib/auth";
@@ -31,8 +34,8 @@ export default async function AdminUsersPage({
   ]);
   const { error, passwordReset, profileUpdated, notice } = await searchParams;
 
-  const [users, departments, roles, adminRoles, allocation, units] = await Promise.all([
-    prisma.user.findMany({
+  const [users, departments, roles, allocation, units] = await Promise.all([
+    withAutomaticRelations(prisma.user.findMany({
       select: {
         id: true,
         fullName: true,
@@ -53,17 +56,15 @@ export default async function AdminUsersPage({
         adminRoleId: true,
       },
       orderBy: [{ isActive: "desc" }, { fullName: "asc" }],
-    }),
-    prisma.department.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, unitId: true } }),
+    })),
+    prisma.department.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, kind: true, unitId: true } }),
     prisma.role.findMany({ orderBy: { name: "asc" } }),
-    prisma.adminRole.findMany({ select: { id: true, name: true } }),
     getAllocationByUser(CURRENT_ASSIGNMENT_STATUSES),
     getUnitOptions(),
   ]);
 
   const departmentsById = new Map(departments.map((d) => [d.id, d]));
   const rolesById = new Map(roles.map((r) => [r.id, r]));
-  const adminRolesById = new Map(adminRoles.map((a) => [a.id, a.name]));
   const usersById = new Map(users.map((u) => [u.id, u]));
   const { projectCountByUser, allocationByUser } = allocation;
   const unitsById = new Map(units.map((unit) => [unit.id, unit]));
@@ -86,7 +87,7 @@ export default async function AdminUsersPage({
       isTopOfHierarchy: role?.isTopOfHierarchy ?? false,
       jobTitle: u.jobTitle,
       employeeNo: u.employeeNo,
-      requiresProject: requiresProject(u.departmentId ? unitsById.get(departmentsById.get(u.departmentId)?.unitId ?? -1)?.name : null),
+      requiresProject: requiresProject(u.departmentId ? departmentsById.get(u.departmentId)?.name : null, u.departmentId ? departmentsById.get(u.departmentId)?.kind : null),
       departmentId: u.departmentId,
       discipline: u.discipline,
       departmentName: u.departmentId ? departmentsById.get(u.departmentId)?.name ?? null : null,
@@ -97,7 +98,7 @@ export default async function AdminUsersPage({
       reportsToId: u.reportsToId,
       reportsToName: u.reportsToId ? usersById.get(u.reportsToId)?.fullName ?? null : null,
       currentProjectCount: projectCountByUser.get(u.id) ?? 0,
-      adminRoleName: u.adminRoleId ? adminRolesById.get(u.adminRoleId) ?? null : null,
+      adminRoleName: role && CAPABILITY_KEYS.some(key => role[key]) ? role.name : null,
     };
   });
 
@@ -110,14 +111,14 @@ export default async function AdminUsersPage({
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <PageHeader title="People" subtitle="Everyone in XOne. Filter by unit and department, then click a person for their full page.">
+      <PageHeader title="Employee Management" subtitle="Find employees by department and open their profiles to manage employment details and access.">
         {capabilities.canManageUsers && (
           <>
             <Link href="/admin/users/import" className={buttonClass({ variant: "secondary" })}>
               Import CSV
             </Link>
             <Link href="/admin/users/new" className={buttonClass({})}>
-              Add user
+              Add employee
             </Link>
           </>
         )}
@@ -131,10 +132,9 @@ export default async function AdminUsersPage({
       <div className="mt-6">
         <UsersListClient
           users={userRows}
-          roles={roles}
+          roles={sortStaffRoles(roles)}
           departments={departments}
-          units={units}
-          capabilities={capabilities}
+            capabilities={capabilities}
           updateSuperAdminAccessAction={updateSuperAdminAccessAction}
           deactivateUserAction={deactivateUserAction}
           reactivateUserAction={reactivateUserAction}

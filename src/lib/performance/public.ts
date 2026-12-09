@@ -1,3 +1,5 @@
+import { SCORING_ENABLED } from "@/lib/features";
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 /**
  * Performance Public Service Contract
  * © 2026 XOne — Public API for the Performance domain.
@@ -59,10 +61,11 @@ export interface PerformanceHistoryEntry {
  * Used by: Resource 360, AI, Insights
  */
 export async function getPerformanceSummary(userId: number): Promise<PerformanceSummary | null> {
-   const user = await prisma.user.findUnique({
+   if (!SCORING_ENABLED) return null;
+   const user = await withAutomaticRelations(await prisma.user.findUnique({
       where: { id: userId },
       include: { role: true },
-   });
+   }));
    if (!user) return null;
 
    const performance = await getPersonalPerformance(userId);
@@ -91,19 +94,21 @@ export async function getPerformanceSummary(userId: number): Promise<Performance
 }
 
 export async function getAuthorizedPerformanceSummary(actor: UserWithRole, userId: number): Promise<PerformanceSummary | null> {
+   if (!SCORING_ENABLED) return null;
    if (!(await canViewPerformanceUser(actor, userId))) return null;
    return getPerformanceSummary(userId);
 }
 
 async function getPerformanceSummariesBatch(userIds: number[]): Promise<Map<number, PerformanceSummary>> {
+   if (!SCORING_ENABLED) return new Map();
    if (userIds.length === 0) return new Map();
    const policy = await getScoringPolicy();
    const historyLimit = Math.max(12, policy.dangerConsecutiveWeeks);
    const [users, recentScores] = await Promise.all([
-      prisma.user.findMany({
+      withAutomaticRelations(prisma.user.findMany({
          where: { id: { in: userIds }, isActive: true },
          select: { id: true, fullName: true, role: { select: { warningPolicyApplies: true } } },
-      }),
+      })),
       prisma.$queryRaw<{ targetUserId: number; isoWeek: string; averagePercent: number; periodStart: Date }[]>(Prisma.sql`
          SELECT targetUserId, isoWeek, averagePercent, periodStart FROM (
             SELECT ws.targetUserId, COALESCE(rp.label, ws.isoWeek) AS isoWeek, ws.averagePercent,
@@ -146,6 +151,7 @@ async function getPerformanceSummariesBatch(userIds: number[]): Promise<Map<numb
 
 /** Actor-scoped summaries; inaccessible users are never queried or returned. */
 export async function getAuthorizedPerformanceSummaries(actor: UserWithRole, requestedUserIds: number[]): Promise<Map<number, PerformanceSummary>> {
+   if (!SCORING_ENABLED) return new Map();
    const uniqueIds = [...new Set(requestedUserIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
    if (uniqueIds.length > 2_000) throw new Error("Performance batch exceeds 2,000 users.");
    const allowed = new Set(await getPerformanceScope(actor));
@@ -158,10 +164,11 @@ export async function getAuthorizedPerformanceSummaries(actor: UserWithRole, req
  * Used by: Insights, AI, Management dashboards
  */
 export async function getTeamPerformance(scopeUserIds: number[]): Promise<TeamPerformanceEntry[]> {
-   const users = await prisma.user.findMany({
+   if (!SCORING_ENABLED) return [];
+   const users = await withAutomaticRelations(await prisma.user.findMany({
       where: { id: { in: scopeUserIds }, isActive: true },
       include: { role: true, department: true },
-   });
+   }));
 
    const entries: TeamPerformanceEntry[] = [];
    for (const user of users) {
@@ -189,6 +196,7 @@ export async function getTeamPerformance(scopeUserIds: number[]): Promise<TeamPe
  * Used by: AI, Resource 360, Insights
  */
 export async function getPerformanceHistory(userId: number): Promise<PerformanceHistoryEntry[]> {
+   if (!SCORING_ENABLED) return [];
    const scores = await prisma.weeklyScore.findMany({
       where: { targetUserId: userId, status: "APPROVED" },
       orderBy: [{ reviewPeriod: { startDate: "desc" } }, { submittedAt: "desc" }],
@@ -204,6 +212,7 @@ export async function getPerformanceHistory(userId: number): Promise<Performance
 }
 
 export async function getAuthorizedPerformanceHistory(actor: UserWithRole, userId: number): Promise<PerformanceHistoryEntry[]> {
+   if (!SCORING_ENABLED) return [];
    if (!(await canViewPerformanceUser(actor, userId))) return [];
    return getPerformanceHistory(userId);
 }
@@ -213,6 +222,7 @@ export async function getAuthorizedPerformanceHistory(actor: UserWithRole, userI
  * Used by: Performance module (internal), AI
  */
 export async function getPendingPerformanceReviews(managerId: number): Promise<number> {
+   if (!SCORING_ENABLED) return 0;
    const pendingScores = await prisma.weeklyScore.count({
       where: { currentApproverId: managerId, status: "PENDING" },
    });
@@ -224,10 +234,11 @@ export async function getPendingPerformanceReviews(managerId: number): Promise<n
  * Used by: AI, Insights, Management dashboards
  */
 export async function getPerformanceWarnings(scopeUserIds: number[]): Promise<Map<number, WarningStatus | null>> {
-   const users = await prisma.user.findMany({
+   if (!SCORING_ENABLED) return new Map();
+   const users = await withAutomaticRelations(await prisma.user.findMany({
       where: { id: { in: scopeUserIds }, isActive: true },
       include: { role: true },
-   });
+   }));
 
    const result = new Map<number, WarningStatus | null>();
    for (const user of users) {

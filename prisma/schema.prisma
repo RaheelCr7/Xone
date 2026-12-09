@@ -135,6 +135,60 @@ enum SkillRequirementType {
 model Role {
   id   Int    @id @default(autoincrement())
   name String @unique
+  // Permissions are shared by everyone with this staff role, across departments.
+  canManageUsers Boolean @default(false)
+  canViewEmployeeProfiles Boolean @default(false)
+  canSuspendUsers Boolean @default(false)
+  canResetPasswords Boolean @default(false)
+  canManageAdminRoles Boolean @default(false)
+  canManageStaffRoles Boolean @default(false)
+  canViewDepartments Boolean @default(false)
+  canViewAllDepartments Boolean @default(false)
+  canManageDepartments Boolean @default(false)
+  canManageSettings Boolean @default(false)
+  canViewAuditLog Boolean @default(false)
+  canViewProjects Boolean @default(false)
+  canCreateProjects Boolean @default(false)
+  canEditProjects Boolean @default(false)
+  canManageProjectTeams Boolean @default(false)
+  canViewResources Boolean @default(false)
+  canViewAllResources Boolean @default(false)
+  canAssignResources Boolean @default(false)
+  canEditAssignment Boolean @default(false)
+  canScheduleRelease Boolean @default(false)
+  canViewBench Boolean @default(false)
+  canCreateRequest Boolean @default(false)
+  canViewAllRequests Boolean @default(false)
+  canManageRequests Boolean @default(false)
+  canProposeCandidates Boolean @default(false)
+  canManageSkills Boolean @default(false)
+  canManageResourceSkills Boolean @default(false)
+  canViewSkillsMatrix Boolean @default(false)
+  canViewForecast Boolean @default(false)
+  canViewCapacity Boolean @default(false)
+  canViewDemandAnalytics Boolean @default(false)
+  canViewUtilization Boolean @default(false)
+  canViewAllLeave Boolean @default(false)
+  canManageLeaveTypes Boolean @default(false)
+  canUseAI Boolean @default(false)
+  canUseAIResourceQuery Boolean @default(false)
+  canUseAIProjectQuery Boolean @default(false)
+  canUseAIDemandQuery Boolean @default(false)
+  canUseAIForecastQuery Boolean @default(false)
+  canViewPerformanceSummary Boolean @default(false)
+  canViewPerformanceDetail Boolean @default(false)
+  canViewPerformanceHistory Boolean @default(false)
+  canExportPerformance Boolean @default(false)
+  canManagePerformance Boolean @default(false)
+  canUseAIPerformanceQuery Boolean @default(false)
+  canWorkTickets Boolean @default(false)
+  canViewAllTickets Boolean @default(false)
+  canManageServiceDesk Boolean @default(false)
+  canManageWorkflows Boolean @default(false)
+  canViewDeskReports Boolean @default(false)
+
+  // Position in the department's staff-role hierarchy; 1 is the highest level.
+  hierarchyOrder Int?
 
   // No manager; not scored by anyone; sees the entire org (global scope)
   // on the Dashboard regardless of whether they have direct reports.
@@ -177,6 +231,9 @@ model AdminRole {
   canManageWorkflows Boolean @default(false)
   canViewDeskReports Boolean @default(false)
 
+  canViewDepartments Boolean @default(false)
+  canViewAllDepartments Boolean @default(false)
+  canViewEmployeeProfiles Boolean @default(false)
   id   Int    @id @default(autoincrement())
   name String @unique
 
@@ -826,6 +883,8 @@ model Notification {
 }
 
 model Project {
+   milestones ProjectMilestone[]
+   risks ProjectRisk[]
    id              Int     @id @default(autoincrement())
    projectCode     String  @unique
    name            String
@@ -873,6 +932,53 @@ model Project {
    @@index([hopUserId])
    @@index([unitId])
    @@index([status])
+}
+
+enum MilestoneStatus {
+   PLANNED
+   IN_PROGRESS
+   COMPLETED
+   CANCELLED
+}
+
+enum ProjectRiskStatus {
+   OPEN
+   MITIGATED
+   CLOSED
+}
+
+enum ProjectRiskSeverity {
+   LOW
+   MEDIUM
+   HIGH
+   CRITICAL
+}
+
+model ProjectMilestone {
+   id Int @id @default(autoincrement())
+   projectId Int
+   project Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+   title String @db.VarChar(200)
+   dueDate DateTime @db.Date
+   status MilestoneStatus @default(PLANNED)
+   createdByUserId Int
+   createdAt DateTime @default(now())
+   updatedAt DateTime @updatedAt
+   @@index([projectId, dueDate])
+}
+
+model ProjectRisk {
+   id Int @id @default(autoincrement())
+   projectId Int
+   project Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+   title String @db.VarChar(200)
+   severity ProjectRiskSeverity @default(MEDIUM)
+   status ProjectRiskStatus @default(OPEN)
+   mitigation String? @db.Text
+   createdByUserId Int
+   createdAt DateTime @default(now())
+   updatedAt DateTime @updatedAt
+   @@index([projectId, status])
 }
 
 // Per-user override that narrows an org-wide-default viewer (Management-tier capabilities like
@@ -939,6 +1045,8 @@ model ProjectTeam {
 
 model ProjectResourceAssignment {
    id Int @id @default(autoincrement())
+   // Capacity booking maintained by project leadership membership changes.
+   isLeadershipBooking Boolean @default(false)
 
    projectId     Int
    project       Project     @relation(fields: [projectId], references: [id], onDelete: Restrict)
@@ -959,6 +1067,7 @@ model ProjectResourceAssignment {
    successorAssignments    ProjectResourceAssignment[] @relation("AssignmentSuccession")
 
    projectRole          String?
+   // Legacy nominal value. Portal shares are derived from concurrent distinct projects.
    allocationPercentage Int      @default(0)
 
    startDate           DateTime  @default(now())

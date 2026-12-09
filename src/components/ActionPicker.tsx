@@ -5,7 +5,7 @@ import { useState } from "react";
 import Button from "@/components/ui/Button";
 import ConfirmSubmitButton from "@/components/ConfirmSubmitButton";
 import { AllocationBar, ProjectChips } from "@/components/AllocationBar";
-import { previewAllocation, quickPercents, type PreviewChange, type PreviewItem } from "@/lib/allocationPreview";
+import { previewEqualAllocation, type PreviewChange, type PreviewItem } from "@/lib/allocationPreview";
 
 type FormAction = (formData: FormData) => void | Promise<void>;
 
@@ -20,6 +20,7 @@ export interface PickerAssignment {
    moveMin: string;
    releaseMin: string;
    releaseDefault: string;
+   releaseMax?: string;
 }
 
 export interface PickerTarget {
@@ -68,20 +69,20 @@ function OptionCard({ selected, onSelect, colorId, title, detail }: { selected: 
 }
 
 /** One panel for everything: pick what to do, pick the project, and see the result before saving. */
-export default function ActionPicker({ userId, userName, returnTo, today, freeAllocation, assignments, targets, canAssign, actions, initialMode = null, initialProjectId = null }: Props) {
+export default function ActionPicker({ userId, userName, returnTo, today, assignments, targets, canAssign, actions, initialMode = null, initialProjectId = null }: Props) {
    const [chosenMode, setMode] = useState<Mode | null>(initialMode);
    const [pickedId, setPickedId] = useState<number | null>(null);
    const [pickedTarget, setPickedTarget] = useState<string | null>(() => {
       const first = initialProjectId ? targets.find((t) => t.projectId === initialProjectId) : undefined;
       return first ? targetKey(first) : null;
    });
-   const [percentRaw, setPercentRaw] = useState<number | null>(null);
+   const [, setPercentRaw] = useState<number | null>(null);
    const firstName = userName.split(" ")[0];
 
    const modes: { key: Mode; label: string }[] = [];
    if (canAssign && targets.length > 0) modes.push({ key: "assign", label: assignments.length === 0 ? "Assign" : "Add to a project" });
    if (assignments.some((a) => a.canMove)) modes.push({ key: "move", label: "Move" });
-   if (assignments.some((a) => a.canRelease)) modes.push({ key: "release", label: assignments.every((a) => a.releaseMode === "change" || !a.canRelease) ? "Change leave date" : "Release" });
+   if (assignments.some((a) => a.canRelease)) modes.push({ key: "release", label: assignments.every((a) => a.releaseMode === "change" || !a.canRelease) ? "Change removal date" : "Schedule removal" });
    if (modes.length === 0) return null;
    const mode = modes.some((m) => m.key === chosenMode) ? chosenMode : null;
 
@@ -91,15 +92,13 @@ export default function ActionPicker({ userId, userName, returnTo, today, freeAl
    const targetList = mode === "move" ? targets.filter((t) => t.projectId !== selected?.projectId) : targets;
    const target = targetList.find((t) => targetKey(t) === pickedTarget) ?? null;
 
-   const max = mode === "move" ? Math.max(5, selected?.allocationPercentage ?? 100) : 100;
-   const fallback = mode === "move" ? max : freeAllocation > 0 ? Math.min(100, freeAllocation) : 100;
-   const percent = Math.min(max, Math.max(5, percentRaw ?? fallback));
+   const percent = 100;
 
    let change: PreviewChange | null = null;
    if (mode === "assign" && target) change = { mode: "assign", projectId: target.projectId, name: target.projectName, percent };
    else if (mode === "move" && selected && target) change = { mode: "move", fromProjectId: selected.projectId, toProjectId: target.projectId, toName: target.projectName, percent };
    else if (mode === "release" && selected) change = { mode: "release", fromProjectId: selected.projectId };
-   const after = previewAllocation(current, change, firstName);
+   const after = previewEqualAllocation(current, change);
 
    const hidden = (a: PickerAssignment) => (
       <>
@@ -132,22 +131,8 @@ export default function ActionPicker({ userId, userName, returnTo, today, freeAl
       </div>
    );
 
-   const slider = (label: string, name: string) => (
-      <div>
-         <div className="flex items-center justify-between">
-            <label htmlFor="alloc-percent" className="text-xs font-medium text-slate-600">{label}</label>
-            <span className="text-sm font-semibold text-ink" data-testid="percent-out">{percent}%</span>
-         </div>
-         <input id="alloc-percent" type="range" min={5} max={max} step={5} value={percent} onChange={(event) => setPercentRaw(Number(event.target.value))} className="mt-1 w-full accent-primary" />
-         <input type="hidden" name={name} value={percent} />
-         <div className="mt-1 flex flex-wrap gap-1.5">
-            {quickPercents(max).map((value) => (
-               <button key={value} type="button" onClick={() => setPercentRaw(value)} className="rounded-full border border-slate-200 px-2.5 py-0.5 text-xs text-slate-600 hover:bg-slate-50">
-                  {value === max && mode === "move" ? `All (${value}%)` : `${value}%`}
-               </button>
-            ))}
-         </div>
-      </div>
+   const slider = (_label: string, name: string) => (
+      <div className="text-sm text-slate-500">Allocation is shared equally across assigned projects.<input type="hidden" name={name} value="100" /></div>
    );
 
    const preview = (
@@ -169,7 +154,7 @@ export default function ActionPicker({ userId, userName, returnTo, today, freeAl
 
    return (
       <div>
-         <div className="flex gap-1 border-b border-slate-200" role="tablist">
+         <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1" role="tablist">
             {modes.map((m) => (
                <button
                   key={m.key}
@@ -177,7 +162,7 @@ export default function ActionPicker({ userId, userName, returnTo, today, freeAl
                   role="tab"
                   aria-selected={mode === m.key}
                   onClick={() => choose(m.key)}
-                  className={`-mb-px border-b-2 px-4 py-2 text-sm transition ${mode === m.key ? "border-primary font-medium text-ink" : "border-transparent text-slate-500 hover:text-ink"}`}
+                  className={`rounded-lg px-4 py-2 text-sm transition focus-visible:outline-2 focus-visible:outline-primary ${mode === m.key ? "bg-surface font-semibold text-primary shadow-sm" : "text-slate-500 hover:bg-surface/60 hover:text-ink"}`}
                >
                   {m.label}
                </button>
@@ -197,7 +182,7 @@ export default function ActionPicker({ userId, userName, returnTo, today, freeAl
                </label>
                {preview}
                <div className="flex justify-end">
-                  <Button type="submit" disabled={!target}>{percent === selected.allocationPercentage ? `Move ${firstName}` : `Move ${percent}%`}</Button>
+                  <Button type="submit" disabled={!target}>{`Move ${firstName}`}</Button>
                </div>
             </form>
          )}
@@ -211,14 +196,14 @@ export default function ActionPicker({ userId, userName, returnTo, today, freeAl
                {hidden(selected)}
                {sourcePicker}
                <label className={fieldClass}>
-                  Leaves on
-                  <input type="date" name="plannedReleaseDate" required min={selected.releaseMin} defaultValue={selected.releaseDefault} className={`${inputClass} w-44`} />
+                  No longer assigned from
+                  <input type="date" name="plannedReleaseDate" required max={selected.releaseMax} min={selected.releaseMin} defaultValue={selected.releaseDefault} className={`${inputClass} w-44`} />
                </label>
                {selected.releaseMode === "schedule" && preview}
                <div className="flex justify-end">
                   {selected.releaseMode === "schedule" ? (
-                     <ConfirmSubmitButton variant="danger" confirmMessage={`Take ${userName} off ${selected.projectName}? They will be on the bench from that date.`}>
-                        Release from {selected.projectName}
+                     <ConfirmSubmitButton variant="danger" confirmMessage={`End ${userName}'s assignment on ${selected.projectName} from the chosen date? Other assignments remain unchanged.`}>
+                        Schedule removal from {selected.projectName}
                      </ConfirmSubmitButton>
                   ) : (
                      <Button type="submit">Save date</Button>
@@ -240,7 +225,7 @@ export default function ActionPicker({ userId, userName, returnTo, today, freeAl
                </label>
                {preview}
                <div className="flex justify-end">
-                  <Button type="submit" disabled={!target}>{`Assign ${percent}%`}</Button>
+                  <Button type="submit" disabled={!target}>{`Assign ${firstName}`}</Button>
                </div>
             </form>
          )}

@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import type { User } from "@/generated/prisma/client";
 import type { UserWithRole } from "@/lib/auth";
-import { isSuperAdmin } from "@/lib/auth";
+import { isSuperAdmin, hasCapability } from "@/lib/auth";
 
 /** A user row as the client returns it: the profile image blob is omitted globally (see src/lib/prisma.ts). */
 export type UserRow = Omit<User, "profileImage">;
@@ -64,7 +64,7 @@ export async function getAllDescendants(userId: number): Promise<UserRow[]> {
 /** Does this user get a team Dashboard (vs. only their own personal view)? */
 export async function hasTeamDashboard(user: UserWithRole): Promise<boolean> {
   if (isSuperAdmin(user) || user.role?.isTopOfHierarchy) return true;
-  return (user.adminRole?.canViewPerformanceDetail ?? false) || (user.adminRole?.canManagePerformance ?? false);
+  return hasCapability(user, "canViewPerformanceDetail") || hasCapability(user, "canManagePerformance");
 }
 
 /** Would deactivating this user orphan any active direct reports? */

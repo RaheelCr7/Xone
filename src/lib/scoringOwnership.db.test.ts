@@ -55,7 +55,7 @@ async function seedWorld(options: { second_hod?: boolean } = {}): Promise<World>
    const mgr = await user("mgr", rDm, hod);
    const emp = await user("emp", rDev, mgr);
 
-   const project = (code: string, tls: number[]) => createProject({ projectCode: code, name: code, developmentManagerUserId: dm, initialTeamLeadUserIds: tls, createdBy: hod });
+   const project = (code: string, tls: number[]) => createProject({ projectCode: code, name: code, developmentManagerUserId: dm, initialTeamLeadUserIds: tls, leadershipAllocationPercentages: { [dm]: 10, ...Object.fromEntries(tls.map(id => [id, 10])) }, createdBy: hod });
    const artea = (await project("Artea", [tlA, tlB])).id;
    const cfg = (await project("CFG", [tlB])).id;
    const cb = (await project("CBBank", [tlC])).id;
@@ -211,7 +211,7 @@ describe("F2 real MySQL: Bench, configuration failures and F1 contract", () => {
       await prisma.user.update({ where: { id: w.tlA }, data: { isActive: true } });
       void a;
       // A Team Lead who is also a resource on the project they lead would own their own score: fail closed.
-      await createAssignment({ projectId: w.artea, userId: w.tlA, teamLeadUserId: w.tlA, requireTeamLead: true, allocationPercentage: 100, startDate: day(-30), assignedByUserId: w.hod });
+      await createAssignment({ projectId: w.artea, userId: w.tlA, teamLeadUserId: w.tlA, requireTeamLead: true, allocationPercentage: 90, startDate: day(-30), assignedByUserId: w.hod });
       const self = await resolveScoringOwnership(w.tlA, w.periods[0]);
       expect(self).toMatchObject({ status: "UNRESOLVED", code: "SELF_SCORING" });
    });

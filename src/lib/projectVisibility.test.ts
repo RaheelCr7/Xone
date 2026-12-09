@@ -15,7 +15,7 @@ const project = {
    developmentManagerUserId: 30, developmentManager: { id: 30, fullName: "Dev Manager" },
    teams: [
       { id: 5, teamLeadUserId: 11, teamLead: { id: 11, fullName: "Saim Ahmed" } },
-      { id: 6, teamLeadUserId: 12, teamLead: { id: 12, fullName: "Rizwan" } },
+      { id: 6, teamLeadUserId: 12, teamLead: { id: 12, fullName: "Rizwan", role: { name: "Tech Lead" } } },
    ],
 };
 const row = (id: number, userId: number, name: string, leadId: number, teamId: number, lead: string, over: object = {}) => ({
@@ -40,27 +40,51 @@ const names = (view: NonNullable<Awaited<ReturnType<typeof getProjectViewForActo
 describe("F1 visibility by relationship", () => {
    beforeEach(() => { vi.clearAllMocks(); seed(); });
 
-   it("Employee sees only their own project row, with the Development Manager and their Team Lead, and no other lead or resource", async () => {
+   it("Employee sees the project roster while detailed assignment rows remain personal", async () => {
       const view = (await getProjectViewForActor(actor(1), 4))!;
       expect(view.scope).toEqual({ fullProject: false, teamScope: false, selfOnly: true });
       expect(names(view)).toEqual(["Muhammad Sami"]);
       expect(view.developmentManager?.fullName).toBe("Dev Manager");
       expect(view.assignments[0]).toMatchObject({ teamLeadName: "Saim Ahmed", allocationPercentage: 100 });
       expect(view.teamLeads).toEqual([]);
-      const serialized = JSON.stringify(view);
-      for (const hidden of ["Abdul Rafay", "Other Dev", "Rizwan"]) expect(serialized).not.toContain(hidden);
+      expect(view.people.map(person => person.fullName)).toEqual(expect.arrayContaining(["Abdul Rafay", "Other Dev", "Rizwan"]));
+      expect(view.people.find(person => person.fullName === "Rizwan")?.roleName).toBe("Tech Lead");
+      expect(view.people.every(person => person.allocationPercentage === null)).toBe(true);
    });
 
    it("an unrelated Employee gets nothing", async () => {
       expect(await getProjectViewForActor(actor(99), 4)).toBeNull();
    });
 
-   it("Team Lead sees the project leads and only the resources they own", async () => {
+   it("Team Lead sees every resource on their project, including other teams", async () => {
       const view = (await getProjectViewForActor(actor(11), 4))!;
-      expect(view.scope.teamScope).toBe(true);
-      expect(names(view).sort()).toEqual(["Muhammad Sami", "Other Dev"]);
+      expect(view.scope.fullProject).toBe(true);
+      expect(names(view).sort()).toEqual(["Abdul Rafay", "Muhammad Sami", "Other Dev"]);
       expect(view.teamLeads.map((lead) => lead.fullName)).toEqual(["Saim Ahmed", "Rizwan"]);
-      expect(JSON.stringify(view)).not.toContain("Abdul Rafay");
+      expect(view.people).toHaveLength(6);
+      expect(view.people.map(p => p.fullName)).toContain("Dev Manager");
+      expect(view.teamLeads.find(lead => lead.userId === 12)?.roleName).toBe("Tech Lead");
+      expect(view.people.find(person => person.userId === 12)?.roleName).toBe("Tech Lead");
+   });
+
+   it("includes named PM, delivery manager and project head in the unique roster", async () => {
+      vi.mocked(prisma.project.findUnique).mockResolvedValue({ ...project,
+         projectManagerUserId: 40, projectManager: { id: 40, fullName: "Project Manager" },
+         deliveryManagerUserId: 41, deliveryManager: { id: 41, fullName: "Delivery Manager" },
+         hopUserId: 42, hop: { id: 42, fullName: "Project Head" },
+      } as never);
+      const view = (await getProjectViewForActor(actor(11), 4))!;
+      expect(view.peopleCount).toBe(9);
+      expect(view.people).toContainEqual({ userId: 40, fullName: "Project Manager", roleName: "Role not set", roles: ["Project Manager"], allocationPercentage: null });
+      expect(view.people).toContainEqual({ userId: 41, fullName: "Delivery Manager", roleName: "Role not set", roles: ["Delivery Manager"], allocationPercentage: null });
+      expect(view.people).toContainEqual({ userId: 42, fullName: "Project Head", roleName: "Role not set", roles: ["Head of Program"], allocationPercentage: null });
+   });
+
+   it("shows someone who is both lead and resource once with both roles", async () => {
+      vi.mocked(prisma.project.findUnique).mockResolvedValue({ ...project, teams: [{ id: 5, teamLeadUserId: 1, teamLead: { id: 1, fullName: "Muhammad Sami" } }] } as never);
+      const view = (await getProjectViewForActor(actor(1), 4))!;
+      expect(view.people.filter(p => p.userId === 1)).toEqual([{ userId: 1, fullName: "Muhammad Sami", roleName: "Developer", roles: ["Team Lead", "Developer"], allocationPercentage: 100 }]);
+      expect(view.people).toHaveLength(4);
    });
 
    it("Development Manager sees the entire project", async () => {
@@ -68,6 +92,13 @@ describe("F1 visibility by relationship", () => {
       expect(view.scope.fullProject).toBe(true);
       expect(names(view).sort()).toEqual(["Abdul Rafay", "Muhammad Sami", "Other Dev"]);
       expect(view.teamLeads).toHaveLength(2);
+   });
+
+   it.each(["projectManagerUserId", "deliveryManagerUserId", "hopUserId"])("a named %s can open their project without an extra resource assignment", async (field) => {
+      vi.mocked(prisma.project.findUnique).mockResolvedValue({ ...project, [field]: 77 } as never);
+      const view = await getProjectViewForActor(actor(77), 4);
+      expect(view?.scope.fullProject).toBe(true);
+      expect(view?.peopleCount).toBe(7);
    });
 
    it("Management with organization-wide resource visibility sees the whole project without being on it", async () => {
@@ -103,6 +134,23 @@ describe("F1 visibility by relationship", () => {
 describe("F1 My project(s)", () => {
    beforeEach(() => vi.clearAllMocks());
 
+   it("excludes released and expired projects while keeping current and upcoming assignments", async () => {
+      const projectRef = { id: 4, projectCode: "ARTEA", name: "Artea", status: "ACTIVE", expectedEndDate: null, developmentManager: null };
+      const own = (id: number, over: object = {}) => ({ ...row(id, 1, "Person", 11, 5, "Lead"), projectId: id, project: { ...projectRef, id }, ...over });
+      vi.mocked(prisma.projectResourceAssignment.findMany).mockResolvedValue([
+         own(1, { status: "RELEASED", actualReleaseDate: day(-1) }),
+         own(2, { plannedReleaseDate: day(-1) }),
+         own(3),
+         own(4, { status: "PLANNED", startDate: day(10) }),
+         own(5, { project: { ...projectRef, id: 5, expectedEndDate: day(-2) } }),
+      ] as never);
+      vi.mocked(prisma.projectTeam.findMany).mockResolvedValue([]);
+      vi.mocked(prisma.project.findMany).mockResolvedValue([]);
+      const mine = await getMyProjects(actor(1));
+      expect(mine.map(p => p.projectId).sort()).toEqual([3, 4]);
+      expect(mine.flatMap(p => p.myAssignments).map(a => a.assignmentId).sort()).toEqual([3, 4]);
+   });
+
    it("lists each project once with the viewer's relationship(s) and own assignment details", async () => {
       const projectRef = { id: 4, projectCode: "ARTEA", name: "Artea", status: "ACTIVE", developmentManager: { fullName: "Dev Manager" } };
       vi.mocked(prisma.projectResourceAssignment.findMany).mockResolvedValue([{
@@ -114,6 +162,28 @@ describe("F1 My project(s)", () => {
       const mine = await getMyProjects(actor(1));
       expect(mine).toHaveLength(1);
       expect(mine[0]).toMatchObject({ name: "Artea", developmentManagerName: "Dev Manager", relations: ["RESOURCE", "TEAM_LEAD"] });
-      expect(mine[0].myAssignments[0]).toMatchObject({ allocationPercentage: 60, teamLeadName: "Saim Ahmed", status: "ACTIVE" });
+      expect(mine[0].myAssignments[0]).toMatchObject({ allocationPercentage: 100, teamLeadName: "Saim Ahmed", status: "ACTIVE" });
    });
+   it("shows project team leads for a Development Manager booking without mislabelling it as a resource", async () => {
+      const projectRef = { ...project, teams: project.teams };
+      vi.mocked(prisma.projectResourceAssignment.findMany).mockResolvedValue([{
+         id: 9, projectId: 4, project: projectRef, isLeadershipBooking: true, teamLead: null, projectTeam: null,
+         projectRole: "Development Manager", allocationPercentage: 100, startDate: day(-1), plannedReleaseDate: null, status: "ACTIVE",
+      }] as never);
+      vi.mocked(prisma.projectTeam.findMany).mockResolvedValue([] as never);
+      vi.mocked(prisma.project.findMany).mockResolvedValue([projectRef] as never);
+      const mine = await getMyProjects({ ...actor(30), role: { name: "Tech Lead" } } as UserWithRole);
+      expect(mine[0].employeeRole).toBe("Tech Lead");
+      expect(mine[0].teamLeadRoles).toContainEqual({ fullName: "Rizwan", roleName: "Tech Lead" });
+      expect(mine[0].teamLeadNames).toEqual(["Saim Ahmed", "Rizwan"]);
+      expect(mine[0].relations).toEqual(["DEVELOPMENT_MANAGER"]);
+      expect(mine[0].myAssignments[0].isLeadershipBooking).toBe(true);
+   });
+
+});
+
+it("does not grant the team roster to a released resource", async () => {
+ seed();
+ vi.mocked(prisma.projectResourceAssignment.findMany).mockResolvedValue([row(9, 99, "Former member", 11, 5, "Lead", {status:"RELEASED", actualReleaseDate:day(-1)})] as never);
+ expect(await getProjectViewForActor(actor(99),4)).toBeNull();
 });

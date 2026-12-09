@@ -21,7 +21,7 @@ export async function getLedOrAssignedProjectIds(userId: number, options: { incl
 
   const [led, assigned] = await Promise.all([
     prisma.project.findMany({ where: { OR: leadershipOr }, select: { id: true } }),
-    prisma.projectResourceAssignment.findMany({ where: { userId, status: { not: "CANCELLED" } }, select: { projectId: true } }),
+    prisma.projectResourceAssignment.findMany({ where: { userId, isLeadershipBooking: false, status: { not: "CANCELLED" } }, select: { projectId: true } }),
   ]);
   return [...new Set([...led.map((p) => p.id), ...assigned.map((a) => a.projectId)])];
 }
@@ -51,7 +51,7 @@ export interface UserProjectRelation {
 }
 
 /**
- * Every way this person relates to a project — for the admin User Management detail page.
+ * Every way this person relates to a project — for the admin Employee Management detail page.
  * Deliberately does NOT go through getResourceScope/canViewResourceUser: an admin managing a
  * person's account needs to see this regardless of whether they personally hold a resource-
  * viewing capability. Gate the *page*, not this query.

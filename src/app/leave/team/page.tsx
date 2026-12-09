@@ -1,3 +1,4 @@
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import Card from "@/components/ui/Card";
@@ -32,7 +33,7 @@ export default async function TeamLeavePage({ searchParams }: { searchParams: Pr
    const [types, departments, projects] = await Promise.all([
       prisma.leaveType.findMany({ orderBy: { displayOrder: "asc" }, select: { id: true, name: true } }),
       prisma.department.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
-      prisma.project.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+      withAutomaticRelations(prisma.project.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } })),
    ]);
    const approvedByUser = new Map<number, { name: string; records: LeaveRecord[] }>();
    for (const row of calendar?.rows ?? []) {

@@ -237,7 +237,7 @@ export default function AskXOne() {
             {messages.length === 0 && (
                <div className="flex h-full flex-col items-center justify-center text-center">
                   <p className="text-sm font-medium text-ink">Ask XOne anything</p>
-                  <p className="mt-1 text-xs text-slate-400">Resources, projects, demand, performance...</p>
+                  <p className="mt-1 text-xs text-slate-400">Resources, projects, departments and leave...</p>
                   <div className="mt-4 flex flex-wrap justify-center gap-2">
                      {SUGGESTED_QUESTIONS.map((q) => (
                         <button

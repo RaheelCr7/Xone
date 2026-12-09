@@ -1,4 +1,6 @@
 import { projectFill } from "@/lib/project/colors";
+import Link from "next/link";
+import ProjectMemberRemoval from "@/components/ProjectMemberRemoval";
 import { DAY_MS } from "@/lib/dates";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
@@ -29,12 +31,14 @@ interface Props {
    canMove: boolean;
    initialMode?: "move" | "assign" | null;
    initialProjectId?: number | null;
+   projectHrefBase?: string;
 }
 
 /** Where a person is now, plus one control to move, release or assign them. */
-export default function ResourceActions({ userId, userName, returnTo = `/resources/${userId}`, context, canAssign, canRelease, canMove, initialMode, initialProjectId }: Props) {
+export default function ResourceActions({ userId, userName, returnTo = `/resources/${userId}`, context, canAssign, canRelease, canMove, initialMode, initialProjectId, projectHrefBase = "/admin/projects" }: Props) {
    const today = dateOnly(new Date());
    const allocated = context.assignments.reduce((sum, a) => sum + a.allocationPercentage, 0);
+   const upcoming = context.upcomingAssignments ?? [];
    const moveCandidates = (projectId: number) => context.targets.some((t) => t.projectId !== projectId);
 
    const pickerAssignments: PickerAssignment[] = context.assignments.map((a) => {
@@ -49,7 +53,8 @@ export default function ResourceActions({ userId, userName, returnTo = `/resourc
          releaseMode: a.status === "ACTIVE" ? "schedule" : "change",
          moveMin: maxDate(earliest, today),
          releaseMin: earliest,
-         releaseDefault: a.plannedReleaseDate ? dateOnly(a.plannedReleaseDate) : maxDate(earliest, today),
+         releaseMax: a.projectEndDate ? dateOnly(a.projectEndDate) : undefined,
+         releaseDefault: a.plannedReleaseDate ? dateOnly(a.releaseDate ?? a.plannedReleaseDate) : maxDate(earliest, today),
       };
    });
 
@@ -64,13 +69,19 @@ export default function ResourceActions({ userId, userName, returnTo = `/resourc
    return (
       <Card className="mt-6">
          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-ink">Change allocation for {userName}</h2>
+            <h2 className="text-sm font-semibold text-ink">Manage projects for {userName}</h2>
             {context.assignments.length === 0 ? (
-               <Badge variant="neutral">On the bench</Badge>
+               <Badge variant="neutral">{upcoming.length ? "Available now · upcoming assignment" : "On the bench"}</Badge>
             ) : (
                <Badge variant={allocated > 100 ? "warning" : "success"}>{allocated}% allocated</Badge>
             )}
          </div>
+
+         {upcoming.length > 0 && <div className="mt-3 rounded-xl bg-sky-50 p-3 text-sm text-sky-800">
+            <p className="font-semibold">Upcoming assignments</p>
+            <ul className="mt-1 space-y-2">{upcoming.map((a) => <li key={a.id}><Link href={`${projectHrefBase}/${a.projectId}`} className="font-medium underline">{a.projectName}</Link> · {a.allocationPercentage}% · starts {niceDate(a.startDate)}{canRelease && <div className="mt-2"><ProjectMemberRemoval assignmentId={a.id} projectId={a.projectId} projectName={a.projectName} userName={userName} returnTo={returnTo} upcoming /></div>}</li>)}</ul>
+            {allocated === 0 && <p className="mt-2 text-xs">No allocation today. Already booked from {niceDate(upcoming[0].startDate)}; additional assignments may overlap this booking.</p>}
+         </div>}
 
          {context.assignments.length > 0 && (
             <ul className="mt-3 divide-y divide-slate-100 text-sm" data-testid="manage-assignments">
@@ -78,10 +89,11 @@ export default function ResourceActions({ userId, userName, returnTo = `/resourc
                   <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                      <span>
                         <span className="mr-2 inline-block h-2 w-2 rounded-full" style={{ background: projectFill(a.projectId) }} aria-hidden />
-                        <span className="font-medium text-ink">{a.projectName}</span>
+                        <Link href={`${projectHrefBase}/${a.projectId}`} className="font-medium text-primary underline">{a.projectName} →</Link>
                         <span className="text-slate-500"> &middot; {a.allocationPercentage}% &middot; Team Lead {a.teamLeadName ?? "—"}</span>
                      </span>
-                     <span className="flex flex-wrap items-center gap-2">
+                     <div className="flex flex-wrap items-center gap-2">
+                        {canRelease && !a.pendingSuccessor && <ProjectMemberRemoval assignmentId={a.id} projectId={a.projectId} projectName={a.projectName} userName={userName} returnTo={returnTo} scheduled={a.status === "RELEASE_SCHEDULED"} />}
                         {a.pendingSuccessor && (
                            <>
                               <Badge variant="neutral">Moving to {a.pendingSuccessor.projectName} on {niceDate(a.pendingSuccessor.startDate)}</Badge>
@@ -95,7 +107,7 @@ export default function ResourceActions({ userId, userName, returnTo = `/resourc
                         )}
                         {a.status === "RELEASE_SCHEDULED" && !a.pendingSuccessor && (
                            <>
-                              <Badge variant="warning">Leaving {a.plannedReleaseDate ? niceDate(a.plannedReleaseDate) : "soon"}</Badge>
+                              <Badge variant="warning">Leaving {a.plannedReleaseDate ? niceDate(a.releaseDate ?? a.plannedReleaseDate) : "soon"}</Badge>
                               {canRelease && (
                                  <form action={cancelReleaseAction}>
                                     {hidden(a.id, a.projectId)}
@@ -104,7 +116,7 @@ export default function ResourceActions({ userId, userName, returnTo = `/resourc
                               )}
                            </>
                         )}
-                     </span>
+                     </div>
                   </li>
                ))}
             </ul>

@@ -1,4 +1,6 @@
 import "server-only";
+import { canAssignStaffRole } from "@/lib/staffRoleAccess";
+import { CAPABILITY_KEYS } from "@/lib/capabilities";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth";
 import { writeOperationalAudit } from "@/lib/auditLog";
@@ -52,6 +54,11 @@ export async function importPeople(adminId: number, rows: ImportPeopleRow[], def
     const role = row.level ? roleByName.get(row.level.toLowerCase()) : defaults.roleId ? roleById.get(defaults.roleId) : undefined;
     if (!role) { problem(row.level ? `unknown level "${row.level}".` : "no level given and no default chosen."); continue; }
 
+    if (CAPABILITY_KEYS.some(key => role[key])) {
+      const actor = await prisma.user.findUnique({ where: { id: adminId }, include: { role: true } });
+      if (!actor || !canAssignStaffRole(actor, role)) { problem("permission to manage employee roles is required to assign this role."); continue; }
+    }
+
     let departmentId: number | null = role.departmentId;
     if (departmentId === null) {
       if (row.department) {
@@ -61,6 +68,9 @@ export async function importPeople(adminId: number, rows: ImportPeopleRow[], def
       } else departmentId = defaults.departmentId;
     }
 
+    if (!departmentId || !departments.some((department) => department.id === departmentId && department.active)) {
+      problem("an active department is required for every resource."); continue;
+    }
     let reportsToId: number | null = null;
     if (!role.isTopOfHierarchy) {
       const manager = row.reportsTo ? managers.get(row.reportsTo.toLowerCase()) : defaults.reportsToId ? managerById.get(defaults.reportsToId) : undefined;

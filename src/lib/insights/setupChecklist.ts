@@ -1,3 +1,4 @@
+import { SCORING_ENABLED } from "@/lib/features";
 /**
  * Admin setup checklist: turns the V1 reconciliation findings into an ordered "what to fix next" list.
  * Read-only; each step links to the page where it is fixed.
@@ -37,5 +38,5 @@ export async function getSetupChecklist(now: Date = new Date()): Promise<SetupSt
       runV1Reconciliation({ now }),
       prisma.holiday.count({ where: { date: { gte: new Date(Date.UTC(year, 0, 1)), lte: new Date(Date.UTC(year, 11, 31)) } } }),
    ]);
-   return buildSetupSteps(findings, { holidaysThisYear });
+   return buildSetupSteps(findings, { holidaysThisYear }).filter(step => SCORING_ENABLED || !["templates", "period", "capability"].includes(step.id));
 }

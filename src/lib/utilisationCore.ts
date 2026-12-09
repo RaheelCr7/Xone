@@ -9,6 +9,7 @@ export type ResourcePhase = "current" | "upcoming" | "previous";
 export interface UtilisationRow {
   userId: number;
   allocation: number;
+  allocationAt?: (day: Date) => number;
   start: Date;
   /** Actual release day. Only used once `released`; a still-assigned person counts up to today whatever the plan says. */
   end: Date | null;
@@ -65,7 +66,9 @@ export function resourceUtilisation(
         const day = addCalendarDays(start, n);
         if (!isWorkingDay(day, holidays, weekdays)) continue;
         const key = formatCalendarDay(day);
-        allocationOnDay.set(key, Math.max(allocationOnDay.get(key) ?? 0, row.allocation));
+        const allocation = row.allocationAt?.(new Date(day.getTime() + 86400000 - 1)) ?? row.allocation;
+        if (row.allocationAt && allocation <= 0) continue;
+        allocationOnDay.set(key, Math.max(allocationOnDay.get(key) ?? 0, allocation));
       }
     }
 

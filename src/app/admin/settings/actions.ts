@@ -1,4 +1,5 @@
 "use server";
+import { SCORING_ENABLED, isScoringEvent } from "@/lib/features";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -13,6 +14,7 @@ function fail(message: string): never {
 }
 
 export async function updateScoringPolicyAction(formData: FormData) {
+  if (!SCORING_ENABLED) fail("Scoring is currently hidden.");
   const actor = await requireCapability("canManageSettings");
 
   const dangerThresholdPercent = Number(formData.get("dangerThresholdPercent"));
@@ -60,7 +62,7 @@ export async function updateNotificationSettingsAction(formData: FormData) {
   const actor = await requireCapability("canManageSettings");
 
   await prisma.$transaction(async (tx) => {
-    await Promise.all(NOTIFICATION_EVENTS.map((event) => {
+    await Promise.all(NOTIFICATION_EVENTS.filter(event => SCORING_ENABLED || !isScoringEvent(event.key)).map((event) => {
       const enabled = formData.get(event.key) === "on";
       return tx.notificationSetting.upsert({
         where: { eventKey: event.key },

@@ -1,0 +1,1 @@
+ALTER TABLE `Role` ADD COLUMN `hierarchyOrder` INTEGER NULL;

@@ -1,3 +1,4 @@
+import { SCORING_ENABLED, isScoringPath } from "@/lib/features";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
@@ -5,6 +6,7 @@ import type { NextRequest } from "next/server";
 // Full verification (signature, expiry, active user) happens in requireUser()
 // on every page/action — this just avoids a flash of protected UI.
 export function proxy(request: NextRequest) {
+  if (!SCORING_ENABLED && isScoringPath(request.nextUrl.pathname)) return NextResponse.redirect(new URL("/home", request.url), 303);
   const hasSessionCookie = request.cookies.has("session");
 
   if (!hasSessionCookie) {
@@ -19,9 +21,10 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
+  // Public font files must load on the unauthenticated login page.
   // Excludes /api/** too — API routes (e.g. /api/cron/reminders) handle their
   // own auth and are hit by server-to-server callers with no session cookie
   // (Vercel Cron, external schedulers) — redirecting them to the /login page
   // would silently break them instead of ever reaching that auth check.
-  matcher: ["/((?!login|api|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!login|api|fonts/|_next/static|_next/image|favicon.ico).*)"],
 };

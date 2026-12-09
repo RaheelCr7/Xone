@@ -1,17 +1,15 @@
 import "server-only";
+import { detachProjectLeader } from "@/lib/project/leadershipRelease";
+import { projectReleaseBoundary } from "./releaseDates";
 import { prisma } from "@/lib/prisma";
 import { writeOperationalAudit } from "@/lib/auditLog";
 import { notify } from "@/lib/email";
 import type { ProjectResourceAssignment } from "@/generated/prisma/client";
-import { approvedAllocationMaximum } from "@/lib/allocationConfirmation";
-import { assessIntervalCapacity } from "@/lib/resourceAllocationMath";
+import { assessAutomaticIntervalCapacity as assessIntervalCapacity } from "@/lib/resourceAllocationMath";
 import { planRevision, RevisionPlanError } from "@/lib/resourceRevisionMath";
 import {
-   AllocationReconfirmationError,
    ResourceCommandError,
    assertProjectLeadershipReady,
-   reconfirmationResult,
-   requireApprovedCapacity,
    resolveProjectTeamLead,
    validateAssignmentCommand,
    type AssignmentConfirmationResult,
@@ -57,8 +55,11 @@ function iso(date: Date | null | undefined): string | null {
 
 async function reviseAssignment(command: RevisionCommand): Promise<RevisionResult> {
    const now = command.now ?? new Date();
-   const current = await prisma.projectResourceAssignment.findUnique({ where: { id: command.assignmentId } });
+   const current = await prisma.projectResourceAssignment.findUnique({ where: { id: command.assignmentId }, include: { project: { select: { expectedEndDate: true } } } });
    if (!current) throw new ResourceCommandError("Assignment not found.");
+   if (current.isLeadershipBooking && command.mode !== "MOVE") throw new ResourceCommandError("Change a project leader on the Leadership tab.");
+   const sourceEnd = projectReleaseBoundary(null, current.project?.expectedEndDate ?? null);
+   if (sourceEnd && command.effectiveDate > sourceEnd) throw new ResourceCommandError("The move date is after the source project ends. Choose an earlier date.");
 
    const pending = await prisma.projectResourceAssignment.count({ where: { predecessorAssignmentId: current.id, status: { not: "CANCELLED" } } });
    if (pending > 0) {
@@ -85,13 +86,13 @@ async function reviseAssignment(command: RevisionCommand): Promise<RevisionResul
    await assertProjectLeadershipReady(command.targetProjectId);
    const owner = await resolveProjectTeamLead(prisma, command.targetProjectId, { teamLeadUserId: command.targetTeamLeadUserId });
 
-   const allocationPercentage = command.allocationPercentage ?? current.allocationPercentage;
-   const projectRole = command.projectRole === undefined ? current.projectRole : command.projectRole;
+   const allocationPercentage = 100; // Move membership in full; sharing is automatic.
+   const projectRole = command.projectRole === undefined ? (current.isLeadershipBooking ? null : current.projectRole) : command.projectRole;
    const successorPlannedRelease = command.plannedReleaseDate !== undefined
       ? command.plannedReleaseDate
       : command.mode === "TEAM_LEAD_CHANGE" ? plan.previousPlannedRelease : null;
 
-   const remainderPercent = command.mode === "MOVE" ? Math.max(0, current.allocationPercentage - allocationPercentage) : 0;
+   const remainderPercent = 0;
    const keepsRemainder = remainderPercent > 0
       && (plan.previousPlannedRelease === null || plan.previousPlannedRelease.getTime() > plan.successorStart.getTime());
 
@@ -123,30 +124,16 @@ async function reviseAssignment(command: RevisionCommand): Promise<RevisionResul
       return assessIntervalCapacity(others, successorInterval);
    };
 
-   const input = JSON.stringify({
-      mode: command.mode, assignmentId: current.id, updatedAt: current.updatedAt.toISOString(),
-      targetProjectId: command.targetProjectId, teamLeadUserId: owner.teamLeadUserId,
-      projectRole, allocationPercentage, effectiveDate: iso(plan.successorStart),
-      plannedReleaseDate: iso(successorPlannedRelease), notes: command.notes ?? null, remainderPercent: keepsRemainder ? remainderPercent : 0,
-   });
-   const approvedMaximum = command.confirmed
-      ? approvedAllocationMaximum(command.confirmationToken, { kind: "MOVE", actorId: command.actorId, subjectId: current.id, input })
-      : null;
-
    const precheck = await capacityFor(prisma);
-   if (precheck.isOverallocated && (approvedMaximum === null || precheck.maximumResultingAllocation > approvedMaximum)) {
-      return reconfirmationResult("MOVE", command.actorId, current.id, input, precheck, Boolean(command.confirmed));
-   }
+   void precheck;
 
-   let outcome: { outgoing: ProjectResourceAssignment; successor: ProjectResourceAssignment; remainder: ProjectResourceAssignment | null; maximum: number };
-   try {
-      outcome = await prisma.$transaction(async (tx) => {
+   const outcome = await prisma.$transaction(async (tx) => {
          const latest = await tx.projectResourceAssignment.findUnique({ where: { id: current.id } });
          if (!latest || latest.status !== current.status || latest.updatedAt.getTime() !== current.updatedAt.getTime()) {
             throw new ResourceCommandError("Assignment changed while awaiting confirmation; review its current dates and try again.");
          }
          const capacity = await capacityFor(tx);
-         requireApprovedCapacity(capacity, approvedMaximum ?? undefined);
+         void capacity;
 
          const closed = await tx.projectResourceAssignment.updateMany({
             where: { id: current.id, status: current.status, updatedAt: current.updatedAt },
@@ -159,6 +146,10 @@ async function reviseAssignment(command: RevisionCommand): Promise<RevisionResul
          });
          if (closed.count !== 1) throw new ResourceCommandError("Assignment changed while scheduling the change; retry with its current state.");
 
+         if (current.isLeadershipBooking && plan.closeAt <= now) {
+            await detachProjectLeader(tx, current.projectId, current.userId, plan.closeAt, command.actorId);
+            await tx.projectResourceAssignment.update({ where: { id: current.id }, data: { status: "RELEASED", actualReleaseDate: plan.closeAt } });
+         }
          const successor = await tx.projectResourceAssignment.create({
             data: {
                projectId: command.targetProjectId,
@@ -214,27 +205,19 @@ async function reviseAssignment(command: RevisionCommand): Promise<RevisionResul
                overallocatedTo: capacity.isOverallocated ? capacity.maximumResultingAllocation : undefined,
             }),
          });
-         return { outgoing: { ...current, plannedReleaseDate: plan.closeAt, status: "RELEASE_SCHEDULED" }, successor, remainder, maximum: capacity.maximumResultingAllocation };
+         return { outgoing: { ...current, plannedReleaseDate: plan.closeAt, status: "RELEASE_SCHEDULED" as const }, successor, remainder, maximum: capacity.maximumResultingAllocation };
       }, { isolationLevel: "Serializable" });
-   } catch (error) {
-      if (error instanceof AllocationReconfirmationError) {
-         return reconfirmationResult("MOVE", command.actorId, current.id, input, error.capacity, true);
-      }
-      throw error;
-   }
-
-   const [resource, targetProject, newLead, oldProject] = await Promise.all([
+   const [resource, targetProject, newLead] = await Promise.all([
       prisma.user.findUnique({ where: { id: current.userId }, select: { email: true } }),
       prisma.project.findUnique({ where: { id: command.targetProjectId }, select: { name: true } }),
       prisma.user.findUnique({ where: { id: owner.teamLeadUserId as number }, select: { email: true, fullName: true } }),
-      outcome.remainder ? prisma.project.findUnique({ where: { id: current.projectId }, select: { name: true } }) : Promise.resolve(null),
    ]);
    const when = plan.successorStart.toISOString().slice(0, 10);
    if (command.mode === "MOVE") {
       await notify("RESOURCE_MOVED", {
          userId: current.userId, to: resource?.email,
          subject: `You are moving to ${targetProject?.name ?? "another project"}`,
-         text: `You are scheduled to move to ${targetProject?.name ?? "another project"} on ${when} at ${allocationPercentage}% allocation.${outcome.remainder ? ` You stay on ${oldProject?.name ?? "your current project"} at ${outcome.remainder.allocationPercentage}%.` : ""}`,
+         text: `You are scheduled to move to ${targetProject?.name ?? "another project"} on ${when} with allocation shared equally across your assigned projects.`,
          link: "/resources/my-projects",
          idempotencyKey: `resource-revision:${outcome.successor.id}:resource`,
       });
@@ -250,7 +233,7 @@ async function reviseAssignment(command: RevisionCommand): Promise<RevisionResul
    await notify(command.mode === "MOVE" ? "RESOURCE_MOVED" : "RESOURCE_TEAM_LEAD_CHANGED", {
       userId: owner.teamLeadUserId, to: newLead?.email,
       subject: "A resource joins your team",
-      text: `A resource will join your team on ${targetProject?.name ?? "the project"} from ${when} at ${allocationPercentage}% allocation.`,
+      text: `A resource will join your team on ${targetProject?.name ?? "the project"} from ${when} with allocation shared automatically across assigned projects.`,
       link: "/team/360",
       idempotencyKey: `resource-revision:${outcome.successor.id}:teamlead`,
    });
@@ -298,6 +281,8 @@ export async function cancelScheduledTransfer(assignmentId: number, actorId: num
          });
          if (cancelled.count !== 1) throw new ResourceCommandError("The scheduled change was modified; reload and try again.");
       }
+      const remaining = await tx.projectResourceAssignment.findMany({ where: { userId: outgoing.userId, id: { not: outgoing.id } } });
+      void remaining; // Restored membership automatically rebalances shares.
       const restored = await tx.projectResourceAssignment.update({
          where: { id: outgoing.id },
          data: {

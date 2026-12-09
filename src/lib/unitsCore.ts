@@ -13,6 +13,7 @@ export interface UnitAssignment {
 export interface UnitStats {
    unitId: number;
    people: number;
+   allocatedPeople: number;
    allocatedPercent: number;
    bench: number;
    departmentCount: number;
@@ -39,6 +40,7 @@ export function buildUnitStats({ unitIds, departmentUnit, projectUnit, people, a
    const assignedAnywhere = new Set(assignments.map((a) => a.userId));
    for (const unitId of unitIds) {
       const members = new Set<number>();
+      const allocatedMembers = new Set<number>();
       let allocated = 0;
       for (const person of people) {
          if (person.departmentId !== null && departmentUnit.get(person.departmentId) === unitId) members.add(person.id);
@@ -46,12 +48,14 @@ export function buildUnitStats({ unitIds, departmentUnit, projectUnit, people, a
       for (const assignment of assignments) {
          if (projectUnit.get(assignment.projectId) !== unitId) continue;
          members.add(assignment.userId);
+         if (assignment.allocation > 0) allocatedMembers.add(assignment.userId);
          allocated += assignment.allocation;
       }
       const home = people.filter((p) => p.departmentId !== null && departmentUnit.get(p.departmentId) === unitId);
       stats.set(unitId, {
          unitId,
          people: members.size,
+         allocatedPeople: allocatedMembers.size,
          allocatedPercent: members.size === 0 ? 0 : Math.round(allocated / members.size),
          bench: projectUnitIds && !projectUnitIds.has(unitId) ? 0 : home.filter((p) => !assignedAnywhere.has(p.id)).length,
          departmentCount: [...departmentUnit.values()].filter((u) => u === unitId).length,

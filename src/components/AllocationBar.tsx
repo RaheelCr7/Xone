@@ -1,4 +1,5 @@
 import { projectFill } from "@/lib/project/colors";
+import Link from "next/link";
 import type { PreviewItem } from "@/lib/allocationPreview";
 
 /** One bar split by project; scales down past 100% so it never overflows. */
@@ -14,14 +15,14 @@ export function AllocationBar({ items, label }: { items: PreviewItem[]; label?: 
    );
 }
 
-export function ProjectChips({ items }: { items: PreviewItem[] }) {
+export function ProjectChips({ items, hrefBase }: { items: PreviewItem[]; hrefBase?: string }) {
    if (items.length === 0) return <span className="text-xs text-slate-400">Not on any project</span>;
    return (
       <>
          {items.map((item) => (
             <span key={item.projectId} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-2.5 py-0.5 text-xs text-ink">
                <span className="h-2 w-2 rounded-full" style={{ background: projectFill(item.projectId) }} aria-hidden />
-               {item.name} {item.percent}%
+               {hrefBase ? <Link href={`${hrefBase}/${item.projectId}`} className="font-medium no-underline hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">{item.name} {item.percent}% →</Link> : <>{item.name} {item.percent}%</>}
             </span>
          ))}
       </>

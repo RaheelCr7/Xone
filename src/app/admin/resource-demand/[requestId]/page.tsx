@@ -251,23 +251,6 @@ export default async function RequestDetailPage({
          {canProposeToRequest(user, request) && (
             <div className="mt-6">
                <h2 className="text-lg font-semibold text-ink">Candidate Matching</h2>
-               {sp.confirmPropose && (
-                  <Card className="mt-3">
-                     <div className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                        <strong>Warning:</strong> This would result in overallocation for user {sp.userId}.
-                        <form action={proposeCandidateAction} className="mt-2">
-                           <input type="hidden" name="resourceRequestId" value={reqId} />
-                           <input type="hidden" name="userId" value={sp.userId} />
-                           <input type="hidden" name="proposedAllocationPercentage" value={sp.allocation} />
-                           <input type="hidden" name="proposedStartDate" value={request.requiredFromDate.toISOString().slice(0, 10)} />
-                           <input type="hidden" name="proposedEndDate" value={request.requiredUntilDate.toISOString().slice(0, 10)} />
-                           <input type="hidden" name="confirmed" value="true" />
-                           <Button type="submit" variant="secondary">Confirm over-allocation</Button>
-                        </form>
-                     </div>
-                  </Card>
-               )}
-
                 <Card className="mt-3 overflow-x-auto p-0">
                    <table className="w-full text-left text-sm">
                       <thead className="border-b border-slate-100 text-xs uppercase text-slate-400">

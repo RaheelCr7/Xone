@@ -1,4 +1,5 @@
 "use server";
+import { changeFutureAssignmentStart } from "@/lib/resource/resourceStartDates";
 import { getAssignmentOwnership } from "@/lib/resourceAssignments";
 
 import { findApprovedLeaveOverlap } from "@/lib/leave/availability";
@@ -14,7 +15,7 @@ import {
    updateAssignmentWithConfirmation,
 } from "@/lib/resourceAssignments";
 import { cancelScheduledTransfer, changeAssignmentTeamLead, moveResource, type RevisionResult } from "@/lib/resourceTransfers";
-import { scheduleRelease, cancelScheduledRelease, changeReleaseDate } from "@/lib/resourceReleases";
+import { processDueReleases, removeProjectMember, scheduleRelease, cancelScheduledRelease, changeReleaseDate } from "@/lib/resourceReleases";
 
 function fail(message: string, path: string): never {
    redirect(`${path}?error=${encodeURIComponent(message)}`);
@@ -23,6 +24,14 @@ function fail(message: string, path: string): never {
 /** Where to land after an action: the person's resource page when the form came from there, else the project page. */
 function backPath(formData: FormData, projectId: number): string {
    return safeResourceReturnTo(formData.get("returnTo"), `/admin/projects/${projectId}`);
+}
+
+/** Leadership controls change named project ownership as well as capacity. */
+async function authorizeLeadershipChange(assignmentId: number, projectId: number, actor: Awaited<ReturnType<typeof requireUser>>, back: string) {
+   if (!Number.isSafeInteger(assignmentId) || assignmentId <= 0 || !Number.isSafeInteger(projectId) || projectId <= 0) fail("Choose a valid assignment.", back);
+   const ownership = await getAssignmentOwnership(assignmentId);
+   if (!ownership || ownership.projectId !== projectId) fail("Assignment not found in this project.", back);
+   if (ownership.isLeadershipBooking && (!hasCapability(actor, "canEditProjects") || !hasCapability(actor, "canManageProjectTeams"))) fail("Editing project leadership requires project and team management permissions.", back);
 }
 
 /** Rule violations become a friendly redirect; anything unexpected still surfaces. */
@@ -148,6 +157,33 @@ export async function editAssignmentAction(formData: FormData) {
    redirect(`/admin/projects/${projectId}?updated=1`);
 }
 
+export async function changeStartDateAction(formData: FormData) {
+   const actor = await requireCapability("canEditAssignment");
+   const assignmentId = Number(formData.get("assignmentId"));
+   const projectId = Number(formData.get("projectId"));
+   const back = backPath(formData, projectId);
+   await authorizeLeadershipChange(assignmentId, projectId, actor, back);
+   const startDate = new Date(String(formData.get("startDate") ?? ""));
+   const changed = await runOrFail(back, () => changeFutureAssignmentStart(assignmentId, startDate, actor.id));
+   for (const path of [`/admin/projects/${projectId}`, `/admin/users/${changed.userId}`, `/resources/${changed.userId}`, "/resources", "/resources/timeline", "/resources/my-projects", "/home"]) revalidatePath(path);
+   redirect(`${back}?updated=1`);
+}
+
+export async function removeProjectMemberAction(formData: FormData) {
+   const actor = await requireUser();
+   const assignmentId = Number(formData.get("assignmentId"));
+   const projectId = Number(formData.get("projectId"));
+   const back = backPath(formData, projectId);
+   await authorizeLeadershipChange(assignmentId, projectId, actor, back);
+   if (!Number.isSafeInteger(assignmentId) || assignmentId <= 0 || !Number.isSafeInteger(projectId) || projectId <= 0) fail("Choose a valid assignment.", back);
+   const ownership = await getAssignmentOwnership(assignmentId);
+   if (!ownership || ownership.projectId !== projectId) fail("Assignment does not belong to this project.", back);
+   if (!hasCapability(actor, "canScheduleRelease") && !hasCapability(actor, "canManageProjectTeams") && ownership.teamLeadUserId !== actor.id) fail("You cannot remove this person from the project.", back);
+   const removed = await runOrFail(back, () => removeProjectMember(assignmentId, actor.id));
+   for (const path of [`/admin/projects/${projectId}`, `/admin/users/${removed.userId}`, `/resources/${removed.userId}`, "/resources", "/resources/pmo", "/resources/timeline"]) revalidatePath(path);
+   redirect(`${back}?removed=1`);
+}
+
 export async function scheduleReleaseAction(formData: FormData) {
    const user = await requireUser();
    const canSchedule = hasCapability(user, "canScheduleRelease");
@@ -156,6 +192,7 @@ export async function scheduleReleaseAction(formData: FormData) {
    const assignmentId = Number(formData.get("assignmentId"));
    const projectId = Number(formData.get("projectId"));
    const back = backPath(formData, projectId);
+   await authorizeLeadershipChange(assignmentId, projectId, user, back);
    const plannedReleaseDate = new Date(String(formData.get("plannedReleaseDate")));
    const releaseReason = String(formData.get("releaseReason") ?? "").trim() || null;
 
@@ -171,6 +208,7 @@ export async function scheduleReleaseAction(formData: FormData) {
    }));
 
    revalidatePath(`/admin/projects/${projectId}`);
+   await processDueReleases([assignmentId]);
    revalidatePath(`/resources/${released.userId}`);
    revalidatePath("/resources");
    redirect(`${back}?releaseScheduled=1`);
@@ -183,6 +221,7 @@ export async function cancelReleaseAction(formData: FormData) {
    const assignmentId = Number(formData.get("assignmentId"));
    const projectId = Number(formData.get("projectId"));
    const back = backPath(formData, projectId);
+   await authorizeLeadershipChange(assignmentId, projectId, user, back);
 
    if (!canSchedule) {
       const ownership = await getAssignmentOwnership(assignmentId);
@@ -204,6 +243,7 @@ export async function changeReleaseAction(formData: FormData) {
    const assignmentId = Number(formData.get("assignmentId"));
    const projectId = Number(formData.get("projectId"));
    const back = backPath(formData, projectId);
+   await authorizeLeadershipChange(assignmentId, projectId, user, back);
    const plannedReleaseDate = new Date(String(formData.get("plannedReleaseDate")));
    const releaseReason = String(formData.get("releaseReason") ?? "").trim() || null;
 
@@ -219,6 +259,7 @@ export async function changeReleaseAction(formData: FormData) {
    }));
 
    revalidatePath(`/admin/projects/${projectId}`);
+   await processDueReleases([assignmentId]);
    revalidatePath(`/resources/${changed.userId}`);
    revalidatePath("/resources");
    redirect(`${back}?releaseChanged=1`);
@@ -255,6 +296,7 @@ export async function moveResourceAction(formData: FormData) {
       fail("Moving a resource needs both assign and release permissions.", back);
    }
    const assignmentId = Number(formData.get("assignmentId"));
+   await authorizeLeadershipChange(assignmentId, projectId, actor, back);
    const effectiveDate = dateField(formData, "effectiveDate");
    const [targetProjectRaw, targetLeadRaw] = String(formData.get("target") ?? "").split(":");
    const targetProjectId = Number(targetProjectRaw);
@@ -339,6 +381,7 @@ export async function cancelTransferAction(formData: FormData) {
    const projectId = Number(formData.get("projectId"));
    const back = backPath(formData, projectId);
    const assignmentId = Number(formData.get("assignmentId"));
+   await authorizeLeadershipChange(assignmentId, projectId, actor, back);
    const source = await getAssignmentOwnership(assignmentId);
    if (!source || source.projectId !== projectId) fail("Assignment not found in this project.", back);
    await runOrFail(back, () => cancelScheduledTransfer(assignmentId, actor.id));

@@ -1,4 +1,5 @@
 "use client";
+import { SCORING_ENABLED, isScoringEvent } from "@/lib/features";
 
 import { useState } from "react";
 import Button from "@/components/ui/Button";
@@ -43,18 +44,18 @@ export default function AdminSettingsManager({
 }: Props) {
    return (
       <div>
-         <PolicyCard
+         {SCORING_ENABLED && <PolicyCard
             key={`${policy.dangerThresholdPercent}-${policy.dangerConsecutiveWeeks}-${policy.defaultReviewFrequency}`}
             policy={policy}
             action={policyAction}
-         />
+         />}
          <NotificationsCard
             key={[...enabledEvents].sort().join(",")}
             enabledEvents={enabledEvents}
             smtpConfigured={smtpConfigured}
             action={notificationsAction}
          />
-         <RemindersCard action={remindersAction} />
+         {SCORING_ENABLED && <RemindersCard action={remindersAction} />}
       </div>
    );
 }
@@ -165,7 +166,7 @@ function PolicyCard({ policy, action }: { policy: PolicyValues; action: Action }
          </div>
 
          <p className="mt-3 text-xs text-slate-500">
-            Only applies to staff roles that have the warning policy turned on. The cadence pre-fills the type when a new review
+            Only applies to employee roles that have the warning policy turned on. The cadence pre-fills the type when a new review
             period is created on KPIs &amp; Reviews, and can still be changed per period.
          </p>
 
@@ -225,7 +226,7 @@ function NotificationsCard({
       });
    }
 
-   const visibleGroups = NOTIFICATION_GROUPS.map((group) => ({
+   const visibleGroups = NOTIFICATION_GROUPS.filter(group => SCORING_ENABLED || !["scores", "reminders"].includes(group.key)).map((group) => ({
       group,
       events: group.eventKeys
          .map((k) => NOTIFICATION_EVENT_INFO[k])
@@ -260,7 +261,7 @@ function NotificationsCard({
                className="min-w-[12rem] flex-1 rounded-xl border border-slate-200 bg-transparent px-3 py-2 text-sm"
             />
             <span data-testid="notifications-total" className="text-xs text-slate-500">
-               {draft.size} of {NOTIFICATION_EVENTS.length} on
+               {NOTIFICATION_EVENTS.filter(event => (SCORING_ENABLED || !isScoringEvent(event.key)) && draft.has(event.key)).length} of {NOTIFICATION_EVENTS.filter(event => SCORING_ENABLED || !isScoringEvent(event.key)).length} on
             </span>
          </div>
 

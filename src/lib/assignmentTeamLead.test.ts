@@ -89,15 +89,13 @@ describe("F1 assignments carry a valid project Team Lead", () => {
       expect(notify).toHaveBeenCalledWith("RESOURCE_FUTURE_ASSIGNMENT_SCHEDULED", expect.objectContaining({ userId: 2 }));
    });
 
-   it("allows a shared resource up to 100% without confirmation and demands it above 100%", async () => {
+   it("accepts shared resources using automatic allocation", async () => {
       const artea = { id: 8, userId: 2, allocationPercentage: 60, startDate: d("2026-08-01"), plannedReleaseDate: null, actualReleaseDate: null, status: "ACTIVE" };
       const tx = setup({ existing: [artea] });
       await expect(createAssignmentWithConfirmation({ ...base, allocationPercentage: 40, teamLeadUserId: 7, requireTeamLead: true, confirmed: false })).resolves.toMatchObject({ requiresConfirmation: false });
       expect(tx.projectResourceAssignment.create).toHaveBeenCalledTimes(1);
-      const overloaded = await createAssignmentWithConfirmation({ ...base, allocationPercentage: 50, teamLeadUserId: 7, requireTeamLead: true, confirmed: false });
-      expect(overloaded).toMatchObject({ requiresConfirmation: true, overallocation: { wouldBeTotal: 110 } });
-      expect(overloaded.confirmationToken).toBeTruthy();
-      expect(tx.projectResourceAssignment.create).toHaveBeenCalledTimes(1);
+      await expect(createAssignmentWithConfirmation({ ...base, allocationPercentage: 50, teamLeadUserId: 7, requireTeamLead: true, confirmed: true })).resolves.toMatchObject({ requiresConfirmation: false });
+      expect(tx.projectResourceAssignment.create).toHaveBeenCalledTimes(2);
    });
 
    it("does not let an edit overwrite an owned team (history must survive); a legacy null team may be set once", async () => {

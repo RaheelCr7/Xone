@@ -1,10 +1,13 @@
 "use server";
 
+import { CAPABILITY_KEYS, APP_ADMIN_CAPABILITIES, type AdminCapability } from "@/lib/capabilities";
+import { SCORING_ENABLED, isScoringCapability } from "@/lib/features";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireCapability } from "@/lib/auth";
 import { writeOperationalAudit } from "@/lib/auditLog";
+import { parseHierarchyOrder } from "@/lib/staffRoleHierarchy";
 import { activateKpiTemplate, createKpiTemplateDraft, createReviewPeriod, retireKpiTemplate, ReviewWorkflowError, transitionReviewPeriod } from "@/lib/scoring";
 
 function fail(message: string, path = "/admin/roles"): never {
@@ -28,21 +31,46 @@ function flags(formData: FormData) {
     isTopOfHierarchy: formData.get("isTopOfHierarchy") === "on",
     warningPolicyApplies: formData.get("warningPolicyApplies") === "on",
     notificationsEnabled: formData.get("notificationsEnabled") === "on",
-    departmentId: Number(formData.get("departmentId")) || null,
+    departmentId: null,
   };
+}
+
+function permissions(formData: FormData) {
+  if (formData.get("permissionsIncluded") !== "on") return {};
+  const data = Object.fromEntries(CAPABILITY_KEYS.filter(key => key !== "canManageAdminRoles" && (SCORING_ENABLED || !isScoringCapability(key))).map(key => [key, formData.get(key) === "on"])) as Partial<Record<AdminCapability, boolean>>;
+  if (formData.has("resourceVisibility")) {
+    const visibility = String(formData.get("resourceVisibility"));
+    if (!["self", "projects", "all"].includes(visibility)) fail("Choose a valid resource visibility setting.");
+    data.canViewResources = visibility !== "self";
+    data.canViewAllResources = visibility === "all";
+  }
+  if (formData.has("departmentVisibility")) {
+    const visibility = String(formData.get("departmentVisibility"));
+    if (!["none", "own", "all"].includes(visibility)) fail("Choose a valid department visibility setting.");
+    data.canViewDepartments = visibility !== "none";
+    data.canViewAllDepartments = visibility === "all";
+  }
+  data.canManageAdminRoles = data.canManageStaffRoles;
+  return data;
+}
+
+function hierarchyOrder(formData: FormData, back: string) {
+  try { return parseHierarchyOrder(formData.get("hierarchyOrder")); }
+  catch (error) { return fail(error instanceof Error ? error.message : "Invalid hierarchy position.", back); }
 }
 
 export async function createRoleAction(formData: FormData) {
   const actor = await requireCapability("canManageStaffRoles");
   const name = String(formData.get("name") ?? "").trim();
   if (!name) fail("Role name is required.", "/admin/roles?new=1");
+  const position = hierarchyOrder(formData, "/admin/roles?new=1");
 
   let createdId = 0;
   try {
     await prisma.$transaction(async (tx) => {
-      const role = await tx.role.create({ data: { name, ...flags(formData) } });
+      const role = await tx.role.create({ data: { name, ...flags(formData), ...permissions(formData), hierarchyOrder: position } });
       createdId = role.id;
-      await writeOperationalAudit(tx, { category: "ADMIN", actorId: actor.id, action: "STAFF_ROLE_CREATED", details: `Created staff role #${role.id} "${name}".` });
+      await writeOperationalAudit(tx, { category: "ADMIN", actorId: actor.id, action: "STAFF_ROLE_CREATED", details: `Created employee role #${role.id} "${name}".` });
     });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
@@ -51,7 +79,7 @@ export async function createRoleAction(formData: FormData) {
     throw error;
   }
 
-  revalidatePath("/admin/roles");
+  revalidatePath("/", "layout");
   redirect(`/admin/roles?role=${createdId}`);
 }
 
@@ -61,14 +89,14 @@ export async function updateRoleAction(formData: FormData) {
   const back = `/admin/roles?role=${roleId}`;
   const name = String(formData.get("name") ?? "").trim();
   if (!name) fail("Role name is required.", back);
+  const position = formData.has("hierarchyOrder") ? hierarchyOrder(formData, back) : undefined;
 
   try {
     await prisma.$transaction(async (tx) => {
-      const data = { name, ...flags(formData) };
-      await tx.role.update({ where: { id: roleId }, data });
-      // People in the role sit under the role's department.
-      if (data.departmentId) await tx.user.updateMany({ where: { roleId }, data: { departmentId: data.departmentId } });
-      await writeOperationalAudit(tx, { category: "ADMIN", actorId: actor.id, action: "STAFF_ROLE_UPDATED", details: `Updated staff role #${roleId} "${name}".` });
+      const data = { name, ...flags(formData), ...permissions(formData), ...(position !== undefined ? { hierarchyOrder: position } : {}) };
+      const role = await tx.role.update({ where: { id: roleId }, data });
+      await tx.user.updateMany({ where: { roleId, isSuperAdmin: false }, data: { isAdmin: APP_ADMIN_CAPABILITIES.some(key => role[key]), adminRoleId: null } });
+      await writeOperationalAudit(tx, { category: "ADMIN", actorId: actor.id, action: "STAFF_ROLE_UPDATED", details: `Updated employee role #${roleId} "${name}".` });
     });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
@@ -77,7 +105,25 @@ export async function updateRoleAction(formData: FormData) {
     throw error;
   }
 
-  revalidatePath("/admin/roles");
+  revalidatePath("/", "layout");
+  redirect(`${back}&saved=1`);
+}
+
+export async function assignStaffRoleAction(formData: FormData) {
+  const actor = await requireCapability("canManageStaffRoles");
+  const roleId = Number(formData.get("roleId"));
+  const back = `/admin/roles?role=${roleId}`;
+  const userIds = [...new Set(formData.getAll("userIds").map(Number))];
+  if (!userIds.length || userIds.some(id => !Number.isSafeInteger(id) || id <= 0)) fail("Select employees to assign.", back);
+  await prisma.$transaction(async tx => {
+    const role = await tx.role.findUnique({ where: { id: roleId } });
+    if (!role) fail("Employee role not found.", back);
+    const people = await tx.user.findMany({ where: { id: { in: userIds }, isActive: true, isSuspended: false, isSuperAdmin: false }, select: { id: true, roleId: true } });
+    if (people.length !== userIds.length) fail("Select active employees; Super Admin accounts cannot be reassigned here.", back);
+    await tx.user.updateMany({ where: { id: { in: userIds } }, data: { roleId, adminRoleId: null, isAdmin: APP_ADMIN_CAPABILITIES.some(key => role[key]), ...(role.isTopOfHierarchy ? { reportsToId: null } : {}) } });
+    for (const person of people) await writeOperationalAudit(tx, { category: "ADMIN", actorId: actor.id, action: "USER_UPDATED", targetUserId: person.id, details: `Employee role changed from #${person.roleId ?? "none"} to "${role.name}"; permissions inherited from employee role.` });
+  }, { isolationLevel: "Serializable" });
+  revalidatePath("/", "layout");
   redirect(`${back}&saved=1`);
 }
 
@@ -86,25 +132,27 @@ export async function deleteRoleAction(formData: FormData) {
   const roleId = Number(formData.get("roleId"));
   const back = `/admin/roles?role=${roleId}`;
 
-  const usersWithRole = await prisma.user.count({ where: { roleId } });
-  if (usersWithRole > 0) {
-    fail("Reassign users off this role before deleting it.", back);
-  }
-  const [templates, historicalReviews, requests] = await Promise.all([
-    prisma.kpiTemplate.count({ where: { roleId } }),
-    prisma.weeklyScore.count({ where: { staffRoleIdAtTime: roleId } }),
-    prisma.resourceRequest.count({ where: { requiredStaffRoleId: roleId } }),
-  ]);
-  if (templates > 0 || historicalReviews > 0 || requests > 0) {
-    fail("This role has template, review, or request history and cannot be deleted.", back);
-  }
-
-  await prisma.$transaction(async (tx) => {
+  await prisma.$transaction(async tx => {
+    const target = await tx.role.findUnique({ where: { id: roleId } });
+    if (!target) fail("Employee role not found.", back);
+    const [templates, historicalReviews, requests] = await Promise.all([
+      tx.kpiTemplate.count({ where: { roleId } }), tx.weeklyScore.count({ where: { staffRoleIdAtTime: roleId } }), tx.resourceRequest.count({ where: { requiredStaffRoleId: roleId } }),
+    ]);
+    if (templates || historicalReviews || requests) fail("This role has template, review, or request history and cannot be deleted.", back);
+    const count = await tx.user.count({ where: { roleId } });
+    if (count) {
+      const replacementId = Number(formData.get("replacementRoleId"));
+      if (!Number.isSafeInteger(replacementId) || replacementId <= 0 || replacementId === roleId) fail("Choose a different existing employee role for employees before deleting.", back);
+      const replacement = await tx.role.findUnique({ where: { id: replacementId } });
+      if (!replacement) fail("Replacement employee role not found.", back);
+      await tx.user.updateMany({ where: { roleId, isSuperAdmin: false }, data: { roleId: replacement.id, adminRoleId: null, isAdmin: APP_ADMIN_CAPABILITIES.some(key => replacement[key]), ...(replacement.isTopOfHierarchy ? { reportsToId: null } : {}) } });
+      if (await tx.user.count({ where: { roleId } })) fail("A protected account still uses this role.", back);
+    }
     await tx.role.delete({ where: { id: roleId } });
-    await writeOperationalAudit(tx, { category: "ADMIN", actorId: actor.id, action: "STAFF_ROLE_DELETED", details: `Deleted unused staff role #${roleId}.` });
-  });
+    await writeOperationalAudit(tx, { category: "ADMIN", actorId: actor.id, action: "STAFF_ROLE_DELETED", details: `Deleted employee role "${target.name}"; reassigned ${count} employees.` });
+  }, { isolationLevel: "Serializable" });
 
-  revalidatePath("/admin/roles");
+  revalidatePath("/", "layout");
   redirect("/admin/roles");
 }
 
@@ -124,7 +172,7 @@ export async function addKpiAction(formData: FormData) {
   });
 
   revalidatePath("/admin/kpis");
-  revalidatePath("/admin/roles");
+  revalidatePath("/", "layout");
   redirect(back);
 }
 
@@ -139,7 +187,7 @@ export async function deleteKpiAction(formData: FormData) {
   });
 
   revalidatePath("/admin/kpis");
-  revalidatePath("/admin/roles");
+  revalidatePath("/", "layout");
   redirect(back);
 }
 
@@ -163,7 +211,7 @@ export async function createTemplateFromRoleKpisAction(formData: FormData) {
     throw error;
   }
   revalidatePath("/admin/kpis");
-  revalidatePath("/admin/roles");
+  revalidatePath("/", "layout");
   redirect(back);
 }
 
@@ -182,7 +230,7 @@ export async function activateTemplateAction(formData: FormData) {
     throw error;
   }
   revalidatePath("/admin/kpis");
-  revalidatePath("/admin/roles");
+  revalidatePath("/", "layout");
   redirect(back);
 }
 
@@ -199,7 +247,7 @@ export async function retireTemplateAction(formData: FormData) {
     throw error;
   }
   revalidatePath("/admin/kpis");
-  revalidatePath("/admin/roles");
+  revalidatePath("/", "layout");
   redirect(back);
 }
 
@@ -227,7 +275,7 @@ export async function createReviewPeriodAction(formData: FormData) {
     throw error;
   }
   revalidatePath("/admin/kpis");
-  revalidatePath("/admin/roles");
+  revalidatePath("/", "layout");
   redirect(back);
 }
 
@@ -243,7 +291,7 @@ export async function transitionReviewPeriodAction(formData: FormData) {
     throw error;
   }
   revalidatePath("/admin/kpis");
-  revalidatePath("/admin/roles");
+  revalidatePath("/", "layout");
   redirect(back);
 }
 
@@ -284,6 +332,6 @@ export async function batchUpdateKpisAction(formData: FormData) {
   });
 
   revalidatePath("/admin/kpis");
-  revalidatePath("/admin/roles");
+  revalidatePath("/", "layout");
   redirect(back);
 }

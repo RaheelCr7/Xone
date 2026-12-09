@@ -178,7 +178,7 @@ export const EFFECTIVE_LEAVE_STATUSES: LeaveStatusValue[] = ["PENDING", "APPROVE
 
 // ─── Redaction ───
 
-export type LeaveViewerRelation = "SELF" | "APPROVER" | "TEAM_LEAD" | "DEVELOPMENT_MANAGER" | "ORGANIZATION";
+export type LeaveViewerRelation = "SELF" | "APPROVER" | "TEAM_LEAD" | "DEVELOPMENT_MANAGER" | "PROJECT_LEADER" | "ORGANIZATION";
 
 /** Only the requester and the approver may read the free-text reason. Everyone else sees type, dates and status. */
 export function canReadLeaveReason(relation: LeaveViewerRelation | null): boolean {

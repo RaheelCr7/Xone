@@ -1,0 +1,286 @@
+{
+  "source": "https://xpertdigital.webhr.co/hr/home/",
+  "sourceView": "Employees Directory",
+  "reviewedOn": "2026-12-08",
+  "status": "complete-directory",
+  "coverage": {
+    "recordsReviewed": 164,
+    "uniqueEmployees": 162,
+    "pagesReviewed": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "totalPagesShown": 5
+  },
+  "note": "All directory pages captured. Two exact repeated name/email entries were deduplicated. This records occupied job titles, not vacant WebHR designations. One referenced manager is absent from the directory; affected reporting links were left unset. Employee source and detailed import reports are stored only in ignored local files.",
+  "roles": [
+    {
+      "name": "Account Executive",
+      "departments": [
+        "Accounts & Finance"
+      ]
+    },
+    {
+      "name": "Admin and Operations Supervisor",
+      "departments": [
+        "Accounts & Finance"
+      ]
+    },
+    {
+      "name": "Administrator",
+      "departments": [
+        "Human Resource"
+      ]
+    },
+    {
+      "name": "Animator",
+      "departments": [
+        "Marketing"
+      ]
+    },
+    {
+      "name": "Assistant Operations Manager",
+      "departments": [
+        "Human Resource"
+      ]
+    },
+    {
+      "name": "Associate QA Engineer",
+      "departments": [
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "Associate Software Engineer",
+      "departments": [
+        "Managed services",
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "Business Analyst",
+      "departments": [
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "Business Development Manager",
+      "departments": [
+        "Sales"
+      ]
+    },
+    {
+      "name": "CEO",
+      "departments": [
+        "Management"
+      ]
+    },
+    {
+      "name": "Chief Digital Officer",
+      "departments": [
+        "Management"
+      ]
+    },
+    {
+      "name": "Chief Technology Officer",
+      "departments": [
+        "Sales"
+      ]
+    },
+    {
+      "name": "Client Success Manager",
+      "departments": [
+        "Managed services"
+      ]
+    },
+    {
+      "name": "Commercial Manager",
+      "departments": [
+        "Sales"
+      ]
+    },
+    {
+      "name": "Dev Manager",
+      "departments": [
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "Digital Experience Manager",
+      "departments": [
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "Digital Marketing Executive",
+      "departments": [
+        "Marketing"
+      ]
+    },
+    {
+      "name": "Executive Director",
+      "departments": [
+        "Management"
+      ]
+    },
+    {
+      "name": "Global Head of PMO",
+      "departments": [
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "HR Generalist",
+      "departments": [
+        "Human Resource"
+      ]
+    },
+    {
+      "name": "Head Of Digital Delivery",
+      "departments": [
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "Head of Architecture & Delivery",
+      "departments": [
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "Head of Managed Services",
+      "departments": [
+        "Managed services"
+      ]
+    },
+    {
+      "name": "Head of Program Management",
+      "departments": [
+        "Project Management"
+      ]
+    },
+    {
+      "name": "Head of Projects",
+      "departments": [
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "IT Helpdesk Officer",
+      "departments": [
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "Infrastructure Engineer",
+      "departments": [
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "Manager Support",
+      "departments": [
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "Marketing Consultant",
+      "departments": [
+        "Marketing"
+      ]
+    },
+    {
+      "name": "Project Coordinator",
+      "departments": [
+        "Managed services",
+        "Project Delivery",
+        "Project Management"
+      ]
+    },
+    {
+      "name": "Project Manager",
+      "departments": [
+        "Managed services",
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "QA Engineer",
+      "departments": [
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "QA Manager",
+      "departments": [
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "Regional Head of Delivery",
+      "departments": [
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "Sales Director - Dubai",
+      "departments": [
+        "Sales"
+      ]
+    },
+    {
+      "name": "Senior Finance Manager",
+      "departments": [
+        "Accounts & Finance"
+      ]
+    },
+    {
+      "name": "Senior Product Designer",
+      "departments": [
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "Senior Software Engineer",
+      "departments": [
+        "Managed services",
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "Software Engineer",
+      "departments": [
+        "Managed services",
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "Sr. HR Manager",
+      "departments": [
+        "Human Resource"
+      ]
+    },
+    {
+      "name": "Tech Lead",
+      "departments": [
+        "Managed services",
+        "Project Delivery"
+      ]
+    },
+    {
+      "name": "Technical Recruiter",
+      "departments": [
+        "Human Resource"
+      ]
+    },
+    {
+      "name": "UI/UX Designer",
+      "departments": [
+        "Project Delivery"
+      ]
+    }
+  ]
+}

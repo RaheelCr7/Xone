@@ -1,6 +1,8 @@
 import { vi } from "vitest";
 // Setup for real-database tests only (vitest.db.config.mts). Refuses any database that is not disposable.
 vi.mock("server-only", () => ({}));
+// Exercise retained scoring workflows independently of the production feature switch.
+vi.stubEnv("NEXT_PUBLIC_SCORING_ENABLED", "true");
 
 const url = process.env.XONE_DB_TEST_URL ?? "";
 if (!/\/xone_(f[234]_[A-Za-z0-9_]+|org_hierarchy_verify)(\?|$)/.test(url)) {

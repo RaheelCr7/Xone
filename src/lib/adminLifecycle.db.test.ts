@@ -94,10 +94,10 @@ describe("F4 regression: root lifecycle and delegated administration", () => {
       expect(await prisma.auditLog.count()).toBe(0);
    });
 
-   it("Admin Role assignment never applies to a Super Admin account", async () => {
+   it("retired Admin Role assignment redirects without modifying a Super Admin account", async () => {
       actor.value = as(root, { superAdmin: true });
       const adminRole = await prisma.adminRole.create({ data: { name: "Anything", canManageUsers: true } });
-      expect(await redirectsTo(() => updateUserAdminRoleAction(form({ userId: other, adminRoleId: adminRole.id })))).toContain("Super%20Admin%20accounts");
+      expect(await redirectsTo(() => updateUserAdminRoleAction(form({ userId: other, adminRoleId: adminRole.id })))).toBe("REDIRECT:/admin/roles");
       expect((await prisma.user.findUniqueOrThrow({ where: { id: other } })).adminRoleId).toBeNull();
    });
 });

@@ -1,3 +1,4 @@
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 import { userRef } from "@/lib/selects";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -43,7 +44,7 @@ export default async function ScoreDetailPage({
 
    const history = parseRevisionHistory(score.revisionHistory);
    const actorIds = [...new Set(history.flatMap((entry) => (entry.overriddenById ? [entry.overriddenById] : [])))];
-   const actors = actorIds.length === 0 ? [] : await prisma.user.findMany({ where: { id: { in: actorIds } }, select: userRef });
+   const actors = actorIds.length === 0 ? [] : await withAutomaticRelations(await prisma.user.findMany({ where: { id: { in: actorIds } }, select: userRef }));
    const actorName = new Map(actors.map((a) => [a.id, a.fullName]));
    const reason = describeOwnership({ ownerType: score.scoringOwnerType, resourceState: score.scoringResourceState, projectName: score.scoringProjectName, projectCount: score.scoringProjectCount });
 

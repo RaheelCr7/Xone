@@ -1,4 +1,7 @@
 "use server";
+
+import { canAssignStaffRole } from "@/lib/staffRoleAccess";
+import { APP_ADMIN_CAPABILITIES } from "@/lib/capabilities";
 import { userRef } from "@/lib/selects";
 
 import { revalidatePath } from "next/cache";
@@ -72,7 +75,8 @@ export async function createUserAction(formData: FormData) {
   const { fullName, username, email, password, roleId, departmentId: departmentIdInput, discipline, jobTitle, reportsToId } = parsed.data;
 
   const role = await prisma.role.findUnique({ where: { id: roleId } });
-  if (!role) return bad("Invalid level.");
+  if (!role) return bad("Invalid employee role.");
+  if (!canAssignStaffRole(admin, role)) bad("Permission to manage employee roles is required to assign a role with elevated access.");
 
   if (role.isTopOfHierarchy) {
     if (reportsToId) bad("A top-of-hierarchy level can't have a manager.");
@@ -83,6 +87,9 @@ export async function createUserAction(formData: FormData) {
   }
 
   const departmentId = role.departmentId ?? departmentIdInput;
+  if (!departmentId) bad("Choose a department. Every resource must belong to a department.");
+  const department = await prisma.department.findUnique({ where: { id: departmentId! } });
+  if (!department?.active) bad("Choose an active department.");
   const passwordHash = await hashPassword(password);
 
   let newUserId: number;
@@ -104,7 +111,7 @@ export async function createUserAction(formData: FormData) {
       });
       await writeOperationalAudit(tx, {
         category: "ADMIN", actorId: admin.id, action: "USER_CREATED", targetUserId: user.id,
-        details: `Created ${fullName} (${username}), staff role "${role.name}".`,
+        details: `Created ${fullName} (${username}), employee role "${role.name}".`,
       });
       return user;
     });
@@ -145,7 +152,7 @@ export async function updateSuperAdminAccessAction(formData: FormData) {
 
   const target = await prisma.user.findUnique({ where: { id: userId } });
   if (!target) failTo(returnTo(formData), "User not found.");
-  if (target.roleId !== null) failTo(returnTo(formData), "This user has a staff role — use the Admin Role picker instead.");
+  if (target.roleId !== null) failTo(returnTo(formData), "This user has an employee role — use the Admin Role picker instead.");
 
   await prisma.$transaction(async (tx) => {
     await tx.user.update({ where: { id: userId }, data: { isAdmin: isAdminFlag, isSuperAdmin: isAdminFlag } });
@@ -161,36 +168,9 @@ export async function updateSuperAdminAccessAction(formData: FormData) {
 
 /** For staff (roled) users: assign or clear which configurable Admin Role they hold. */
 export async function updateUserAdminRoleAction(formData: FormData) {
-  const admin = await requireCapability("canManageAdminRoles");
-
-  const userId = Number(formData.get("userId"));
-  const adminRoleIdRaw = String(formData.get("adminRoleId") ?? "");
-  const adminRoleId = adminRoleIdRaw ? Number(adminRoleIdRaw) : null;
-
-  const target = await prisma.user.findUnique({ where: { id: userId } });
-  if (!target) failTo(returnTo(formData), "User not found.");
-  if (target.roleId === null) failTo(returnTo(formData), "Super Admin accounts don't use Admin Roles.");
-
-  let adminRoleName = "none";
-  if (adminRoleId !== null) {
-    const adminRole = await prisma.adminRole.findUnique({ where: { id: adminRoleId } });
-    if (!adminRole) failTo(returnTo(formData), "Invalid Admin Role.");
-    adminRoleName = adminRole.name;
-  }
-
-  await prisma.$transaction(async (tx) => {
-    await tx.user.update({
-      where: { id: userId },
-      data: { adminRoleId, isAdmin: adminRoleId !== null },
-    });
-    await writeOperationalAudit(tx, {
-      category: "ADMIN", actorId: admin.id, action: "USER_ADMIN_ROLE_CHANGED", targetUserId: userId,
-      details: `Set Admin Role to "${adminRoleName}" for ${target.fullName}.`,
-    });
-  });
-
-  revalidatePath("/admin/users");
-  succeed(returnTo(formData));
+  await requireCapability("canManageStaffRoles");
+  void formData;
+  redirect("/admin/roles");
 }
 
 export async function updateUserProfileAction(formData: FormData) {
@@ -431,6 +411,8 @@ export async function updateUserFieldAction(formData: FormData) {
     departmentId?: number | null;
     reportsToId?: number | null;
     roleId?: number;
+    adminRoleId?: null;
+    isAdmin?: boolean;
     employeeNo?: string | null;
     employmentType?: ReturnType<typeof parseEmploymentType>;
     grade?: string | null;
@@ -452,7 +434,7 @@ export async function updateUserFieldAction(formData: FormData) {
       bad(`Department comes from this person's level (${target.role.name}). Change the level instead.`);
     }
     const department = departmentId ? await prisma.department.findUnique({ where: { id: departmentId } }) : null;
-    if (departmentId && !department) bad("Unknown department.");
+    if (!department?.active) bad("Choose an active department. Every resource must belong to a department.");
     data.departmentId = departmentId;
     detail = `Department of ${target.fullName} set to ${department?.name ?? "none"}.`;
   } else if (field === "reportsToId") {
@@ -494,11 +476,14 @@ export async function updateUserFieldAction(formData: FormData) {
   } else if (field === "roleId") {
     const roleId = Number(value);
     const role = roleId ? await prisma.role.findUnique({ where: { id: roleId } }) : null;
-    if (!role) return bad("Choose a level.");
+    if (!role) return bad("Choose an employee role.");
+    if (!canAssignStaffRole(admin, role)) bad("Permission to manage employee roles is required to assign a role with elevated access.");
     if (role.isTopOfHierarchy) data.reportsToId = null;
     else if (target.reportsToId === null) bad("Set who this person reports to first, then change their level.");
     data.roleId = role.id;
-    if (role.departmentId != null) data.departmentId = role.departmentId;
+    data.adminRoleId = null;
+    data.isAdmin = APP_ADMIN_CAPABILITIES.some(key => role[key]);
+
     detail = `Level of ${target.fullName}: ${target.role?.name ?? "—"} → ${role.name}.`;
   }
 
@@ -532,7 +517,7 @@ export async function bulkUpdateUsersAction(formData: FormData) {
   if (op === "department") {
     const departmentId = value ? Number(value) : null;
     const department = departmentId ? await prisma.department.findUnique({ where: { id: departmentId } }) : null;
-    if (!department) failTo(back, "Choose a department.");
+    if (!department?.active) failTo(back, "Choose an active department.");
     for (const target of targets) {
       if (target.role?.departmentId != null && target.role.departmentId !== department.id) {
         skipped.push(`${target.fullName} (department comes from their level)`);

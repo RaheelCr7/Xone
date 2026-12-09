@@ -1,3 +1,4 @@
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 /**
  * Project Reference Public Contract
  * © 2026 XOne — Public API for the Project domain.
@@ -39,13 +40,13 @@ export interface ProjectReference {
  * Used by: Resource Management, AI, Finance, Engineering
  */
 export async function getProjectReference(projectId: number): Promise<ProjectReference | null> {
-   const project = await prisma.project.findUnique({
+   const project = await withAutomaticRelations(await prisma.project.findUnique({
       where: { id: projectId },
       include: {
          projectManager: { select: { fullName: true } },
          deliveryManager: { select: { fullName: true } },
       },
-   });
+   }));
 
    if (!project) return null;
 
@@ -71,7 +72,7 @@ export async function searchProjectReferences(params?: {
    status?: string;
    clientName?: string;
 }): Promise<ProjectReference[]> {
-   const projects = await prisma.project.findMany({
+   const projects = await withAutomaticRelations(await prisma.project.findMany({
       where: {
          ...(params?.name ? { name: { contains: params.name } } : {}),
          ...(params?.status ? { status: params.status as any } : {}),
@@ -82,7 +83,7 @@ export async function searchProjectReferences(params?: {
          deliveryManager: { select: { fullName: true } },
       },
       orderBy: { name: "asc" },
-   });
+   }));
 
    return projects.map((p) => ({
       projectId: p.id,
@@ -108,10 +109,10 @@ export async function getProjectsForUser(userId: number): Promise<{
    allocationPercentage: number;
    status: string;
 }[]> {
-   const assignments = await prisma.projectResourceAssignment.findMany({
+   const assignments = await withAutomaticRelations(await prisma.projectResourceAssignment.findMany({
       where: { userId, status: { notIn: ["CANCELLED", "RELEASED"] } },
       include: { project: { select: { id: true, name: true, projectCode: true } } },
-   });
+   }));
 
    return assignments.map((a) => ({
       projectId: a.projectId,

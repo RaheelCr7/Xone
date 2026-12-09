@@ -1,3 +1,4 @@
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 import "server-only";
 import { localDayStart } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
@@ -47,8 +48,8 @@ export async function scoreCandidatesForRequest(requestId: number): Promise<Scor
       weight: rs.weight,
    }));
 
-   // Find candidate users — match by staff role if specified
-   const candidateUsers = await prisma.user.findMany({
+   // Find candidate users — match by employee role if specified
+   const candidateUsers = await withAutomaticRelations(await prisma.user.findMany({
       where: {
          isActive: true,
          ...(request.requiredStaffRoleId ? { roleId: request.requiredStaffRoleId } : {}),
@@ -66,7 +67,7 @@ export async function scoreCandidatesForRequest(requestId: number): Promise<Scor
          },
       },
       orderBy: { fullName: "asc" },
-   });
+   }));
 
    const leave = await listApprovedLeave(candidateUsers.map((user) => user.id), request.requiredFromDate, request.requiredUntilDate);
 
@@ -134,7 +135,7 @@ export async function searchResources(filters: {
    projectId?: number;
    availableOnly?: boolean;
 }) {
-   const users = await prisma.user.findMany({
+   const users = await withAutomaticRelations(await prisma.user.findMany({
       where: {
          isActive: true,
          ...(filters.name ? { fullName: { contains: filters.name } } : {}),
@@ -160,7 +161,7 @@ export async function searchResources(filters: {
       },
       orderBy: { fullName: "asc" },
       take: 50,
-   });
+   }));
 
    const today = localDayStart();
 
@@ -190,7 +191,7 @@ export async function getSkillsMatrix() {
       take: 50,
    });
 
-   const users = await prisma.user.findMany({
+   const users = await withAutomaticRelations(await prisma.user.findMany({
       where: { isActive: true },
       select: {
          id: true,
@@ -202,7 +203,7 @@ export async function getSkillsMatrix() {
          },
       },
       orderBy: { fullName: "asc" },
-   });
+   }));
 
    return {
       skills,

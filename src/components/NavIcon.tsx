@@ -1,5 +1,15 @@
 const PATHS: Record<string, string> = {
-  dashboard: "M3.75 3v11.25A2.25 2.25 0 006 16.5h12M3.75 3H2.25M3.75 3h13.5M3.75 3v0M9 15V9m3 6V6m3 9v-3.75",
+  project: "M8 6V4.5A1.5 1.5 0 019.5 3h5A1.5 1.5 0 0116 4.5V6M4 6h16v14H4V6zm0 6a20 20 0 0016 0M10 12h4",
+  allocation: "M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 0h6v6h-6v-6z",
+  bench: "M4 11h16M5 7h14v4H5V7zm1 4v6m12-6v6M3 17h18M6 17v4m12-4v4",
+  demand: "M8 4H5v17h14V4h-3M8 3h8v4H8V3zm0 8h8m-8 4h5",
+  forecast: "M4 4v16h16M7 15l4-5 4 2 5-7m-5 0h5v5",
+  skills: "M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3z",
+  support: "M4 14v-3a8 8 0 0116 0v3M4 11H2v7h4v-7H4zm16 0h2v7h-4v-7h2zm0 7v1a2 2 0 01-2 2h-4",
+  bell: "M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
+
+  calendar: "M6.75 3v2.25m10.5-2.25v2.25M3.75 9h16.5M5.25 4.5h13.5A1.5 1.5 0 0120.25 6v13.5a1.5 1.5 0 01-1.5 1.5H5.25a1.5 1.5 0 01-1.5-1.5V6a1.5 1.5 0 011.5-1.5zM7.5 12h3m-3 3.75h3m3-3.75h3",
+  dashboard: "M3 10l9-7 9 7M5 9v12h5v-7h4v7h5V9",
   scorecard: "M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z",
   team: "M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z",
   approvals: "M9 12.75L11.25 15 15 9.75m6 2.25a9 9 0 11-18 0 9 9 0 0118 0z",
@@ -17,7 +27,7 @@ const PATHS: Record<string, string> = {
 export default function NavIcon({ id, className = "h-5 w-5" }: { id: string; className?: string }) {
   const d = PATHS[id] ?? PATHS.dashboard;
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={className}>
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={className}>
       <path strokeLinecap="round" strokeLinejoin="round" d={d} />
     </svg>
   );

@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "XOne",
-  description: "Weekly KPI-based performance scoring",
+  description: "Project and resource planning",
 };
 
 // Runs before first paint so a dark-mode user never sees a white flash.

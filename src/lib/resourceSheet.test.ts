@@ -1,8 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { buildAllocationSheet, buildWorkbookSheets, sheetDate, sheetName, type SheetAssignment, type SheetPerson, buildUnitWorkbookSheets } from "./resourceSheet";
+import { buildAllocationSheet, buildWorkbookSheets, buildDepartmentWorkbookSheets, sheetDate, sheetName, type SheetAssignment, type SheetPerson, buildUnitWorkbookSheets } from "./resourceSheet";
 
 const person = (userId: number, fullName: string): SheetPerson => ({ userId, fullName, jobTitle: "Developer", level: "Senior", discipline: "Engineering", departmentName: "Delivery", reportsTo: "Ali" });
 const assignment = (userId: number, projectName: string, pct: number, release: Date | null = null): SheetAssignment => ({ userId, projectName, projectRole: "Backend", teamLead: "Saim", developmentManager: "Ali", allocationPercentage: pct, startDate: new Date("2026-09-28T00:00:00Z"), plannedReleaseDate: release });
+
+describe("department workbooks", () => {
+   it("keeps shared-project contributions under each person's home department", () => {
+      const sheets = buildDepartmentWorkbookSheets([person(1, "Ali"), { ...person(2, "Sara"), departmentName: "Quality" }], [assignment(1, "Apollo", 60), assignment(1, "Atlas", 40), assignment(2, "Apollo", 100)], false);
+      expect(sheets.map((sheet) => sheet.name)).toEqual(["Summary", "Delivery", "Quality"]);
+      expect(sheets[0].rows).toEqual([["Delivery", 1, 1, 2, 100], ["Quality", 1, 1, 1, 100]]);
+      expect(sheets[1].rows).toHaveLength(2);
+      expect(sheets[2].rows).toHaveLength(1);
+      expect(sheets[1].rows.every((row) => row[0] === "Ali")).toBe(true);
+   });
+   it("retains unallocated people and avoids a department named Summary colliding with the summary sheet", () => {
+      const sheets = buildDepartmentWorkbookSheets([{ ...person(1, "Ali"), departmentName: "Summary" }], [], true);
+      expect(new Set(sheets.map((sheet) => sheet.name)).size).toBe(2);
+      expect(sheets[1].rows).toHaveLength(1);
+      expect(sheets[1].headers).toContain("Level");
+   });
+});
 
 describe("sheetDate", () => {
    it("formats as DD-Mon-YYYY and blanks null", () => {

@@ -127,7 +127,6 @@ export async function proposeCandidateAction(formData: FormData) {
    const proposedStartDate = new Date(String(formData.get("proposedStartDate")));
    const proposedEndDate = formData.get("proposedEndDate") ? new Date(String(formData.get("proposedEndDate"))) : null;
    const comments = String(formData.get("comments") ?? "").trim() || null;
-   const confirmed = formData.get("confirmed") === "true";
 
    const isManager = hasCapability(user, "canManageRequests");
    const detailPath = isManager ? `/admin/resource-demand/${resourceRequestId}` : `/resources/requests/${resourceRequestId}`;
@@ -137,11 +136,9 @@ export async function proposeCandidateAction(formData: FormData) {
       select: { status: true, projectTeam: { select: { teamLeadUserId: true } } },
    });
    if (!request || !canProposeToRequest(user, request)) fail("Not authorized to propose for this request.", "/resources/requests");
-   if (!isManager && confirmed) fail("Only Resource Managers may confirm overallocation.", detailPath);
 
-   let result;
    try {
-   result = await proposeCandidate({
+   await proposeCandidate({
       resourceRequestId,
       userId,
       proposedAllocationPercentage,
@@ -149,20 +146,11 @@ export async function proposeCandidateAction(formData: FormData) {
       proposedEndDate,
       proposedByUserId: user.id,
       comments,
-      confirmed,
    });
    } catch (error) {
       if (error instanceof ResourceCommandError) fail(error.message, detailPath);
       throw error;
    }
-
-   if (result.requiresConfirmation && !confirmed) {
-      if (!isManager) fail("Candidate capacity changed; select another candidate.", detailPath);
-      redirect(
-         `/admin/resource-demand/${resourceRequestId}?confirmPropose=1&userId=${userId}&allocation=${proposedAllocationPercentage}`,
-      );
-   }
-
    revalidatePath(detailPath);
    redirect(`${detailPath}?proposed=1`);
 }
@@ -177,7 +165,12 @@ export async function allocateCandidateAction(formData: FormData) {
 
    if (!candidateId || !resourceRequestId) fail("Missing required fields.", "/admin/resource-demand");
 
-   await allocateCandidate(candidateId, resourceRequestId, user.id);
+   try {
+      await allocateCandidate(candidateId, resourceRequestId, user.id);
+   } catch (error) {
+      if (error instanceof ResourceCommandError) fail(error.message, `/admin/resource-demand/${resourceRequestId}`);
+      throw error;
+   }
 
    // Candidate fulfillment owns the status calculation in its serializable transaction.
    // Read that committed status for audit and notification without issuing a second mutation.

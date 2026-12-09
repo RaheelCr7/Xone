@@ -1,4 +1,6 @@
 import "server-only";
+import { detachProjectLeader } from "@/lib/project/leadershipRelease";
+import { isReleaseAfterProjectEnd } from "./releaseDates";
 import { userRef } from "@/lib/selects";
 import { localDayStart } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
@@ -7,6 +9,31 @@ import { notify } from "@/lib/email";
 import type { ProjectResourceAssignment } from "@/generated/prisma/client";
 import { ResourceCommandError, validateAssignmentCommand } from "@/lib/resourceAssignments";
 
+
+/** End current work immediately, or cancel an unstarted booking. Assignment history is retained. */
+export async function removeProjectMember(assignmentId: number, actorId: number): Promise<ProjectResourceAssignment> {
+   return prisma.$transaction(async (tx) => {
+      const current = await tx.projectResourceAssignment.findUnique({ where: { id: assignmentId } });
+      if (!current || ["CANCELLED", "RELEASED"].includes(current.status)) throw new ResourceCommandError("This assignment has already ended. Refresh the page.");
+      const now = new Date();
+      const future = current.startDate > now;
+      if (current.actualReleaseDate && current.actualReleaseDate <= now) throw new ResourceCommandError("This assignment has already ended.");
+      const successors = await tx.projectResourceAssignment.count({ where: { predecessorAssignmentId: assignmentId, status: { not: "CANCELLED" } } });
+      if (successors > 0 || (future && current.predecessorAssignmentId != null)) throw new ResourceCommandError("A move or Team Lead change is scheduled. Use Cancel move first, then remove this assignment.");
+      const status = future ? "CANCELLED" : "RELEASED";
+      const changed = await tx.projectResourceAssignment.updateMany({ where: { id: assignmentId, status: current.status, updatedAt: current.updatedAt }, data: {
+         status, ...(future ? {} : { actualReleaseDate: now }), releaseReason: "Removed from project", releaseScheduledByUserId: actorId,
+      } });
+      if (changed.count !== 1) throw new ResourceCommandError("Assignment changed. Refresh the page and try again.");
+      if (current.isLeadershipBooking) await detachProjectLeader(tx, current.projectId, current.userId, now, actorId);
+      await writeOperationalAudit(tx, { category: "ADMIN", actorId, targetUserId: current.userId, action: future ? "RESOURCE_BOOKING_CANCELLED" : "RESOURCE_REMOVED_FROM_PROJECT", details: JSON.stringify({ assignmentId, projectId: current.projectId, before: { status: current.status }, after: { status, actualReleaseDate: future ? null : now.toISOString() } }) });
+      return tx.projectResourceAssignment.findUniqueOrThrow({ where: { id: assignmentId } });
+   }, { isolationLevel: "Serializable" });
+}
+
+async function assertReleaseExtensionCapacity(): Promise<void> {
+   // Shares automatically rebalance at the release boundary.
+}
 
 /** A release created by a move / Team Lead change belongs to that transfer; it must be undone as a transfer. */
 async function assertNoLiveSuccessor(assignmentId: number): Promise<void> {
@@ -36,6 +63,7 @@ export async function scheduleRelease(assignmentId: number, data: {
       existingStatus: current.status,
    });
    const updated = await prisma.$transaction(async (tx) => {
+      await assertReleaseExtensionCapacity();
       const changed = await tx.projectResourceAssignment.updateMany({
       where: { id: assignmentId, status: current.status, updatedAt: current.updatedAt, plannedReleaseDate: current.plannedReleaseDate },
       data: {
@@ -62,7 +90,7 @@ export async function scheduleRelease(assignmentId: number, data: {
       details: `Release scheduled for ${data.plannedReleaseDate.toISOString().slice(0, 10)} on project "${assignment.project?.name ?? ""}". Reason: ${data.releaseReason ?? "none"}.`,
       });
       return assignment;
-   });
+   }, { isolationLevel: "Serializable" });
 
    await notify("RESOURCE_RELEASE_SCHEDULED", {
          userId: updated.userId,
@@ -91,6 +119,7 @@ export async function cancelScheduledRelease(assignmentId: number, cancelledByUs
       existingStatus: current.status,
    });
    const updated = await prisma.$transaction(async (tx) => {
+      await assertReleaseExtensionCapacity();
       const changed = await tx.projectResourceAssignment.updateMany({
       where: { id: assignmentId, status: current.status, updatedAt: current.updatedAt, plannedReleaseDate: current.plannedReleaseDate },
       data: {
@@ -116,7 +145,7 @@ export async function cancelScheduledRelease(assignmentId: number, cancelledByUs
       details: `Scheduled release cancelled for project "${assignment.project?.name ?? ""}".`,
       });
       return assignment;
-   });
+   }, { isolationLevel: "Serializable" });
 
    return updated;
 }
@@ -141,6 +170,7 @@ export async function changeReleaseDate(assignmentId: number, data: {
       existingStatus: current.status,
    });
    const updated = await prisma.$transaction(async (tx) => {
+      await assertReleaseExtensionCapacity();
       const changed = await tx.projectResourceAssignment.updateMany({
       where: { id: assignmentId, status: current.status, updatedAt: current.updatedAt, plannedReleaseDate: current.plannedReleaseDate },
       data: {
@@ -165,7 +195,7 @@ export async function changeReleaseDate(assignmentId: number, data: {
       details: `Release date changed to ${data.plannedReleaseDate.toISOString().slice(0, 10)} for project "${assignment.project?.name ?? ""}".`,
       });
       return assignment;
-   });
+   }, { isolationLevel: "Serializable" });
 
    await notify("RESOURCE_RELEASE_CHANGED", {
          userId: updated.userId,
@@ -195,6 +225,13 @@ export async function bulkScheduleRelease(teamId: number, data: {
    const assignmentIds = assignments.map((a) => a.id);
 
    await prisma.$transaction(async (tx) => {
+      const latest = await tx.projectResourceAssignment.findMany({ where: { id: { in: assignmentIds } } });
+      const team = await tx.projectTeam.findUniqueOrThrow({ where: { id: teamId }, select: { project: { select: { expectedEndDate: true } } } });
+      if (isReleaseAfterProjectEnd(data.plannedReleaseDate, team.project.expectedEndDate)) throw new ResourceCommandError("Release date cannot be later than the project end date.");
+      if (latest.length !== assignmentIds.length) throw new ResourceCommandError("Assignments changed; reload and try again.");
+      for (const row of latest) {
+         if (Number.isNaN(data.plannedReleaseDate.getTime()) || data.plannedReleaseDate <= row.startDate) throw new ResourceCommandError("Release must be after every assignment start date.");
+      }
       await tx.projectResourceAssignment.updateMany({
       where: { id: { in: assignmentIds } },
       data: {
@@ -205,13 +242,14 @@ export async function bulkScheduleRelease(teamId: number, data: {
          releaseScheduledByUserId: data.scheduledByUserId,
       },
       });
+      // Equal shares adjust automatically after each release.
       await writeOperationalAudit(tx, {
       category: "ADMIN",
       actorId: data.scheduledByUserId,
       action: "RESOURCE_BULK_RELEASE_SCHEDULED",
       details: `Bulk release scheduled for team ${teamId}: ${assignmentIds.length} assignments, release date ${data.plannedReleaseDate.toISOString().slice(0, 10)}.`,
       });
-   });
+   }, { isolationLevel: "Serializable" });
 
    return { count: assignmentIds.length, assignmentIds };
 }
@@ -255,11 +293,12 @@ export async function getUpcomingReleases(daysAhead: number = 30) {
    });
 }
 
-export async function processDueReleases(): Promise<number> {
-   const today = localDayStart();
+export async function processDueReleases(assignmentIds?: number[]): Promise<number> {
+   const today = assignmentIds ? new Date() : localDayStart();
 
    const due = await prisma.projectResourceAssignment.findMany({
       where: {
+         ...(assignmentIds ? { id: { in: assignmentIds } } : {}),
          status: "RELEASE_SCHEDULED",
          plannedReleaseDate: { lte: today },
       },
@@ -285,6 +324,7 @@ export async function processDueReleases(): Promise<number> {
             data: { status: "RELEASED", actualReleaseDate: assignment.plannedReleaseDate ?? today },
          });
          if (result.count === 0) continue;
+         if (assignment.isLeadershipBooking) await detachProjectLeader(tx, assignment.projectId, assignment.userId, assignment.plannedReleaseDate ?? today, assignment.releaseScheduledByUserId);
          released++;
          ids.push(assignment.id);
          await writeOperationalAudit(tx, {

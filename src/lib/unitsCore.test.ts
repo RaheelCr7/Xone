@@ -41,7 +41,12 @@ describe("buildUnitStats", () => {
    });
 
    it("handles an empty unit", () => {
-      expect(stats.get(5)).toEqual({ unitId: 5, people: 0, allocatedPercent: 0, bench: 0, departmentCount: 0, projectCount: 0 });
+      expect(stats.get(5)).toEqual({ unitId: 5, people: 0, allocatedPeople: 0, allocatedPercent: 0, bench: 0, departmentCount: 0, projectCount: 0 });
+   });
+
+   it("counts a shared person once per unit and excludes zero allocations", () => {
+      const result = buildUnitStats({ unitIds: [1], departmentUnit, projectUnit, people, assignments: [...assignments, { userId: 1, projectId: 101, allocation: 20 }, { userId: 3, projectId: 100, allocation: 0 }] });
+      expect(result.get(1)?.allocatedPeople).toBe(3);
    });
 
    it("counts departments and projects per unit", () => {

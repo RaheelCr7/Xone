@@ -67,10 +67,10 @@ export function UnitTile({ unit }: { unit: UnitSummary }) {
             </span>
          </div>
          <div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-white/60">
-               <div className={`animate-grow-x h-full rounded-full ${style.bar}`} style={{ width: `${Math.min(100, unit.allocatedPercent)}%` }} />
+            <div className="h-1.5 overflow-hidden rounded-full bg-white/60" role="img" aria-label={`${unit.allocatedPeople} of ${unit.people} people allocated`}>
+               <div className={`animate-grow-x h-full rounded-full ${style.bar}`} style={{ width: `${unit.people === 0 ? 0 : Math.min(100, unit.allocatedPeople / unit.people * 100)}%` }} />
             </div>
-            <p className="mt-1.5 text-xs text-slate-600"><strong className="tabular text-ink">{unit.allocatedPercent}%</strong> allocated</p>
+            <p className="mt-1.5 text-xs text-slate-600"><strong className="tabular text-ink">{unit.allocatedPeople}</strong> people allocated</p>
          </div>
       </Link>
    );

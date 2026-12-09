@@ -1,4 +1,6 @@
-import { userRef } from "@/lib/selects";
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
+import { employeeRole } from "@/lib/employeeRole";
+import { personRoleRef, userRef } from "@/lib/selects";
 /**
  * F1 → F2 contract: effective Resource context for a person on a date.
  *
@@ -35,15 +37,16 @@ export async function resolveEffectiveResourceContexts(
    const result = new Map<number, EffectiveResourceContext>();
    if (ids.length === 0) return result;
 
-   const assignments = await prisma.projectResourceAssignment.findMany({
-      where: { userId: { in: ids }, status: { not: "CANCELLED" } },
+   const assignments = await withAutomaticRelations(await prisma.projectResourceAssignment.findMany({
+      // Leadership capacity must not create a new resource scoring/Team Lead ownership chain.
+      where: { userId: { in: ids }, isLeadershipBooking: false, status: { not: "CANCELLED" } },
       include: {
-         project: { select: { id: true, name: true, projectCode: true, developmentManager: { select: userRef } } },
+         project: { select: { id: true, name: true, projectCode: true, projectManager: { select: personRoleRef }, developmentManager: { select: userRef } } },
          teamLead: { select: { id: true, fullName: true, isActive: true, isSuspended: true } },
          projectTeam: { select: { teamLead: { select: { id: true, fullName: true, isActive: true, isSuspended: true } } } },
       },
       orderBy: { startDate: "asc" },
-   });
+   }), effectiveDate);
    const projectIds = [...new Set(assignments.map((assignment) => assignment.projectId))];
    const [periods, ledTeams] = projectIds.length === 0 ? [[], []] : await Promise.all([
       prisma.projectDevelopmentManagerPeriod.findMany({
@@ -75,6 +78,7 @@ export async function resolveEffectiveResourceContexts(
          projectCode: assignment.project.projectCode,
          projectName: assignment.project.name,
          projectRole: assignment.projectRole,
+         projectManager: assignment.project.projectManager ? { userId: assignment.project.projectManager.id, fullName: assignment.project.projectManager.fullName, roleName: employeeRole(assignment.project.projectManager) } : null,
          projectTeamId: assignment.projectTeamId,
          allocationPercentage: assignment.allocationPercentage,
          startDate: assignment.startDate,

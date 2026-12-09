@@ -160,3 +160,17 @@ export const UTILIZATION_LABEL: Record<UtilizationStatus, string> = {
    FULLY_ALLOCATED: "Fully Allocated",
    OVERALLOCATED: "Overallocated",
 };
+
+/** Automatic sharing reserves the person once, regardless of the number of projects. */
+export function computeAutomaticTotalAllocation(assignments: EffectiveAssignment[], effectiveDate: Date = new Date()): number {
+   return assignments.some(a => isAssignmentEffective(a, effectiveDate)) ? 100 : 0;
+}
+
+/** Membership changes rebalance shares; overlapping projects cannot consume more than one person. */
+export function assessAutomaticIntervalCapacity(
+   assignments: (EffectiveAssignment & { id?: number })[],
+   proposed: Parameters<typeof assessIntervalCapacity>[1],
+): IntervalCapacityResult {
+   const validated = assessIntervalCapacity(assignments, { ...proposed, allocationPercentage: 100 });
+   return { maximumResultingAllocation: validated.maximumResultingAllocation ? 100 : 0, conflictBoundaries: [], conflictingAssignmentIds: [], isOverallocated: false };
+}

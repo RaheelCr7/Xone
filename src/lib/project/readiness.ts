@@ -49,7 +49,7 @@ export async function getProjectReadiness(projectId?: number, now: Date = new Da
    });
    const ids = projects.map((project) => project.id);
    const assignments = ids.length === 0 ? [] : await prisma.projectResourceAssignment.findMany({
-      where: { projectId: { in: ids }, status: { not: "CANCELLED" } },
+      where: { projectId: { in: ids }, isLeadershipBooking: false, status: { not: "CANCELLED" } },
       select: { id: true, projectId: true, userId: true, allocationPercentage: true, startDate: true, plannedReleaseDate: true, actualReleaseDate: true, status: true, user: { select: { fullName: true, isActive: true } } },
    });
    const open = assignments.filter((row) => row.user.isActive && !row.actualReleaseDate && (!row.plannedReleaseDate || row.plannedReleaseDate.getTime() > now.getTime()) && row.status !== "RELEASED");
@@ -119,6 +119,7 @@ export async function backfillAssignmentTeamLeadsAs(actorId: number, items: Back
             await tx.$queryRaw`SELECT id FROM ProjectResourceAssignment WHERE id = ${item.assignmentId} FOR UPDATE`;
             const assignment = await tx.projectResourceAssignment.findUnique({ where: { id: item.assignmentId }, include: { user: { select: { fullName: true } } } });
             if (!assignment) throw new ResourceCommandError("Assignment not found.");
+            if (assignment.isLeadershipBooking) throw new ResourceCommandError("Leadership allocation is managed on the project's Leadership tab.");
             if (assignment.status === "CANCELLED" || assignment.status === "RELEASED" || assignment.actualReleaseDate) throw new ResourceCommandError("This assignment has ended; ownership of past work is kept as recorded.");
             if (assignment.teamLeadUserId != null) throw new ResourceCommandError("This assignment already has a responsible Team Lead. Use Change Team Lead to move ownership with history.");
             if (assignment.projectTeamId != null) {

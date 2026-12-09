@@ -1,4 +1,6 @@
 import "server-only";
+import { automaticShare } from "@/lib/resource/automaticAllocation";
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 
 import { format } from "date-fns";
 import { prisma } from "@/lib/prisma";
@@ -39,10 +41,10 @@ export async function loadUtilisation(user: UserWithRole, asOf: Date = new Date(
   const reach = await projectReach(user);
   if (!reach.all && reach.full.size === 0 && reach.teamOnly.size === 0) return [];
 
-  const assignments = await prisma.projectResourceAssignment.findMany({
+  const assignments = await withAutomaticRelations(prisma.projectResourceAssignment.findMany({
     where: { status: { not: "CANCELLED" }, ...(reach.all ? {} : { projectId: { in: [...reach.full, ...reach.teamOnly] } }) },
     select: {
-      userId: true,
+      id: true, plannedReleaseDate: true, userId: true,
       teamLeadUserId: true,
       projectTeam: { select: { teamLeadUserId: true } },
       projectId: true,
@@ -54,9 +56,10 @@ export async function loadUtilisation(user: UserWithRole, asOf: Date = new Date(
       user: { select: { fullName: true, jobTitle: true, role: { select: { name: true } } } },
       project: { select: { id: true, projectCode: true, name: true, status: true, startDate: true, expectedEndDate: true } },
     },
-  });
+  }));
   if (assignments.length === 0) return [];
 
+  const allBookings = await withAutomaticRelations(prisma.projectResourceAssignment.findMany({ where: { userId: { in: [...new Set(assignments.map(a => a.userId))] }, status: { not: "CANCELLED" } } }));
   const earliest = assignments.reduce((min, a) => (a.startDate < min ? a.startDate : min), asOf);
   const holidays = await loadHolidaySet(earliest, asOf);
   const weekdays = workingWeekdays();
@@ -75,6 +78,7 @@ export async function loadUtilisation(user: UserWithRole, asOf: Date = new Date(
     entry.rows.push({
       userId: a.userId,
       allocation: a.allocationPercentage,
+      allocationAt: day => automaticShare(a, allBookings, day),
       start: a.startDate,
       end: released ? (a.actualReleaseDate ?? a.updatedAt) : null,
       released,

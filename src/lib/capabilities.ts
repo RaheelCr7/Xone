@@ -1,10 +1,13 @@
 export const CAPABILITY_KEYS = [
   "canManageUsers",
+  "canViewEmployeeProfiles",
   "canSuspendUsers",
   "canResetPasswords",
   "canManageAdminRoles",
   "canManageStaffRoles",
   "canManageDepartments",
+  "canViewDepartments",
+  "canViewAllDepartments",
   "canManageSettings",
   "canViewAuditLog",
   "canViewProjects",

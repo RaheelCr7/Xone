@@ -35,7 +35,7 @@ export default async function AdminSettingsPage({
     <div className="mx-auto max-w-4xl px-6 py-8">
       <h1 className="text-3xl font-bold text-ink">Settings</h1>
       <p className="mt-1 text-sm text-slate-500">
-        Company-wide rules for scoring and email. Each section saves on its own.
+        Company-wide email and notification settings. Each section saves on its own.
       </p>
 
       {error && (

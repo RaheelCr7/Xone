@@ -10,6 +10,7 @@ import { getApprovalChain } from "@/lib/hierarchy";
 vi.mock("@/lib/email", () => ({ notify: vi.fn(async () => undefined) }));
 vi.mock("@/lib/resourceAllocation", () => ({ checkOverallocation: vi.fn(async () => ({ wouldBeTotal: 50, isOverallocated: false })) }));
 vi.mock("@/lib/resourceAssignments", () => ({
+   assertAllocationCapacity: vi.fn(),
    ResourceCommandError: class ResourceCommandError extends Error {},
    validateAssignmentCommand: vi.fn(async () => undefined),
    getIntervalCapacityForUser: vi.fn(async () => ({ maximumResultingAllocation: 50, isOverallocated: false, conflictBoundaries: [], conflictingAssignmentIds: [] })),

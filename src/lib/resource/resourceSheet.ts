@@ -190,3 +190,21 @@ export function buildUnitWorkbookSheets(units: SheetUnit[], people: SheetPerson[
    }
    return sheets;
 }
+
+/** Group resources by their home department while keeping all of their project contributions. */
+export function buildDepartmentWorkbookSheets(people: SheetPerson[], assignments: SheetAssignment[], includeLevel: boolean): WorkbookSheet[] {
+   const used = new Set<string>(["summary"]);
+   const summary: (string | number)[][] = [];
+   const groups: WorkbookSheet[] = [];
+   const departments = [...new Set(people.map((person) => person.departmentName ?? "Department required"))].sort();
+   for (const department of departments) {
+      const members = people.filter((person) => (person.departmentName ?? "Department required") === department);
+      const ids = new Set(members.map((person) => person.userId));
+      const contributions = assignments.filter((assignment) => ids.has(assignment.userId));
+      const allocatedIds = new Set(contributions.filter((assignment) => assignment.allocationPercentage > 0).map((assignment) => assignment.userId));
+      const allocation = contributions.reduce((sum, assignment) => sum + assignment.allocationPercentage, 0);
+      summary.push([department, members.length, allocatedIds.size, new Set(contributions.map((assignment) => assignment.projectName)).size, members.length ? Math.round(allocation / members.length) : 0]);
+      groups.push({ name: sheetName(department, used), ...buildAllocationSheet(members, contributions, includeLevel) });
+   }
+   return [{ name: "Summary", headers: ["Department", "People", "Allocated people", "Projects", "Allocated %"], rows: summary }, ...groups];
+}

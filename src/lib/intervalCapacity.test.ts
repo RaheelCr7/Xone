@@ -90,7 +90,7 @@ describe("safety preflights", () => {
 describe("Resource CSV and request scope", () => {
    it("permits the requester/current lead and scoped manager but denies unrelated leads", () => {
       const actor = (id: number, capability: "canCreateRequest" | "canManageRequests" | "canViewAllRequests"): UserWithRole =>
-         ({ id, isSuperAdmin: false, adminRole: { [capability]: true } } as unknown as UserWithRole);
+         ({ id, isSuperAdmin: false, role: { [capability]: true } } as unknown as UserWithRole);
       const request = { requestedByUserId: 2, projectTeam: { teamLeadUserId: 3 } };
       expect(canViewRequestDetail(actor(2, "canCreateRequest"), request)).toBe(true);
       expect(canViewRequestDetail(actor(3, "canCreateRequest"), request)).toBe(true);

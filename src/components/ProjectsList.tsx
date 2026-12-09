@@ -32,13 +32,10 @@ export interface ProjectCardData {
    unitName: string | null;
    unitTone: string;
    allocatedPercent: number;
+   allocatedFte?: number;
 }
 
-interface UnitOption {
-   id: number;
-   name: string;
-   tone: string;
-}
+
 
 const STATUS_VARIANT: Record<string, "success" | "warning" | "danger" | "neutral"> = {
    PLANNED: "neutral",
@@ -56,13 +53,12 @@ const STATUSES = [
    { key: "DONE", label: "Finished" },
 ] as const;
 
-type SortKey = "name" | "unit" | "status" | "people" | "allocation";
+type SortKey = "name" | "unit" | "status" | "people";
 const PAGE_SIZE = 25;
 const VIEWS = ["table", "tiles"] as const;
 
-export default function ProjectsList({ projects, units }: { projects: ProjectCardData[]; units: UnitOption[] }) {
+export default function ProjectsList({ projects }: { projects: ProjectCardData[] }) {
    const [query, setQuery] = useState("");
-   const [unit, setUnit] = useState<"ALL" | number>("ALL");
    const [status, setStatus] = useState<(typeof STATUSES)[number]["key"]>("ALL");
    const [attentionOnly, setAttentionOnly] = useState(false);
    const [sortKey, setSortKey] = useState<SortKey>("name");
@@ -74,7 +70,6 @@ export default function ProjectsList({ projects, units }: { projects: ProjectCar
    const filtered = useMemo(
       () =>
          projects.filter((p) => {
-            if (unit !== "ALL" && p.unitId !== unit) return false;
             if (status === "DONE" ? p.status !== "COMPLETED" && p.status !== "CANCELLED" : status !== "ALL" && p.status !== status) return false;
             if (attentionOnly && p.group !== "attention") return false;
             return (
@@ -87,11 +82,11 @@ export default function ProjectsList({ projects, units }: { projects: ProjectCar
                p.people.some((n) => n.toLowerCase().includes(q))
             );
          }),
-      [projects, q, unit, status, attentionOnly],
+      [projects, q, status, attentionOnly],
    );
 
    const sorted = useMemo(() => {
-      const keyOf = (p: ProjectCardData) => (sortKey === "name" ? p.name : sortKey === "unit" ? p.unitName ?? "" : sortKey === "status" ? p.statusLabel : sortKey === "people" ? p.people.length : p.allocatedPercent);
+      const keyOf = (p: ProjectCardData) => (sortKey === "name" ? p.name : sortKey === "unit" ? p.unitName ?? "" : sortKey === "status" ? p.statusLabel : p.people.length);
       return [...filtered].sort((a, b) => {
          const x = keyOf(a);
          const y = keyOf(b);
@@ -105,13 +100,11 @@ export default function ProjectsList({ projects, units }: { projects: ProjectCar
    const planned = projects.filter((p) => p.status === "PLANNED").length;
 
    const filters: { key: string; label: string }[] = [];
-   if (unit !== "ALL") filters.push({ key: "unit", label: `Unit: ${units.find((u) => u.id === unit)?.name ?? ""}` });
    if (status !== "ALL") filters.push({ key: "status", label: `Status: ${STATUSES.find((s) => s.key === status)?.label}` });
    if (attentionOnly) filters.push({ key: "attention", label: "Needs attention" });
    if (q) filters.push({ key: "q", label: `Search: ${query.trim()}` });
    function remove(key: string) {
       setShown(PAGE_SIZE);
-      if (key === "unit") setUnit("ALL");
       if (key === "status") setStatus("ALL");
       if (key === "attention") setAttentionOnly(false);
       if (key === "q") setQuery("");
@@ -149,15 +142,6 @@ export default function ProjectsList({ projects, units }: { projects: ProjectCar
                   ))}
                </div>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by unit">
-               <span className="w-14 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Unit</span>
-               <button type="button" aria-pressed={unit === "ALL"} onClick={() => { setUnit("ALL"); setShown(PAGE_SIZE); }} className={chipClass(unit === "ALL")}>All units</button>
-               {units.map((u) => (
-                  <button key={u.id} type="button" aria-pressed={unit === u.id} onClick={() => { setUnit(u.id); setShown(PAGE_SIZE); }} className={chipClass(unit === u.id)}>
-                     {u.name} ({projects.filter((p) => p.unitId === u.id).length})
-                  </button>
-               ))}
-            </div>
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by status">
                <span className="w-14 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Status</span>
                {STATUSES.map((s) => (
@@ -165,7 +149,7 @@ export default function ProjectsList({ projects, units }: { projects: ProjectCar
                ))}
                <button type="button" aria-pressed={attentionOnly} onClick={() => { setAttentionOnly((v) => !v); setShown(PAGE_SIZE); }} className={`${chipClass(attentionOnly)} ml-2`}>Needs attention</button>
             </div>
-            <ActiveFilters filters={filters} onRemove={remove} onClearAll={() => { setUnit("ALL"); setStatus("ALL"); setAttentionOnly(false); setQuery(""); setShown(PAGE_SIZE); }} shown={filtered.length} total={projects.length} />
+            <ActiveFilters filters={filters} onRemove={remove} onClearAll={() => { setStatus("ALL"); setAttentionOnly(false); setQuery(""); setShown(PAGE_SIZE); }} shown={filtered.length} total={projects.length} />
          </div>
 
          {view === "tiles" ? (
@@ -178,11 +162,11 @@ export default function ProjectsList({ projects, units }: { projects: ProjectCar
                      tone={p.unitTone}
                      title={p.name}
                      subtitle={`${p.code}${p.client ? ` · ${p.client}` : ""} · ${p.statusLabel}`}
-                     lead={<span className="truncate">{p.unitName ?? "No unit"} · Dev manager: {p.dm ?? "not set"}{p.reasons.length > 0 ? ` · ${p.reasons[0]}` : ""}</span>}
+                     lead={<span className="truncate">Dev manager: {p.dm ?? "not set"}{p.reasons.length > 0 ? ` · ${p.reasons[0]}` : ""}</span>}
                      left={{ value: p.people.length, label: "people" }}
                      right={{ value: p.teamLeadCount, label: p.teamLeadCount === 1 ? "team lead" : "team leads" }}
                      percent={p.allocatedPercent}
-                     percentLabel={`${p.allocatedPercent}% allocated`}
+                     percentLabel={`${p.allocatedFte ?? Math.round(p.allocatedPercent * p.people.length) / 100} full-time equivalents · ${p.allocatedPercent}% average share`}
                   />
                ))}
             </div>
@@ -192,12 +176,10 @@ export default function ProjectsList({ projects, units }: { projects: ProjectCar
                   <thead>
                      <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
                         <th className="px-4 py-3 font-medium"><button type="button" onClick={() => sortBy("name")} className="uppercase tracking-wide hover:text-ink">Project{arrow("name")}</button></th>
-                        <th className="hidden px-4 py-3 font-medium md:table-cell"><button type="button" onClick={() => sortBy("unit")} className="uppercase tracking-wide hover:text-ink">Unit{arrow("unit")}</button></th>
                         <th className="px-4 py-3 font-medium"><button type="button" onClick={() => sortBy("status")} className="uppercase tracking-wide hover:text-ink">Status{arrow("status")}</button></th>
                         <th className="hidden px-4 py-3 font-medium lg:table-cell">Dev manager</th>
                         <th className="hidden px-4 py-3 font-medium lg:table-cell">Team leads</th>
                         <th className="hidden px-4 py-3 font-medium md:table-cell"><button type="button" onClick={() => sortBy("people")} className="uppercase tracking-wide hover:text-ink">People{arrow("people")}</button></th>
-                        <th className="hidden px-4 py-3 font-medium md:table-cell"><button type="button" onClick={() => sortBy("allocation")} className="uppercase tracking-wide hover:text-ink">Allocated{arrow("allocation")}</button></th>
                      </tr>
                   </thead>
                   <tbody>
@@ -210,7 +192,6 @@ export default function ProjectsList({ projects, units }: { projects: ProjectCar
                                  {p.reasons.length > 0 && <span className="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">{p.reasons[0]}{p.reasons.length > 1 ? ` +${p.reasons.length - 1}` : ""}</span>}
                               </Link>
                            </td>
-                           <td className="hidden px-4 py-3 md:table-cell">{p.unitName ?? <span className="text-slate-400">—</span>}</td>
                            <td className="px-4 py-3"><Badge variant={STATUS_VARIANT[p.status] ?? "neutral"}>{p.statusLabel}</Badge></td>
                            <td className="hidden px-4 py-3 lg:table-cell">{p.dm ?? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">Not set</span>}</td>
                            <td className="hidden px-4 py-3 lg:table-cell">
@@ -220,14 +201,6 @@ export default function ProjectsList({ projects, units }: { projects: ProjectCar
                               <span className="flex items-center">
                                  {p.people.slice(0, 3).map((name, i) => <span key={name} className={i > 0 ? "-ml-2" : ""}><Avatar name={name} size={24} /></span>)}
                                  <span className="ml-1.5 text-xs text-slate-500">{p.people.length}</span>
-                              </span>
-                           </td>
-                           <td className="hidden px-4 py-3 md:table-cell">
-                              <span className="flex items-center gap-2">
-                                 <span className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`${p.allocatedPercent}% allocated`}>
-                                    <span className="block h-full rounded-full bg-sky-500" style={{ width: `${Math.min(100, p.allocatedPercent)}%` }} />
-                                 </span>
-                                 <span className="text-xs text-slate-500">{p.allocatedPercent}%</span>
                               </span>
                            </td>
                         </tr>

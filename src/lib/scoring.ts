@@ -210,7 +210,7 @@ export async function transitionReviewPeriod(reviewPeriodId: number, to: ReviewP
 
 export async function getScoringTemplateForUser(targetUserId: number, reviewPeriodDate: Date = new Date()) {
   const target = await prisma.user.findUnique({ where: { id: targetUserId }, select: { roleId: true } });
-  if (!target?.roleId) throw new ReviewWorkflowError("The user has no staff role and cannot be scored.");
+  if (!target?.roleId) throw new ReviewWorkflowError("The user has no employee role and cannot be scored.");
   return resolveKpiTemplate({ roleId: target.roleId, reviewPeriodDate });
 }
 

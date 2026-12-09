@@ -1,0 +1,1104 @@
+{
+  "date": "2026-12-09",
+  "timezone": "Asia/Karachi",
+  "environment": "Local production build on port 3002; disposable MySQL databases for destructive scenarios",
+  "deployedToProduction": false,
+  "uiChanges": [
+    "Theme based on https://xpertdigital.co/: cyan-to-teal gradients, dark teal navigation, green active accents",
+    "Locally hosted Poppins typography, light surfaces, readable text and buttons",
+    "Distinct navigation icons and separate project contacts",
+    "Coordinated dark theme"
+  ],
+  "checks": {
+    "unitAndComponent": {
+      "files": 152,
+      "passed": 1188,
+      "failed": 0
+    },
+    "realMySQL": {
+      "files": 15,
+      "passed": 145,
+      "failed": 0,
+      "includes": "Persisted roles, complete delivery hierarchy, scoped project roster, employee profile access, unrelated-project denial, reporting cycles, concurrent changes, leave and assignment workflows"
+    },
+    "liveAccounts": {
+      "accounts": 12,
+      "checks": 120,
+      "failed": 0,
+      "roles": [
+        "Super Admin",
+        "Software Engineer",
+        "Associate Software Engineer",
+        "Project Manager",
+        "Senior Software Engineer",
+        "Dev Manager",
+        "Head of Projects",
+        "Head of Program Management",
+        "Head of Architecture & Delivery",
+        "Tech Lead",
+        "Chief Digital Officer"
+      ],
+      "results": [
+        {
+          "actor": 1,
+          "role": "Super Admin",
+          "path": "/home",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 1,
+          "role": "Super Admin",
+          "path": "/resources/my-projects",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 1,
+          "role": "Super Admin",
+          "path": "/leave",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 1,
+          "role": "Super Admin",
+          "path": "/servicedesk",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 1,
+          "role": "Super Admin",
+          "path": "/admin/users",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 1,
+          "role": "Super Admin",
+          "path": "/admin/roles",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 1,
+          "role": "Super Admin",
+          "path": "/admin/departments",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 1,
+          "role": "Super Admin",
+          "path": "/admin/projects",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 1,
+          "role": "Super Admin",
+          "path": "/me",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 1,
+          "role": "Super Admin",
+          "path": "/performance/360/64",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 60,
+          "role": "Software Engineer",
+          "path": "/home",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 60,
+          "role": "Software Engineer",
+          "path": "/resources/my-projects",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 60,
+          "role": "Software Engineer",
+          "path": "/leave",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 60,
+          "role": "Software Engineer",
+          "path": "/servicedesk",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 60,
+          "role": "Software Engineer",
+          "path": "/admin/users",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 60,
+          "role": "Software Engineer",
+          "path": "/admin/roles",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 60,
+          "role": "Software Engineer",
+          "path": "/admin/departments",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 60,
+          "role": "Software Engineer",
+          "path": "/admin/projects",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 60,
+          "role": "Software Engineer",
+          "path": "/me",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 60,
+          "role": "Software Engineer",
+          "path": "/performance/360/64",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 62,
+          "role": "Associate Software Engineer",
+          "path": "/home",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 62,
+          "role": "Associate Software Engineer",
+          "path": "/resources/my-projects",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 62,
+          "role": "Associate Software Engineer",
+          "path": "/leave",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 62,
+          "role": "Associate Software Engineer",
+          "path": "/servicedesk",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 62,
+          "role": "Associate Software Engineer",
+          "path": "/admin/users",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 62,
+          "role": "Associate Software Engineer",
+          "path": "/admin/roles",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 62,
+          "role": "Associate Software Engineer",
+          "path": "/admin/departments",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 62,
+          "role": "Associate Software Engineer",
+          "path": "/admin/projects",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 62,
+          "role": "Associate Software Engineer",
+          "path": "/me",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 62,
+          "role": "Associate Software Engineer",
+          "path": "/performance/360/64",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 64,
+          "role": "Project Manager",
+          "path": "/home",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 64,
+          "role": "Project Manager",
+          "path": "/resources/my-projects",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 64,
+          "role": "Project Manager",
+          "path": "/leave",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 64,
+          "role": "Project Manager",
+          "path": "/servicedesk",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 64,
+          "role": "Project Manager",
+          "path": "/admin/users",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 64,
+          "role": "Project Manager",
+          "path": "/admin/roles",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 64,
+          "role": "Project Manager",
+          "path": "/admin/departments",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 64,
+          "role": "Project Manager",
+          "path": "/admin/projects",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 64,
+          "role": "Project Manager",
+          "path": "/me",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 64,
+          "role": "Project Manager",
+          "path": "/performance/360/64",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 67,
+          "role": "Senior Software Engineer",
+          "path": "/home",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 67,
+          "role": "Senior Software Engineer",
+          "path": "/resources/my-projects",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 67,
+          "role": "Senior Software Engineer",
+          "path": "/leave",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 67,
+          "role": "Senior Software Engineer",
+          "path": "/servicedesk",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 67,
+          "role": "Senior Software Engineer",
+          "path": "/admin/users",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 67,
+          "role": "Senior Software Engineer",
+          "path": "/admin/roles",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 67,
+          "role": "Senior Software Engineer",
+          "path": "/admin/departments",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 67,
+          "role": "Senior Software Engineer",
+          "path": "/admin/projects",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 67,
+          "role": "Senior Software Engineer",
+          "path": "/me",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 67,
+          "role": "Senior Software Engineer",
+          "path": "/performance/360/64",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 68,
+          "role": "Dev Manager",
+          "path": "/home",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 68,
+          "role": "Dev Manager",
+          "path": "/resources/my-projects",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 68,
+          "role": "Dev Manager",
+          "path": "/leave",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 68,
+          "role": "Dev Manager",
+          "path": "/servicedesk",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 68,
+          "role": "Dev Manager",
+          "path": "/admin/users",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 68,
+          "role": "Dev Manager",
+          "path": "/admin/roles",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 68,
+          "role": "Dev Manager",
+          "path": "/admin/departments",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 68,
+          "role": "Dev Manager",
+          "path": "/admin/projects",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 68,
+          "role": "Dev Manager",
+          "path": "/me",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 68,
+          "role": "Dev Manager",
+          "path": "/performance/360/64",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 113,
+          "role": "Head of Projects",
+          "path": "/home",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 113,
+          "role": "Head of Projects",
+          "path": "/resources/my-projects",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 113,
+          "role": "Head of Projects",
+          "path": "/leave",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 113,
+          "role": "Head of Projects",
+          "path": "/servicedesk",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 113,
+          "role": "Head of Projects",
+          "path": "/admin/users",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 113,
+          "role": "Head of Projects",
+          "path": "/admin/roles",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 113,
+          "role": "Head of Projects",
+          "path": "/admin/departments",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 113,
+          "role": "Head of Projects",
+          "path": "/admin/projects",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 113,
+          "role": "Head of Projects",
+          "path": "/me",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 113,
+          "role": "Head of Projects",
+          "path": "/performance/360/64",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 155,
+          "role": "Head of Program Management",
+          "path": "/home",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 155,
+          "role": "Head of Program Management",
+          "path": "/resources/my-projects",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 155,
+          "role": "Head of Program Management",
+          "path": "/leave",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 155,
+          "role": "Head of Program Management",
+          "path": "/servicedesk",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 155,
+          "role": "Head of Program Management",
+          "path": "/admin/users",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 155,
+          "role": "Head of Program Management",
+          "path": "/admin/roles",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 155,
+          "role": "Head of Program Management",
+          "path": "/admin/departments",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 155,
+          "role": "Head of Program Management",
+          "path": "/admin/projects",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 155,
+          "role": "Head of Program Management",
+          "path": "/me",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 155,
+          "role": "Head of Program Management",
+          "path": "/performance/360/64",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 159,
+          "role": "Head of Architecture & Delivery",
+          "path": "/home",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 159,
+          "role": "Head of Architecture & Delivery",
+          "path": "/resources/my-projects",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 159,
+          "role": "Head of Architecture & Delivery",
+          "path": "/leave",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 159,
+          "role": "Head of Architecture & Delivery",
+          "path": "/servicedesk",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 159,
+          "role": "Head of Architecture & Delivery",
+          "path": "/admin/users",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 159,
+          "role": "Head of Architecture & Delivery",
+          "path": "/admin/roles",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 159,
+          "role": "Head of Architecture & Delivery",
+          "path": "/admin/departments",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 159,
+          "role": "Head of Architecture & Delivery",
+          "path": "/admin/projects",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 159,
+          "role": "Head of Architecture & Delivery",
+          "path": "/me",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 159,
+          "role": "Head of Architecture & Delivery",
+          "path": "/performance/360/64",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 163,
+          "role": "Tech Lead",
+          "path": "/home",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 163,
+          "role": "Tech Lead",
+          "path": "/resources/my-projects",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 163,
+          "role": "Tech Lead",
+          "path": "/leave",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 163,
+          "role": "Tech Lead",
+          "path": "/servicedesk",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 163,
+          "role": "Tech Lead",
+          "path": "/admin/users",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 163,
+          "role": "Tech Lead",
+          "path": "/admin/roles",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 163,
+          "role": "Tech Lead",
+          "path": "/admin/departments",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 163,
+          "role": "Tech Lead",
+          "path": "/admin/projects",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 163,
+          "role": "Tech Lead",
+          "path": "/me",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 163,
+          "role": "Tech Lead",
+          "path": "/performance/360/64",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 164,
+          "role": "Chief Digital Officer",
+          "path": "/home",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 164,
+          "role": "Chief Digital Officer",
+          "path": "/resources/my-projects",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 164,
+          "role": "Chief Digital Officer",
+          "path": "/leave",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 164,
+          "role": "Chief Digital Officer",
+          "path": "/servicedesk",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 164,
+          "role": "Chief Digital Officer",
+          "path": "/admin/users",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 164,
+          "role": "Chief Digital Officer",
+          "path": "/admin/roles",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 164,
+          "role": "Chief Digital Officer",
+          "path": "/admin/departments",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 164,
+          "role": "Chief Digital Officer",
+          "path": "/admin/projects",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 164,
+          "role": "Chief Digital Officer",
+          "path": "/me",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 164,
+          "role": "Chief Digital Officer",
+          "path": "/performance/360/64",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 172,
+          "role": "Tech Lead",
+          "path": "/home",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 172,
+          "role": "Tech Lead",
+          "path": "/resources/my-projects",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 172,
+          "role": "Tech Lead",
+          "path": "/leave",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 172,
+          "role": "Tech Lead",
+          "path": "/servicedesk",
+          "status": 200,
+          "expected": "allowed",
+          "passed": true
+        },
+        {
+          "actor": 172,
+          "role": "Tech Lead",
+          "path": "/admin/users",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 172,
+          "role": "Tech Lead",
+          "path": "/admin/roles",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 172,
+          "role": "Tech Lead",
+          "path": "/admin/departments",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 172,
+          "role": "Tech Lead",
+          "path": "/admin/projects",
+          "status": 307,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 172,
+          "role": "Tech Lead",
+          "path": "/me",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        },
+        {
+          "actor": 172,
+          "role": "Tech Lead",
+          "path": "/performance/360/64",
+          "status": 303,
+          "expected": "denied",
+          "passed": true
+        }
+      ]
+    },
+    "excelExport": [
+      {
+        "actor": 1,
+        "status": 200,
+        "expected": 200,
+        "passed": true,
+        "worksheets": 9
+      },
+      {
+        "actor": 64,
+        "status": 403,
+        "expected": 403,
+        "passed": true,
+        "worksheets": 0
+      }
+    ],
+    "lint": "passed",
+    "applicationTypeCheck": "passed in production build",
+    "testTypeCheck": "passed",
+    "productionBuild": "passed; Next.js 16.5.1",
+    "prismaSchema": "validated",
+    "migrations": "Complete migration history applied successfully to a fresh disposable database; status up to date",
+    "dependencyTree": "checked",
+    "productionDependencyAudit": {
+      "info": 0,
+      "low": 0,
+      "moderate": 6,
+      "high": 0,
+      "critical": 0,
+      "total": 6
+    }
+  },
+  "fixes": [
+    "Added missing navigation icons instead of chart fallbacks",
+    "Aligned stale database test expectations with Employee Roles, project-based visibility, and scoring feature flag",
+    "Updated Next.js, Nodemailer and Prisma; patched database/archive transitive dependencies",
+    "Configured ExcelJS to use its native Node entry so optional cloud integrations do not break production bundling",
+    "Limited release-soon planner attention alerts to the next 30 days; added a far-future release regression test",
+    "Excluded public font assets from login proxy so Poppins loads for unauthenticated sign-in screens"
+  ],
+  "versions": {
+    "next": "16.5.1",
+    "nodemailer": "10.1.4",
+    "prisma": "7.10.1"
+  },
+  "limitations": [
+    "Browser integration host was unavailable. A native Chrome preview was attempted but could not be reliably captured after refresh. Full visual, mobile viewport and keyboard interaction sign-off remains pending; rendered HTML checks and component tests passed.",
+    "Six moderate production audit findings remain in ExcelJS transitive dependencies (glob and uuid chains). npm suggests a major ExcelJS downgrade; it was not forced.",
+    "The external production environment, TLS, production credentials, SMTP delivery, backups and deployment rollback have not been tested or deployed in this task.",
+    "Local disk space was low. Regenerable Next.js compiler caches were removed; disk capacity should be checked before deployment."
+  ],
+  "logs": {
+    "unit": "/tmp/xone-launch-tests-final.log",
+    "database": "/tmp/xone-launch-db-tests-final.log",
+    "build": "/tmp/xone-launch-final-build.log",
+    "lint": "/tmp/xone-launch-lint-final.log",
+    "testTypes": "/tmp/xone-launch-test-types-final.log",
+    "migrations": "/tmp/xone-launch-migrations.log",
+    "audit": "/tmp/xone-launch-audit-final.json"
+  },
+  "themeReference": "https://xpertdigital.co/",
+  "themeFollowup": {
+    "unitTests": 1189,
+    "productionBuild": "passed",
+    "fontAndLoginHTTPChecks": {
+      "login": 200,
+      "brandedLogin": true,
+      "poppins": true,
+      "teal": true,
+      "gradient": true,
+      "fonts": [
+        {
+          "weight": 400,
+          "status": 200,
+          "bytes": 154628,
+          "valid": true
+        },
+        {
+          "weight": 500,
+          "status": 200,
+          "bytes": 152860,
+          "valid": true
+        },
+        {
+          "weight": 600,
+          "status": 200,
+          "bytes": 151516,
+          "valid": true
+        },
+        {
+          "weight": 700,
+          "status": 200,
+          "bytes": 150292,
+          "valid": true
+        }
+      ],
+      "actualFontBytesVerified": true
+    },
+    "testTypeCheck": "passed"
+  }
+}

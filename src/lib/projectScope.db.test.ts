@@ -42,11 +42,13 @@ async function seedWorld(): Promise<World> {
   const dm = await mkUser("dm", rDm);
   const tl = await mkUser("tl", rTl);
   const pm = await mkUser("pm", rPm);
+  const pmoDepartment = await prisma.department.create({ data: { name: "Project Management" } });
+  await prisma.user.update({ where: { id: pm }, data: { departmentId: pmoDepartment.id } });
   const dev = await mkUser("dev", rDev);
   const mgmt = await mkUser("mgmt", rMgmt);
 
-  const projectA = (await createProject({ projectCode: "A", name: "Project A", developmentManagerUserId: dm, projectManagerUserId: pm, initialTeamLeadUserIds: [tl], createdBy: dm })).id;
-  const projectB = (await createProject({ projectCode: "B", name: "Project B", developmentManagerUserId: dm, createdBy: dm })).id;
+  const projectA = (await createProject({ projectCode: "A", name: "Project A", developmentManagerUserId: dm, projectManagerUserId: pm, initialTeamLeadUserIds: [tl], leadershipAllocationPercentages: { [dm]: 50 }, createdBy: dm })).id;
+  const projectB = (await createProject({ projectCode: "B", name: "Project B", developmentManagerUserId: dm, leadershipAllocationPercentages: { [dm]: 50 }, createdBy: dm })).id;
 
   await createAssignment({ projectId: projectA, userId: dev, teamLeadUserId: tl, requireTeamLead: true, allocationPercentage: 100, assignedByUserId: dm });
 
@@ -82,7 +84,7 @@ describe("project-scoped access", () => {
     await prisma.userProjectScope.create({ data: { userId: w.mgmt, projectId: w.projectA } });
     const scope = await getResourceScope(w.user(w.mgmt, ["canViewAllResources"]));
     expect(scope).toContain(w.dev);
-    expect(scope).not.toContain(w.dm); // dm has no assignment on project A itself, only leads it
+    expect(scope).toContain(w.dm); // leadership capacity is now booked on the project too
   });
 
   it("getResourceScope: org-wide holder with no override still sees everyone (regression guard)", async () => {

@@ -78,7 +78,7 @@ const HEADER_ALIASES: Record<ImportField, string[]> = {
   fullName: ["name", "full name", "fullname", "person"],
   email: ["email", "e-mail", "email address"],
   username: ["username", "user name", "login"],
-  level: ["level", "role", "staff role"],
+  level: ["level", "role", "employee role"],
   department: ["department", "dept", "team"],
   jobTitle: ["job title", "jobtitle", "title", "position"],
   reportsTo: ["reports to", "reportsto", "manager", "reporting to", "line manager"],

@@ -17,6 +17,7 @@ export interface EffectiveContextAssignmentRow {
    projectCode: string;
    projectName: string;
    projectRole: string | null;
+   projectManager?: { userId: number; fullName: string; roleName?: string } | null;
    projectTeamId: number | null;
    allocationPercentage: number;
    startDate: Date;
@@ -45,6 +46,7 @@ export interface EffectiveAssignmentContext {
    projectCode: string;
    projectName: string;
    projectRole: string | null;
+   projectManager?: { userId: number; fullName: string; roleName?: string } | null;
    allocationPercentage: number;
    startDate: Date;
    plannedReleaseDate: Date | null;
@@ -111,6 +113,7 @@ export function buildEffectiveResourceContext(
       projectCode: row.projectCode,
       projectName: row.projectName,
       projectRole: row.projectRole,
+      projectManager: row.projectManager ?? null,
       allocationPercentage: row.allocationPercentage,
       startDate: row.startDate,
       plannedReleaseDate: row.plannedReleaseDate,

@@ -3,6 +3,7 @@ import { userRef } from "@/lib/selects";
 import { prisma } from "@/lib/prisma";
 import { buildUnitStats, unitSplitsFor, type UnitStats } from "@/lib/unitsCore";
 import { requiresProject } from "@/lib/projectRequirement";
+import { isAssignmentEffective } from "@/lib/resourceAllocationMath";
 
 export interface UnitSummary extends UnitStats {
    id: number;
@@ -19,13 +20,13 @@ async function loadBase(now = new Date()) {
       prisma.project.findMany({ where: { status: { notIn: ["COMPLETED", "CANCELLED"] } }, select: { id: true, name: true, projectCode: true, unitId: true } }),
       prisma.user.findMany({ where: { isActive: true, isSuspended: false }, select: { id: true, fullName: true, departmentId: true } }),
       prisma.projectResourceAssignment.findMany({
-         where: { status: { in: ["ACTIVE", "RELEASE_SCHEDULED"] }, startDate: { lte: now }, user: { isActive: true } },
-         select: { userId: true, projectId: true, allocationPercentage: true },
+         where: { status: { in: ["ACTIVE", "RELEASE_SCHEDULED"] }, startDate: { lte: now }, user: { isActive: true, isSuspended: false } },
+         select: { userId: true, projectId: true, allocationPercentage: true, startDate: true, plannedReleaseDate: true, actualReleaseDate: true, status: true },
       }),
    ]);
    const departmentUnit = new Map(departments.map((d) => [d.id, d.unitId] as const));
    const projectUnit = new Map(projects.map((p) => [p.id, p.unitId] as const));
-   const live = assignments.filter((a) => projectUnit.has(a.projectId)).map((a) => ({ userId: a.userId, projectId: a.projectId, allocation: a.allocationPercentage }));
+   const live = assignments.filter((a) => projectUnit.has(a.projectId) && isAssignmentEffective(a, now)).map((a) => ({ userId: a.userId, projectId: a.projectId, allocation: a.allocationPercentage }));
    // Only units whose people are expected to be on a project report bench.
    const projectUnitIds = new Set(units.filter((u) => requiresProject(u.name)).map((u) => u.id));
    return { units, departments, projects, people, assignments: live, departmentUnit, projectUnit, projectUnitIds };

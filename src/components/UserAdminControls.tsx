@@ -4,7 +4,7 @@ import SearchableSelect from "@/components/ui/SearchableSelect";
 import Toggle from "@/components/ui/Toggle";
 import ConfirmSubmitButton from "@/components/ConfirmSubmitButton";
 
-/** Shared user-management action controls — used by both the User Management list page
+/** Shared user-management action controls — used by both the Employee Management list page
  * (quick actions on each card) and a person's detail page (full controls). Every action
  * these post to accepts an optional hidden `returnTo` field; omit it to return to the list. */
 
@@ -52,11 +52,11 @@ export function AdminRoleControl({
     <form action={updateUserAdminRoleAction} className="flex items-center gap-1.5">
       <input type="hidden" name="userId" value={userId} />
       {returnTo && <input type="hidden" name="returnTo" value={returnTo} />}
-      <span className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Admin role</span>
+      <span className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Permission role</span>
       <SearchableSelect
         name="adminRoleId"
         defaultValue={adminRoleId ? String(adminRoleId) : ""}
-        emptyOptionLabel="No admin access"
+        emptyOptionLabel="No permission role"
         options={adminRoleOptions}
         className="w-40"
       />

@@ -28,7 +28,7 @@ export default function Card({
   return (
     <div
       className={`rounded-2xl p-5 shadow-[var(--shadow-card)] transition-all duration-200 ease-out ${
-        dark ? "bg-gradient-to-br from-[#312e81] to-[#1e1b4b] text-white" : CARD_TINTS[tint]
+        dark ? "bg-gradient-to-br from-[#004152] to-[#061b27] text-white" : CARD_TINTS[tint]
       } ${
         interactive
           ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-[var(--shadow-card-hover)]"

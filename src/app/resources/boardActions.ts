@@ -1,5 +1,6 @@
 "use server";
 
+
 import { revalidatePath } from "next/cache";
 import { hasCapability, requireUser, type UserWithRole } from "@/lib/auth";
 import { getResourceScope } from "@/lib/authorization";
@@ -67,29 +68,23 @@ export async function applyBoardChange(change: BoardChange): Promise<BoardAction
       }
 
       if (!change.targetProjectId || !change.teamLeadUserId) return { ok: false, error: "Choose a project and a Team Lead." };
-      if (!Number.isFinite(change.percent) || change.percent < 1 || change.percent > 100) return { ok: false, error: "Time on the project must be between 1 and 100." };
       const target = await prisma.project.findUnique({ where: { id: change.targetProjectId }, select: { name: true } });
       if (!target) return { ok: false, error: "Project not found." };
-      const confirmed = Boolean(change.confirmationToken);
 
       if (change.kind === "assign") {
          if (!hasCapability(actor, "canAssignResources")) return { ok: false, error: "You cannot assign people." };
          const future = date.getTime() > Date.now();
-         const result = await createAssignmentWithConfirmation({
+         await createAssignmentWithConfirmation({
             projectId: change.targetProjectId,
             teamLeadUserId: change.teamLeadUserId,
             requireTeamLead: true,
             future,
             userId: change.userId,
-            allocationPercentage: change.percent,
+            allocationPercentage: 100,
             startDate: date,
             assignedByUserId: actor.id,
-            confirmed,
-            confirmationToken: change.confirmationToken,
+            confirmed: false,
          });
-         if (result.requiresConfirmation) {
-            return { ok: false, needsConfirmation: true, token: result.confirmationToken ?? "", wouldBe: result.overallocation?.wouldBeTotal ?? 0 };
-         }
          revalidatePath("/resources");
          revalidatePath(`/resources/${change.userId}`);
          return { ok: true, message: resultMessage("assign", person.fullName, target.name, change.date, todayIso()) };
@@ -109,14 +104,9 @@ export async function applyBoardChange(change: BoardChange): Promise<BoardAction
          targetProjectId: change.targetProjectId,
          targetTeamLeadUserId: change.teamLeadUserId,
          effectiveDate: date,
-         allocationPercentage: change.percent,
+         allocationPercentage: 100,
          actorId: actor.id,
-         confirmed,
-         confirmationToken: change.confirmationToken,
       });
-      if (result.requiresConfirmation) {
-         return { ok: false, needsConfirmation: true, token: result.confirmationToken ?? "", wouldBe: result.overallocation?.wouldBeTotal ?? 0 };
-      }
       revalidatePath("/resources");
       revalidatePath(`/resources/${change.userId}`);
       return {

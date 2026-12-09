@@ -10,7 +10,7 @@ import type { SidebarGroup } from "@/components/SidebarShell";
 vi.mock("@/lib/auth", () => ({
    getCurrentUser: vi.fn(),
    isSuperAdmin: vi.fn((user: UserWithRole) => user.isSuperAdmin === true),
-   hasCapability: vi.fn((user: UserWithRole, capability: string) => user.isSuperAdmin === true || user.adminRole?.[capability as keyof NonNullable<UserWithRole["adminRole"]>] === true),
+   hasCapability: vi.fn((user: UserWithRole, capability: string) => user.isSuperAdmin === true || user.role?.[capability as keyof NonNullable<UserWithRole["role"]>] === true),
 }));
 vi.mock("@/app/actions", () => ({ logoutAction: vi.fn() }));
 
@@ -27,7 +27,7 @@ const routeExists = (href: string) => ROUTES.some((pattern) => pattern.test(href
 
 const persona = (caps: Record<string, boolean> = {}, options: { top?: boolean; superAdmin?: boolean } = {}) => ({
    id: 7, fullName: "Example", isSuperAdmin: options.superAdmin ?? false,
-   role: { name: "Employee", isTopOfHierarchy: options.top ?? false }, adminRole: Object.keys(caps).length ? caps : null,
+   role: { ...caps, name: "Employee", isTopOfHierarchy: options.top ?? false }, adminRole: Object.keys(caps).length ? caps : null,
 }) as unknown as UserWithRole;
 
 async function nav(user: UserWithRole) {
@@ -72,40 +72,40 @@ describe("F4 navigation integrity", () => {
 
    it("groups are the coherent V1 set and never empty", async () => {
       const { groups } = await nav(PERSONAS.superAdmin);
-      expect(groups.map((g) => g.label)).toEqual(["Home", "My Work", "Team", "Resources", "Performance", "Insights", "Organization", "Administration"]);
+      expect(groups.map((g) => g.label)).toEqual(["Home", "My Work", "Resources", "Administration"]);
       for (const persona of Object.values(PERSONAS)) expect((await nav(persona)).groups.every((g) => g.items.length > 0)).toBe(true);
    });
 
    it("employee sees personal routes only: no Resource, KPI or user administration", async () => {
       const { hrefs, items } = await nav(PERSONAS.employee);
-      for (const href of ["/home", "/attention", "/resources/my-projects", "/me", "/leave", "/leave/team"]) expect(hrefs.has(href)).toBe(true);
+      for (const href of ["/home", "/attention", "/resources/my-projects", "/me", "/leave"]) expect(hrefs.has(href)).toBe(true);
       expect([...hrefs].filter((href) => href.startsWith("/admin/"))).toEqual([]);
       for (const href of ["/resources", "/resources/bench", "/team/360", "/analytics", "/performance/scores"]) expect(hrefs.has(href)).toBe(false);
       expect(items.some((item) => item.group === "Administration")).toBe(false);
    });
 
-   it("team lead gets Team Lead 360 and scoring work but no organization-wide Resource or user administration", async () => {
+   it("team lead retains resource allocation while hidden sections stay absent", async () => {
       const { hrefs } = await nav(PERSONAS.teamLead);
-      for (const href of ["/team/360", "/team", "/resources", "/resources/requests"]) expect(hrefs.has(href)).toBe(true);
+      for (const href of ["/resources", "/resources/overview", "/resources/timeline"]) expect(hrefs.has(href)).toBe(true);
       for (const href of ["/admin/users", "/admin/resource-demand", "/admin/resource-forecast", "/admin/departments", "/admin/roles", "/admin/admin-roles", "/admin/audit-log", "/admin/leave-types", "/admin/project-readiness"]) expect(hrefs.has(href)).toBe(false);
    });
 
-   it("management gets insight and read routes without any edit/administration tabs it has no capability for", async () => {
+   it("management retains permitted administration while insight menus stay hidden", async () => {
       const { hrefs } = await nav(PERSONAS.management);
-      for (const href of ["/admin/management-360", "/analytics", "/performance/scores", "/admin/audit-log", "/leave/team"]) expect(hrefs.has(href)).toBe(true);
+      for (const href of ["/admin/audit-log", "/attention"]) expect(hrefs.has(href)).toBe(true);
       for (const href of ["/admin/users", "/admin/roles", "/admin/admin-roles", "/admin/leave-types", "/admin/skills", "/admin/settings", "/admin/projects"]) expect(hrefs.has(href)).toBe(false);
    });
 
    it("resource manager gets the resource routes (readiness is no longer in the sidebar) but not KPI administration", async () => {
       const { hrefs } = await nav(PERSONAS.resourceManager);
-      for (const href of ["/admin/resource-management", "/resources", "/resources/bench", "/admin/resource-demand", "/admin/resource-forecast", "/admin/skills", "/admin/projects"]) expect(hrefs.has(href)).toBe(true);
+      for (const href of ["/resources", "/resources/bench", "/admin/projects"]) expect(hrefs.has(href)).toBe(true);
       expect(hrefs.has("/admin/project-readiness")).toBe(false);
       for (const href of ["/admin/roles", "/admin/kpis", "/admin/users", "/performance/calibration"]) expect(hrefs.has(href)).toBe(false);
    });
 
-   it("labels that used to collide are now distinct (score requests vs resource requests)", async () => {
-      const { items } = await nav(PERSONAS.teamLead);
-      expect(items.find((item) => item.href === "/concerns")?.label).toBe("Score requests");
-      expect(items.find((item) => item.href === "/resources/requests")?.label).toBe("Requests");
+   it("requested hidden navigation stays absent even for Super Admin", async () => {
+      const { hrefs } = await nav(PERSONAS.superAdmin);
+      for (const href of ["/team", "/team/360", "/leave/team", "/analytics", "/performance/scores", "/concerns", "/comments", "/resources/requests", "/admin/resource-demand", "/admin/resource-forecast", "/resources/pmo"]) expect(hrefs.has(href)).toBe(false);
+      expect(hrefs.has("/admin/hierarchy")).toBe(true);
    });
 });

@@ -18,10 +18,9 @@ export default async function BenchPage({ searchParams }: { searchParams: Promis
    if (!canView) return <NoAccess />;
    const sp = await searchParams;
 
-   const unitFilter = sp.unit && Number.isInteger(Number(sp.unit)) ? Number(sp.unit) : null;
    const departmentFilter = sp.department && Number.isInteger(Number(sp.department)) ? Number(sp.department) : null;
    const [allBench, dropProjects] = await Promise.all([getBenchUsers(user), canAssign ? getAssignableProjects() : Promise.resolve([])]);
-   const benchUsers = allBench.filter((u) => (unitFilter === null || u.unitId === unitFilter) && (departmentFilter === null || u.departmentId === departmentFilter));
+   const benchUsers = allBench.filter((u) => (departmentFilter === null || u.departmentId === departmentFilter));
 
    const people: BenchPerson[] = await Promise.all(
       benchUsers.map(async (u) => {

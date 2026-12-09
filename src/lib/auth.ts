@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { sessionCookieSecure } from "@/lib/sessionCookie";
 import {
   createSessionToken,
   verifySessionToken,
@@ -38,7 +39,7 @@ export async function establishSession(userId: number): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: sessionCookieSecure(),
     sameSite: "lax",
     path: "/",
     maxAge: SESSION_MAX_AGE_SECONDS,
@@ -61,12 +62,12 @@ export const getCurrentUser = cache(async (): Promise<UserWithRole | null> => {
 
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
-    include: { role: true, adminRole: true },
+    include: { role: true },
     omit: { passwordHash: true, profileImage: true },
   });
   if (!user || !user.isActive || user.isSuspended || session.sessionVersion !== user.sessionVersion) return null;
 
-  return user;
+  return { ...user, adminRole: null, isAdmin: user.isSuperAdmin || APP_ADMIN_CAPABILITIES.some(key => user.role?.[key]) };
 });
 
 export async function requireUser(): Promise<UserWithRole> {
@@ -89,7 +90,7 @@ export function isSuperAdmin(user: UserWithRole): boolean {
 
 export function hasCapability(user: UserWithRole, capability: AdminCapability): boolean {
   if (isSuperAdmin(user)) return true;
-  return user.adminRole?.[capability] ?? false;
+  return user.role?.[capability === "canManageAdminRoles" ? "canManageStaffRoles" : capability] ?? false;
 }
 
 /** Gate for a specific admin action/page — redirects home if the user lacks this capability. */
@@ -108,7 +109,7 @@ export async function requireAnyCapability(capabilities: AdminCapability[]): Pro
 
 /**
  * Staff Role ("Level" — what drives KPI scoring) is admin-only visible everywhere outside the
- * admin User Management screens. Job Title (free text) is shown to everyone instead. A person's
+ * admin Employee Management screens. Job Title (free text) is shown to everyone instead. A person's
  * title never grants access on its own — this only ever gates what's *displayed*.
  */
 export function canViewStaffLevel(viewer: UserWithRole): boolean {

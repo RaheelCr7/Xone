@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
   // Development only: lets the dev server be opened as http://127.0.0.1:<port> as well as localhost.
   allowedDevOrigins: ["127.0.0.1"],
   poweredByHeader: false,
+  // ExcelJS uses Node streams and optional archive integrations; load its native Node entry.
+  serverExternalPackages: ["exceljs"],
   async headers() {
     return [{ source: "/(.*)", headers: SECURITY_HEADERS }];
   },

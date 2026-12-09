@@ -1,3 +1,4 @@
+import { SCORING_ENABLED, isScoringCapability } from "@/lib/features";
 import { userRef } from "@/lib/selects";
 // XOne AI Tool Registry — controlled functions the LLM may invoke.
 // Every tool enforces permissions before returning data.
@@ -49,7 +50,7 @@ export const AI_TOOLS: AITool[] = [
          properties: {
             name: { type: "string", description: "Resource name (partial match)" },
             department: { type: "string", description: "Department name" },
-            role: { type: "string", description: "Staff role name" },
+            role: { type: "string", description: "Employee role name" },
             skill: { type: "string", description: "Skill name" },
             availableOnly: { type: "boolean", description: "Only show resources with available capacity" },
             limit: { type: "number", description: "Max results (default 20)" },
@@ -83,7 +84,7 @@ export const AI_TOOLS: AITool[] = [
 
    {
       name: "getResourceDetails",
-      description: "Get detailed information about a specific resource including projects, allocation, skills, and KPI.",
+      description: "Get detailed information about a specific resource including projects, allocation and skills.",
       inputSchema: {
          type: "object",
          properties: { userId: { type: "number", description: "User ID" } },
@@ -216,7 +217,7 @@ export const AI_TOOLS: AITool[] = [
 
    {
       name: "getRoleCapacityGaps",
-      description: "Get supply vs demand gaps by staff role for a forecast horizon.",
+      description: "Get supply vs demand gaps by employee role for a forecast horizon.",
       inputSchema: {
          type: "object",
          properties: { horizon: { type: "string", enum: ["TODAY", "7_DAYS", "30_DAYS", "60_DAYS", "90_DAYS"] } },
@@ -674,8 +675,18 @@ async function enforceProjectScope(user: UserWithRole, projectId: number): Promi
 
 // ─── Execution ───
 
+function scoringTool(tool: AITool): boolean {
+   return /Performance|Scoring/.test(tool.name) || tool.requiredCapabilities.some(isScoringCapability);
+}
+function visibleToolResult(value: unknown): unknown {
+   if (SCORING_ENABLED || !value || typeof value !== "object" || value instanceof Date) return value;
+   if (Array.isArray(value)) return value.map(visibleToolResult);
+   return Object.fromEntries(Object.entries(value).filter(([key]) => !["performance", "kpiStatus", "performanceStatus", "currentScore", "previousScore", "warningStatus", "weeklyTrend"].includes(key)).map(([key, item]) => [key, visibleToolResult(item)]));
+}
+
 export async function executeAITool(toolName: string, args: Record<string, unknown>, context: AIToolContext): Promise<AIToolResult> {
    const tool = AI_TOOLS.find((t) => t.name === toolName);
+   if (tool && !SCORING_ENABLED && scoringTool(tool)) return { toolCallId: "", name: toolName, result: null, error: "This feature is currently unavailable." };
    if (!tool) return { toolCallId: "", name: toolName, result: null, error: `Unknown tool: ${toolName}` };
    const schema = tool.inputSchema as { properties?: Record<string, { type?: string; enum?: unknown[] }>; required?: string[] };
    const properties = schema.properties ?? {};
@@ -712,7 +723,7 @@ export async function executeAITool(toolName: string, args: Record<string, unkno
 
    try {
       const result = await tool.handler(args, context);
-      return { toolCallId: "", name: toolName, result };
+      return { toolCallId: "", name: toolName, result: visibleToolResult(result) };
    } catch (error: unknown) {
       // Internal error text (database, stack, driver messages) never reaches the model or the user.
       console.error(`[AI] Tool ${toolName} failed:`, error);
@@ -721,7 +732,7 @@ export async function executeAITool(toolName: string, args: Record<string, unkno
 }
 
 export function getToolDefinitions(user?: UserWithRole): AIToolDefinition[] {
-   return AI_TOOLS.filter((t) => !user || hasCapabilities(user, t.requiredCapabilities)).map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
+   return AI_TOOLS.filter(t => (SCORING_ENABLED || !scoringTool(t)) && (!user || hasCapabilities(user, t.requiredCapabilities))).map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
 }
 
 export function getToolCount(): number {

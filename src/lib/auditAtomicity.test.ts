@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+// Leadership capacity is integration-tested separately; these unit harnesses isolate their original command rules.
+vi.mock("@/lib/project/leadershipAllocations", () => ({ syncLeadershipAllocations: vi.fn(async () => undefined) }));
 import { prisma } from "@/lib/prisma";
 import { createProject, updateProject } from "@/lib/resourceProjects";
 import { createAssignment } from "@/lib/resourceAssignments";

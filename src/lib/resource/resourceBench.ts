@@ -1,3 +1,4 @@
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 import "server-only";
 import { userRef } from "@/lib/selects";
 import { prisma } from "@/lib/prisma";
@@ -10,14 +11,14 @@ import { requiresProject } from "@/lib/projectRequirement";
 
 export async function getBenchUsers(actor?: UserWithRole) {
    const scopeUserIds = actor ? await getResourceScope(actor) : undefined;
-   const activeUsers = await prisma.user.findMany({
-      where: { isActive: true, ...(scopeUserIds ? { id: { in: scopeUserIds } } : {}) },
+   const activeUsers = await withAutomaticRelations(await prisma.user.findMany({
+      where: { isActive: true, isSuperAdmin: false, ...(scopeUserIds ? { id: { in: scopeUserIds } } : {}) },
       select: {
          id: true,
          fullName: true,
-         role: { select: { name: true, department: { select: { name: true } } } },
+         role: { select: { name: true, department: { select: { kind: true, name: true } } } },
          jobTitle: true,
-         department: { select: { id: true, name: true, unitId: true, unit: { select: { name: true } } } },
+         department: { select: { kind: true, id: true, name: true, unitId: true, unit: { select: { name: true } } } },
          reportsTo: { select: userRef },
          projectAssignments: {
             include: {
@@ -26,13 +27,13 @@ export async function getBenchUsers(actor?: UserWithRole) {
             orderBy: { startDate: "desc" },
          },
       },
-   });
+   }));
 
    const today = new Date();
 
    return activeUsers
       // Only people in the Project Delivery unit are expected to be on a project; everyone else is never "bench".
-      .filter((user) => requiresProject(user.department?.unit?.name))
+      .filter((user) => requiresProject(user.department?.name, user.department?.kind))
       .filter((user) => {
          const effective = user.projectAssignments.filter((a) =>
             isAssignmentEffective(

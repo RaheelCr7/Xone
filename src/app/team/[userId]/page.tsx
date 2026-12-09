@@ -1,3 +1,4 @@
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 import { notFound, redirect } from "next/navigation";
 import { requireUser, requireCapability } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -29,7 +30,7 @@ export default async function ScoreTeamMemberPage({
   const { error, edit } = await searchParams;
   const targetUserId = Number(userId);
 
-  const target = await prisma.user.findUnique({ where: { id: targetUserId } });
+  const target = await withAutomaticRelations(await prisma.user.findUnique({ where: { id: targetUserId } }));
   if (!target || !target.isActive) notFound();
 
   const reviewPeriod = await resolveReviewPeriod(new Date()).catch((error) => {
@@ -177,7 +178,7 @@ export default async function ScoreTeamMemberPage({
           ))}
           {template.items.length === 0 && (
             <Card className="text-sm text-slate-400">
-              This staff role has no KPIs yet. Add some from Admin → KPIs &amp; Reviews.
+              This employee role has no KPIs yet. Add some from Admin → KPIs &amp; Reviews.
             </Card>
           )}
         </div>

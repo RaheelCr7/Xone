@@ -1,3 +1,4 @@
+import { SCORING_ENABLED } from "@/lib/features";
 import { userRef } from "@/lib/selects";
 /**
  * Unified Attention Centre Composition Service
@@ -59,18 +60,19 @@ export async function getAttentionCentre(user: UserWithRole, scopeUserIds?: numb
    const items: AttentionItem[] = [];
    const [resourceScope, performanceScope] = await Promise.all([
       available(() => getResourceScope(user), "Resource scope could not be loaded."),
-      available(() => getPerformanceScope(user), "Performance scope could not be loaded."),
+      available(() => SCORING_ENABLED ? getPerformanceScope(user) : Promise.resolve([]), "Performance scope could not be loaded."),
    ]);
    const resourceIds = resourceScope.status === "AVAILABLE" ? resourceScope.data.filter((id) => !scopeUserIds || scopeUserIds.includes(id)) : [];
    const performanceIds = performanceScope.status === "AVAILABLE" ? performanceScope.data.filter((id) => !scopeUserIds || scopeUserIds.includes(id)) : [];
+   const canPlanResources = hasCapability(user, "canAssignResources") || hasCapability(user, "canScheduleRelease") || hasCapability(user, "canEditAssignment");
    const resourceResult = resourceScope.status === "UNAVAILABLE" ? resourceScope : await available(async () => {
       const [contexts, releaseRisks] = await Promise.all([
          getAuthorizedResourceContexts(user, resourceIds),
-         getAuthorizedReleaseBenchRisks(user, resourceIds),
+         canPlanResources ? getAuthorizedReleaseBenchRisks(user, resourceIds) : Promise.resolve(new Map<number, ResourceReleaseRef>()),
       ]);
       addResourceAttentionItems(items, contexts, releaseRisks);
    }, "Resource attention could not be loaded.");
-   const performanceResult = performanceScope.status === "UNAVAILABLE" ? performanceScope : await available(async () => {
+   const performanceResult = !SCORING_ENABLED ? { status: "AVAILABLE" as const, data: undefined } : performanceScope.status === "UNAVAILABLE" ? performanceScope : await available(async () => {
       const summaries = await getAuthorizedPerformanceSummaries(user, performanceIds);
       addPerformanceAttentionItems(items, summaries);
    }, "Performance attention could not be loaded.");
@@ -78,7 +80,7 @@ export async function getAttentionCentre(user: UserWithRole, scopeUserIds?: numb
       ? await available(async () => addDemandAttentionItems(items, await getDemandStats()), "Demand attention could not be loaded.")
       : { status: "AVAILABLE", data: undefined };
    const approvalsResult = await available(async () => {
-      const pendingApprovals = await prisma.weeklyScore.count({ where: { status: "PENDING", currentApproverId: user.id } });
+      const pendingApprovals = SCORING_ENABLED ? await prisma.weeklyScore.count({ where: { status: "PENDING", currentApproverId: user.id } }) : 0;
       addApprovalAttentionItems(items, pendingApprovals);
       // F3: only genuinely actionable leave items — requests waiting for THIS user's decision.
       if (!scopeUserIds) addLeaveApprovalAttentionItems(items, await prisma.leaveRequest.findMany({
@@ -113,6 +115,8 @@ export async function getAttentionCentre(user: UserWithRole, scopeUserIds?: numb
 }
 
 function addResourceAttentionItems(items: AttentionItem[], contexts: Map<number, ResourceContext>, releaseRisks: Map<number, ResourceReleaseRef>) {
+   const today = localCalendarDay();
+   const releaseHorizon = addCalendarDays(today, 30);
    for (const [userId, ctx] of contexts) {
 
          // Overallocation
@@ -133,7 +137,7 @@ function addResourceAttentionItems(items: AttentionItem[], contexts: Map<number,
 
          // Release without next assignment
          const release = releaseRisks.get(userId);
-         if (release) {
+         if (release && release.releaseDate >= today && release.releaseDate <= releaseHorizon) {
             // A release only creates a bench risk when the complete assignment
             // set is empty at the release boundary; do not infer from the one
             // outgoing assignment because a replacement may already be planned.
@@ -271,7 +275,7 @@ export function addLeaveApprovalAttentionItems(
 
 export async function addWorkflowAttentionItems(items: AttentionItem[], user: UserWithRole) {
    // Performance: reviews this person owns and still has to score (or that were sent back).
-   if (hasCapability(user, "canViewPerformanceDetail")) {
+   if (SCORING_ENABLED && hasCapability(user, "canViewPerformanceDetail")) {
       const period = await findCurrentReviewPeriod(new Date()).catch(() => null);
       if (period) {
          const { rows } = await getScoringWork(user.id, period);

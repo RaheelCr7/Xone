@@ -41,6 +41,7 @@ export interface CreateRequestData {
 
 export async function createRequest(data: CreateRequestData): Promise<ResourceRequest> {
    if (!Number.isInteger(data.numberOfResources) || data.numberOfResources < 1) throw new ResourceCommandError("Number of resources must be at least 1.");
+   data = { ...data, allocationPercentage: 100 };
    if (!Number.isInteger(data.allocationPercentage) || data.allocationPercentage < 1 || data.allocationPercentage > 100) throw new ResourceCommandError("Allocation must be an integer between 1 and 100.");
    if (Number.isNaN(data.requiredFromDate.getTime()) || Number.isNaN(data.requiredUntilDate.getTime()) || data.requiredUntilDate <= data.requiredFromDate) throw new ResourceCommandError("Request dates must be valid and end after start.");
    const [requester, project] = await Promise.all([
@@ -88,7 +89,7 @@ export async function createRequest(data: CreateRequestData): Promise<ResourceRe
    const managers = await prisma.user.findMany({
       where: {
          isActive: true,
-         OR: [{ isSuperAdmin: true }, { adminRole: { canManageRequests: true } }],
+         OR: [{ isSuperAdmin: true }, { role: { canManageRequests: true } }],
       },
       select: { id: true, email: true },
    });

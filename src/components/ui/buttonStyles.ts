@@ -1,5 +1,5 @@
 export const BUTTON_VARIANTS = {
-  primary: "bg-primary text-on-primary shadow-sm hover:bg-primary-hover",
+  primary: "brand-action bg-primary text-on-primary shadow-sm hover:bg-primary-hover",
   secondary: "bg-slate-100 text-slate-700 hover:bg-slate-200",
   outline: "border border-slate-200 bg-surface text-slate-700 hover:bg-slate-50",
   danger: "border border-rose-200 bg-surface text-rose-600 hover:bg-rose-50",
@@ -7,9 +7,9 @@ export const BUTTON_VARIANTS = {
 } as const;
 
 export const BUTTON_SIZES = {
-  sm: "h-7 gap-1 px-2.5 text-xs",
-  md: "h-[34px] gap-1.5 px-3.5 text-sm",
-  lg: "h-10 gap-2 px-5 text-sm",
+  sm: "min-h-8 gap-1 px-2.5 text-xs",
+  md: "min-h-10 gap-1.5 px-3.5 text-sm",
+  lg: "min-h-11 gap-2 px-5 text-sm",
 } as const;
 
 export type ButtonVariant = keyof typeof BUTTON_VARIANTS;

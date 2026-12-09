@@ -1,3 +1,4 @@
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 import type { ReactNode } from "react";
 import { requireUser, canViewStaffLevel } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -21,10 +22,10 @@ export default async function ProfilePage({
   const { error, saved, prefs, security } = await searchParams;
   const preferences = await getNotificationPreferences(currentUser.id);
 
-  const user = await prisma.user.findUniqueOrThrow({
+  const user = await withAutomaticRelations(await prisma.user.findUniqueOrThrow({
     where: { id: currentUser.id },
     include: { role: true, reportsTo: true },
-  });
+  }));
 
   const imageUrl = user.profileImageMimeType ? `/profile/image/${user.id}` : undefined;
 

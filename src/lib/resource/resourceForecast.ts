@@ -1,3 +1,4 @@
+import { automaticShare } from "./automaticAllocation";
 import { localDayStart } from "@/lib/dates";
 // Pure forecasting math — no server-only/Prisma imports for testability.
 import { isAssignmentEffective } from "@/lib/resourceAllocationMath";
@@ -22,6 +23,15 @@ export interface ForecastUser {
    /** False for people outside the Project Delivery unit; idle ones aren't bench or spare capacity. Defaults to true. */
    requiresProject?: boolean;
    assignments: ForecastAssignment[];
+   automaticSharing?: boolean;
+}
+
+function automaticForecast(users: ForecastUser[], at: Date): ForecastUser[] {
+   return users.map(user => {
+      if (!user.automaticSharing) return user;
+      const all = user.assignments.map((row, id) => ({ ...row, id, userId: user.userId }));
+      return { ...user, assignments: all.map(row => ({ ...row, allocationPercentage: automaticShare(row, all, at) })) };
+   });
 }
 
 /** True when this person has nothing allocated and isn't expected to be on a project. */
@@ -64,6 +74,7 @@ export interface CapacityMetrics {
 }
 
 export function calculateCapacityMetrics(users: ForecastUser[], effectiveDate: Date): CapacityMetrics {
+   users = automaticForecast(users, effectiveDate);
    let fullyAllocated = 0;
    let partiallyAvailable = 0;
    let bench = 0;
@@ -122,6 +133,7 @@ export function calculateRoleGaps(
    effectiveDate: Date,
    demandByRole: Map<number, { headcount: number; capacity: number }>,
 ): RoleGap[] {
+   users = automaticForecast(users, effectiveDate);
    const supplyByRole = new Map<number, { capacity: number; headcount: number; name: string }>();
 
    for (const user of users) {
@@ -173,6 +185,7 @@ export function calculateFutureBench(
    futureDate: Date,
    skillsMap: Map<number, string[]>,
 ): FutureBenchEntry[] {
+   users = automaticForecast(users, futureDate);
    const bench: FutureBenchEntry[] = [];
 
    for (const user of users) {
@@ -207,6 +220,7 @@ export interface FutureConflict {
 }
 
 export function calculateFutureOverallocation(users: ForecastUser[], futureDate: Date): FutureConflict[] {
+   users = automaticForecast(users, futureDate);
    const conflicts: FutureConflict[] = [];
 
    for (const user of users) {
@@ -266,6 +280,7 @@ export function calculateProjectReleaseRisk(
    currentDate: Date,
    warningThreshold = 25,
 ): ProjectReleaseRisk[] {
+   users = automaticForecast(users, currentDate);
    const horizonTime = horizonDate.getTime();
    const currentTime = currentDate.getTime();
    const projectMap = new Map<number, {
@@ -432,6 +447,7 @@ export interface UtilizationByProject {
 }
 
 export function calculateUtilizationByProject(users: ForecastUser[], effectiveDate: Date): UtilizationByProject[] {
+   users = automaticForecast(users, effectiveDate);
    const projectMap = new Map<number, { name: string; totalAlloc: number; resources: Set<number> }>();
 
    for (const user of users) {
@@ -464,6 +480,7 @@ export interface UtilizationByDepartment {
 }
 
 export function calculateUtilizationByDepartment(users: ForecastUser[], effectiveDate: Date): UtilizationByDepartment[] {
+   users = automaticForecast(users, effectiveDate);
    const deptMap = new Map<number | null, { name: string; totalAlloc: number; available: number; count: number }>();
 
    for (const user of users) {

@@ -10,9 +10,24 @@ import {
    mondayOnOrBefore,
    rangeLabel,
    shiftDays,
+   timeOffSegments,
    type TimelineItem,
    type TimelinePerson,
 } from "./timelineView";
+
+describe("time off inside assignment bars", () => {
+   const leave = [{ id: 1, startOff: 5.5, endOff: 8.5, label: "Half-day boundaries" }];
+   it("preserves temporary half-day leave inside a continuing assignment", () => {
+      expect(timeOffSegments({ startOff: 0, endOff: 20 }, leave, 28)).toEqual(leave);
+   });
+   it("clips to the assignment and visible window", () => {
+      expect(timeOffSegments({ startOff: 6, endOff: 12 }, leave, 8)).toEqual([{ ...leave[0], startOff: 6, endOff: 8 }]);
+   });
+   it("does not overlay leave after release or before assignment", () => {
+      expect(timeOffSegments({ startOff: 0, endOff: 5.5 }, leave, 28)).toEqual([]);
+      expect(timeOffSegments({ startOff: 8.5, endOff: null }, leave, 28)).toEqual([]);
+   });
+});
 
 describe("window math", () => {
    it("snaps to Monday", () => {
@@ -36,11 +51,21 @@ describe("window math", () => {
       expect(shiftDays(26)).toBe(91);
    });
 
+   it("avoids overlapping partial-month and month-start labels in six-month views", () => {
+      const ticks = axisTicks("2026-11-30", 26);
+      expect(ticks[0]).toEqual({ off: 1, label: "Dec" });
+      expect(ticks.some(tick => tick.label === "30 Nov")).toBe(false);
+      for (let i = 1; i < ticks.length; i++) expect(ticks[i].off - ticks[i - 1].off).toBeGreaterThanOrEqual(14);
+   });
+   it("keeps a partial-month start when there is enough room before the next month", () => {
+      expect(axisTicks("2026-11-05", 26)[0]).toEqual({ off: 0, label: "5 Nov" });
+   });
+
    it("ticks weekly for short windows and monthly for the long one", () => {
       expect(axisTicks("2026-09-21", 4).map((t) => t.label)).toEqual(["21 Sep", "28 Sep", "5 Oct", "12 Oct"]);
       const monthly = axisTicks("2026-09-21", 26);
-      expect(monthly[0]).toEqual({ off: 0, label: "21 Sep" });
-      expect(monthly.slice(1, 4).map((t) => t.label)).toEqual(["Oct", "Nov", "Dec"]);
+      expect(monthly[0]).toEqual({ off: 10, label: "Oct" });
+      expect(monthly.slice(0, 3).map((t) => t.label)).toEqual(["Oct", "Nov", "Dec"]);
    });
 });
 

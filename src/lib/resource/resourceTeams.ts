@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { writeOperationalAudit } from "@/lib/auditLog";
 import type { Prisma, ProjectTeam } from "@/generated/prisma/client";
+import { syncLeadershipAllocations } from "@/lib/project/leadershipAllocations";
 import {
    LeadershipRuleError,
    assertCanAddTeamLead,
@@ -51,6 +52,8 @@ export async function addTeamLeadInTransaction(tx: Prisma.TransactionClient, dat
    teamLeadUserId: number;
    description?: string | null;
    actorId?: number | null;
+   allocationPercentage?: number;
+   skipAllocationSync?: boolean;
 }): Promise<ProjectTeam> {
    await lockProject(tx, data.projectId);
    const lead = await assertEligibleLead(tx, data.teamLeadUserId);
@@ -72,6 +75,7 @@ export async function addTeamLeadInTransaction(tx: Prisma.TransactionClient, dat
       category: "ADMIN", actorId: data.actorId ?? null, action: "PROJECT_TEAM_LEAD_ADDED", targetUserId: data.teamLeadUserId,
       details: JSON.stringify({ projectId: data.projectId, teamId: team.id, before: { teamLeadIds: current }, after: { teamLeadIds: [...current, data.teamLeadUserId] } }),
    });
+   if (!data.skipAllocationSync) await syncLeadershipAllocations(tx, data.projectId, data.actorId ?? null, data.allocationPercentage === undefined ? {} : { [data.teamLeadUserId]: data.allocationPercentage });
    return team;
 }
 
@@ -81,6 +85,7 @@ export async function createTeam(data: {
    teamLeadUserId?: number | null;
    description?: string | null;
    actorId?: number | null;
+   allocationPercentage?: number;
 }): Promise<ProjectTeam> {
    if (data.teamLeadUserId == null) throw new LeadershipRuleError("A Team Lead is required for a project team.");
    const leadUserId = data.teamLeadUserId;
@@ -128,6 +133,7 @@ export async function updateTeam(
       }
 
       const team = await tx.projectTeam.update({ where: { id: teamId }, data });
+      await syncLeadershipAllocations(tx, existing.projectId, actorId);
       const action = deactivating ? "PROJECT_TEAM_LEAD_REMOVED" : changesLead ? "PROJECT_TEAM_LEAD_CHANGED" : "PROJECT_TEAM_UPDATED";
       await writeOperationalAudit(tx, {
          category: "ADMIN", actorId, action, targetUserId: finalLead ?? existing.teamLeadUserId,

@@ -1,3 +1,4 @@
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -29,7 +30,7 @@ export default async function DashboardDetailPage({
   const scopeIds = await getPerformanceScope(user);
   if (!scopeIds.includes(targetUserId)) redirect("/dashboard");
 
-  const target = await prisma.user.findUnique({ where: { id: targetUserId }, include: { role: true } });
+  const target = await withAutomaticRelations(await prisma.user.findUnique({ where: { id: targetUserId }, include: { role: true } }));
   if (!target) notFound();
 
   const warningStatus = await computeWarningStatus(target.id, target.role?.warningPolicyApplies ?? false);

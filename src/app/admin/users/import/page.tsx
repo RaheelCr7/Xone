@@ -1,3 +1,4 @@
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 import { userRef } from "@/lib/selects";
 import Link from "next/link";
 import { requireCapability } from "@/lib/auth";
@@ -11,7 +12,7 @@ export default async function ImportUsersPage() {
   const [roles, departments, managers] = await Promise.all([
     prisma.role.findMany({ orderBy: { name: "asc" } }),
     prisma.department.findMany({ orderBy: { name: "asc" } }),
-    prisma.user.findMany({ where: { isActive: true, roleId: { not: null } }, select: userRef, orderBy: { fullName: "asc" } }),
+    withAutomaticRelations(prisma.user.findMany({ where: { isActive: true, roleId: { not: null } }, select: userRef, orderBy: { fullName: "asc" } })),
   ]);
 
   return (

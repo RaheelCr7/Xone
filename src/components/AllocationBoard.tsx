@@ -6,8 +6,6 @@ import Avatar from "@/components/ui/Avatar";
 import { applyBoardChange, revertBoardChange } from "@/app/resources/boardActions";
 import {
    COLUMN_LIMIT,
-   bookedAfter,
-   remainderOf,
    collapseCards,
    filtersActive,
    firstName,
@@ -50,8 +48,6 @@ interface PanelState {
    percent: string;
    leadId: number | null;
    date: string;
-   token?: string;
-   wouldBe?: number;
    error?: string;
 }
 
@@ -69,6 +65,8 @@ export default function AllocationBoard({ people, columns, disciplines, canAssig
    const [filters, setFilters] = useState<BoardFilters>({ query: "", discipline: null, overloadedOnly: false });
    const [expanded, setExpanded] = useState<Set<number>>(new Set());
    const [drag, setDrag] = useState<DragState | null>(null);
+   // Native drag events can arrive before React commits the drag-start render.
+   const dragRef = useRef<DragState | null>(null);
    const [over, setOver] = useState<number | "room" | null>(null);
    const [panel, setPanel] = useState<PanelState | null>(null);
    const [hint, setHint] = useState<string | null>(null);
@@ -97,7 +95,7 @@ export default function AllocationBoard({ people, columns, disciplines, canAssig
    }, [columns]);
    const totals = useMemo(() => new Map(people.map((p) => [p.userId, p.total])), [people]);
    const names = useMemo(() => new Map(people.map((p) => [p.userId, p.name])), [people]);
-   const room = useMemo(() => sortRoomPeople(people.filter((p) => p.total < 100)), [people]);
+   const room = useMemo(() => sortRoomPeople(people.filter((person) => person.total === 0)), [people]);
    const disciplineChips = disciplines.filter((d) => people.some((p) => p.discipline === d.value));
    const showTools = filtersActive(filters);
 
@@ -152,8 +150,7 @@ export default function AllocationBoard({ people, columns, disciplines, canAssig
       setHint(`No project can take ${first} right now.`);
    }
 
-   function handleDrop(target: number | "room") {
-      const dragged = drag;
+   function handleDrop(target: number | "room", dragged: DragState | null) {
       setDrag(null);
       setOver(null);
       if (!dragged) return;
@@ -192,7 +189,6 @@ export default function AllocationBoard({ people, columns, disciplines, canAssig
                teamLeadUserId: panel.leadId,
                percent: Number(panel.percent),
                date: panel.date,
-               confirmationToken: panel.token,
             });
          } catch {
             setPanel({ ...panel, error: "Something went wrong. Please try again." });
@@ -206,8 +202,7 @@ export default function AllocationBoard({ people, columns, disciplines, canAssig
                undo: result.undo,
                note: immediate ? `Changes that start today can't be undone here. Use Move to put ${firstName(person?.name ?? "")} back.` : undefined,
             });
-         } else if ("needsConfirmation" in result) {
-            setPanel({ ...panel, token: result.token, wouldBe: result.wouldBe, error: undefined });
+
          } else {
             setPanel({ ...panel, error: result.error });
          }
@@ -226,44 +221,49 @@ export default function AllocationBoard({ people, columns, disciplines, canAssig
       onDragStart: (event: DragEvent) => {
          if (!state) return;
          event.dataTransfer.setData("text/plain", label);
+         event.dataTransfer.setData("application/x-xone-board-person", String(state.userId));
          event.dataTransfer.effectAllowed = "move";
+         dragRef.current = state;
          setDrag(state);
          setHint(null);
       },
       onDragEnd: () => {
+         dragRef.current = null;
          setDrag(null);
          setOver(null);
       },
    });
 
-   const dropProps = (target: number | "room", allowed: boolean) => ({
-      onDragOver: (event: DragEvent) => {
-         if (!drag || !allowed) return;
-         event.preventDefault();
-         if (over !== target) setOver(target);
-      },
-      onDragLeave: (event: DragEvent) => {
-         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver((current) => (current === target ? null : current));
-      },
-      onDrop: (event: DragEvent) => {
-         event.preventDefault();
-         handleDrop(target);
-      },
-   });
+   function handleDragOver(event: DragEvent, target: number | "room") {
+      const dragged = dragRef.current;
+      if (!dragged || (target === "room" && !dragged.canRelease)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      if (over !== target) setOver(target);
+   }
+
+   function handleDragLeave(event: DragEvent, target: number | "room") {
+      if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setOver((current) => (current === target ? null : current));
+   }
+
+   function handleBoardDrop(event: DragEvent, target: number | "room") {
+      event.preventDefault();
+      event.stopPropagation();
+      const dragged = dragRef.current;
+      dragRef.current = null;
+      handleDrop(target, dragged);
+   }
 
    const panelPerson = panel ? peopleById.get(panel.userId) ?? null : null;
    const panelCard = panel && panel.assignmentId !== null ? cardsById.get(panel.assignmentId) ?? null : null;
    const panelMode: PanelMode | null = panel ? (panel.assignmentId === null ? "assign" : panel.target === "release" ? "release" : "move") : null;
    const panelOptions = panel && panelPerson ? targetsFor(panelPerson.userId) : [];
    const panelColumn = panel && typeof panel.target === "number" ? columnsById.get(panel.target) ?? null : null;
-   const percentNumber = panel ? Number(panel.percent) : 0;
-   const percentValid = Number.isInteger(percentNumber) && percentNumber >= 1 && percentNumber <= 100;
-   const booked = panel && panelPerson && panelMode ? bookedAfter(panelMode, panelPerson.total, panelCard?.percent ?? 0, percentValid ? percentNumber : 0) : 0;
+   const percentValid = true;
+   const booked = panelMode === "release" && (projectsOf.get(panelPerson?.userId ?? -1)?.size ?? 0) <= 1 ? 0 : 100;
    const dateMin = panelMode === "assign" ? todayIso : panelMode === "release" ? panelCard?.releaseMin : panelCard?.moveMin;
    const canSubmit = Boolean(panel && panelMode && panel.date && (!dateMin || panel.date >= dateMin) && (panelMode === "release" || (percentValid && panel.leadId !== null)));
    const first = panelPerson ? firstName(panelPerson.name) : "";
-   const staysPercent = panelMode === "move" && panelCard && percentValid ? remainderOf(panelCard.percent, percentNumber) : 0;
-   const staysName = panelCard ? columnsById.get(panelCard.projectId)?.name ?? "the current project" : "";
    const submitLabel = panelMode === "release" ? `Release ${first}` : panelMode === "assign" ? "Assign" : `Move ${first}`;
 
    return (
@@ -293,16 +293,18 @@ export default function AllocationBoard({ people, columns, disciplines, canAssig
          </div>
 
          <section
-            aria-label="People with room"
+            aria-label="People to assign"
             data-testid="board-room"
-            {...dropProps("room", Boolean(drag?.canRelease))}
+            onDragOver={(event) => handleDragOver(event, "room")}
+            onDragLeave={(event) => handleDragLeave(event, "room")}
+            onDrop={(event) => handleBoardDrop(event, "room")}
             className={`mt-3 rounded-xl border border-dashed p-3 transition ${over === "room" ? "border-primary bg-primary/10" : "border-slate-300 bg-slate-50/60"}`}
          >
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-               <h2 className="text-sm font-semibold text-ink">Has room <span className="font-normal text-slate-500">({room.length})</span></h2>
+               <h2 className="text-sm font-semibold text-ink">People to assign <span className="font-normal text-slate-500">({room.length})</span></h2>
                <p className="text-xs text-slate-500">Drag someone onto a project to assign them, or tap ⇄ on their name. Drop a person here to release them.</p>
             </div>
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="mt-2 flex max-h-64 flex-wrap gap-2 overflow-y-auto p-1" tabIndex={0} aria-label="Resources">
                {room.map((p) => {
                   const dim = !matchesFilters(p, filters);
                   return (
@@ -310,18 +312,18 @@ export default function AllocationBoard({ people, columns, disciplines, canAssig
                         key={p.userId}
                         {...dragProps(canAssign ? { userId: p.userId, assignmentId: null, canMove: false, canRelease: false } : null, p.name)}
                         data-testid={`room-person-${p.userId}`}
-                        className={`flex items-center gap-2 rounded-lg border border-slate-200 bg-surface py-1.5 pl-2 pr-1 text-sm shadow-[var(--shadow-card)] transition ${canAssign ? "cursor-grab active:cursor-grabbing" : ""} ${dim ? "opacity-25" : ""} ${drag?.userId === p.userId ? "opacity-50" : ""}`}
+                        className={`flex select-none items-center gap-2 rounded-lg border border-slate-200 bg-surface py-1.5 pl-2 pr-1 text-sm shadow-[var(--shadow-card)] transition ${canAssign ? "cursor-grab active:cursor-grabbing" : ""} ${dim ? "opacity-25" : ""} ${drag?.userId === p.userId ? "opacity-50" : ""}`}
                      >
                         <Avatar name={p.name} size={22} />
                         <span className="font-medium text-ink">{p.name}</span>
-                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">{100 - p.total}% free</span>
+                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">Unassigned</span>
                         {canAssign && (
                            <button type="button" aria-label={`Assign ${p.name} to a project`} title="Assign to a project" onClick={() => openFromButton(p.userId, null)} className="rounded-md px-1.5 py-0.5 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800">⇄</button>
                         )}
                      </div>
                   );
                })}
-               {room.length === 0 && <p className="text-sm text-slate-500">Everyone here is fully booked.</p>}
+               {room.length === 0 && <p className="text-sm text-slate-500">No unassigned people in your current view.</p>}
             </div>
          </section>
 
@@ -340,7 +342,9 @@ export default function AllocationBoard({ people, columns, disciplines, canAssig
                      key={column.projectId}
                      aria-label={column.name}
                      data-testid={`board-column-${column.projectId}`}
-                     {...dropProps(column.projectId, Boolean(drag))}
+                     onDragOver={(event) => handleDragOver(event, column.projectId)}
+                     onDragLeave={(event) => handleDragLeave(event, column.projectId)}
+                     onDrop={(event) => handleBoardDrop(event, column.projectId)}
                      className={`min-w-0 rounded-xl border bg-surface p-3 transition ${over === column.projectId ? (accepts ? "border-primary bg-primary/5" : "border-rose-300") : "border-slate-200"}`}
                   >
                      <header className="border-b border-slate-100 pb-2">
@@ -356,9 +360,12 @@ export default function AllocationBoard({ people, columns, disciplines, canAssig
                            <p className="mt-0.5 truncate text-xs text-slate-500">{[column.leadsText, column.datesText].filter(Boolean).join(" · ")}</p>
                         )}
                         <p className="mt-0.5 text-xs text-slate-400">
-                           {peopleCountText(current.length)} · {fullTimePeople(current.map((c) => c.percent))} full-time people
+                           {peopleCountText(column.peopleCount ?? current.length)} including leadership · {fullTimePeople(current.map((c) => c.percent))} full-time people allocated
                         </p>
                      </header>
+                     {drag && column.assignable && !projectsOf.get(drag.userId)?.has(column.projectId) && (
+                        <p className="mt-2 rounded-lg border border-dashed border-primary/40 bg-primary/5 px-3 py-2 text-center text-xs font-medium text-primary">Drop here to assign {firstName(peopleById.get(drag.userId)?.name ?? "person")}</p>
+                     )}
 
                      <ul className="mt-2 space-y-2">
                         {shown.map((card) => {
@@ -387,6 +394,13 @@ export default function AllocationBoard({ people, columns, disciplines, canAssig
                                     )}
                                  </div>
                                  {overloaded && <p className="mt-1 text-xs font-medium text-rose-600">Total {total}% · overloaded</p>}
+                                 {(card.timeOff?.length ?? 0) > 0 && (
+                                    <ul className="mt-2 space-y-1 border-t border-slate-100 pt-2" aria-label={`${person.name} time off during assignment`}>
+                                       {card.timeOff!.map((leave) => (
+                                          <li key={leave.id} className="rounded-md bg-rose-50 px-2 py-1 text-xs font-medium text-rose-700">Time off · {leave.label}</li>
+                                       ))}
+                                    </ul>
+                                 )}
                                  {card.starts && (
                                     <p className="mt-1 flex items-center gap-2 text-xs text-sky-700">
                                        <span className="rounded-full bg-sky-50 px-2 py-0.5 font-medium">Starts {shortDate(card.starts.on)}</span>
@@ -410,7 +424,7 @@ export default function AllocationBoard({ people, columns, disciplines, canAssig
                            <li className="flex items-center gap-2 rounded-lg border border-dashed border-primary bg-primary/5 p-2 text-sm text-primary" data-testid="ghost-card">
                               <Avatar name={ghost.name} size={24} />
                               <span className="min-w-0 flex-1 truncate font-medium">{ghost.name}</span>
-                              <span className="font-semibold">{percentValid ? `${percentNumber}%` : ""}</span>
+                              <span className="font-semibold">Automatic</span>
                            </li>
                         )}
                         {column.cards.length === 0 && !ghost && (
@@ -463,10 +477,10 @@ export default function AllocationBoard({ people, columns, disciplines, canAssig
                         value={panel.target === "release" ? "release" : String(panel.target)}
                         onChange={(event) => {
                            const value = event.target.value;
-                           if (value === "release") setPanel({ ...panel, target: "release", date: panelCard?.releaseDefault ?? todayIso, token: undefined, wouldBe: undefined, error: undefined });
+                           if (value === "release") setPanel({ ...panel, target: "release", date: panelCard?.releaseDefault ?? todayIso, error: undefined });
                            else {
                               const column = columnsById.get(Number(value));
-                              setPanel({ ...panel, target: Number(value), leadId: column ? leadFor(column, panelCard?.teamLeadUserId ?? null) : null, date: panelMode === "assign" ? todayIso : panelCard?.moveMin ?? todayIso, percent: panel.target === "release" ? String(panelCard?.percent ?? 100) : panel.percent, token: undefined, wouldBe: undefined, error: undefined });
+                              setPanel({ ...panel, target: Number(value), leadId: column ? leadFor(column, panelCard?.teamLeadUserId ?? null) : null, date: panelMode === "assign" ? todayIso : panelCard?.moveMin ?? todayIso, percent: panel.target === "release" ? String(panelCard?.percent ?? 100) : panel.percent, error: undefined });
                            }
                         }}
                      >
@@ -475,40 +489,30 @@ export default function AllocationBoard({ people, columns, disciplines, canAssig
                      </select>
                   </label>
                   {panelMode !== "release" && (
-                     <label className="text-xs font-medium text-slate-600">
-                        Time on {panelColumn?.name ?? "project"} %
-                        <input type="number" min={1} max={100} step={1} className={`${field} mt-1`} value={panel.percent} onChange={(event) => setPanel({ ...panel, percent: event.target.value, token: undefined, wouldBe: undefined, error: undefined })} />
-                     </label>
+                     <p className="text-xs text-slate-500">Allocation is shared equally across assigned projects.</p>
                   )}
                   {panelMode !== "release" && panelColumn && (
                      <label className="text-xs font-medium text-slate-600">
                         Team Lead
-                        <select className={`${field} mt-1`} value={panel.leadId ?? ""} onChange={(event) => setPanel({ ...panel, leadId: Number(event.target.value), token: undefined, wouldBe: undefined, error: undefined })}>
+                        <select className={`${field} mt-1`} value={panel.leadId ?? ""} onChange={(event) => setPanel({ ...panel, leadId: Number(event.target.value), error: undefined })}>
                            {panelColumn.teamLeads.map((lead) => <option key={lead.userId} value={lead.userId}>{lead.name}</option>)}
                         </select>
                      </label>
                   )}
                   <label className="text-xs font-medium text-slate-600">
                      {panelMode === "release" ? "Leaves on" : "Starts on"}
-                     <input type="date" min={dateMin} className={`${field} mt-1`} value={panel.date} onChange={(event) => setPanel({ ...panel, date: event.target.value, token: undefined, wouldBe: undefined, error: undefined })} />
+                     <input type="date" max={panelMode === "release" ? panelCard?.releaseMax : undefined} min={dateMin} className={`${field} mt-1`} value={panel.date} onChange={(event) => setPanel({ ...panel, date: event.target.value, error: undefined })} />
                   </label>
                </div>
 
                <p className="mt-3 text-sm text-slate-600" data-testid="panel-booked">
                   Booked: <span className="font-medium text-ink">{panelPerson.total}%</span> → <span className={`font-medium ${booked > 100 ? "text-rose-600" : "text-ink"}`}>{booked}%</span>
                </p>
-               {staysPercent > 0 && (
-                  <p className="mt-1 text-sm text-slate-600" data-testid="panel-stays">
-                     {first} stays on <span className="font-medium text-ink">{staysName}</span> at <span className="font-medium text-ink">{staysPercent}%</span>.
-                  </p>
-               )}
-               {booked > 100 && <p className="mt-1 text-sm text-rose-600">This puts {first} at {booked}% of their time.</p>}
-               {panel.token && <p className="mt-1 text-sm font-medium text-rose-700" role="alert">{first} would be at {panel.wouldBe}% of their time. Press the button again to confirm.</p>}
                {panel.error && <p className="mt-1 text-sm text-rose-600" role="alert">{panel.error}</p>}
 
                <div className="mt-3 flex flex-wrap items-center gap-2">
                   <button type="button" disabled={!canSubmit || pending} onClick={submit} className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-medium text-on-primary transition hover:opacity-90 disabled:opacity-50">
-                     {pending ? "Saving…" : panel.token ? `${submitLabel} anyway` : submitLabel}
+                     {pending ? "Saving…" : submitLabel}
                   </button>
                   <button type="button" onClick={() => setPanel(null)} className="inline-flex h-9 items-center rounded-lg border border-slate-200 px-4 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
                   <span className="text-xs text-slate-400">Nothing is saved until you press the button.</span>

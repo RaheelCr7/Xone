@@ -1,3 +1,4 @@
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 import { localDayStart } from "@/lib/dates";
 import { requiresProject } from "@/lib/projectRequirement";
 import "server-only";
@@ -9,17 +10,17 @@ import { formatLeaveRange, localCalendarDay } from "@/lib/leave/leaveRules";
 export type { ForecastUser, ForecastHorizon };
 
 export async function getForecastUsers(): Promise<ForecastUser[]> {
-   const users = await prisma.user.findMany({
-      where: { isActive: true },
+   const users = await withAutomaticRelations(await prisma.user.findMany({
+      where: { isActive: true, isSuperAdmin: false },
       select: {
          id: true,
          fullName: true,
          roleId: true,
          role: { select: { id: true, name: true } },
          departmentId: true,
-         department: { select: { id: true, name: true, unit: { select: { name: true } } } },
+         department: { select: { kind: true, id: true, name: true, unit: { select: { name: true } } } },
          projectAssignments: {
-            select: {
+            select: { id: true,
                allocationPercentage: true,
                startDate: true,
                plannedReleaseDate: true,
@@ -30,16 +31,17 @@ export async function getForecastUsers(): Promise<ForecastUser[]> {
             },
          },
       },
-   });
+   }));
 
    return users.map((u) => ({
       userId: u.id,
+      automaticSharing: true,
       fullName: u.fullName,
       roleId: u.roleId,
       roleName: u.role?.name ?? null,
       departmentId: u.departmentId,
       departmentName: u.department?.name ?? null,
-      requiresProject: requiresProject(u.department?.unit?.name),
+      requiresProject: requiresProject(u.department?.name, u.department?.kind),
       assignments: u.projectAssignments.map((a) => ({
          allocationPercentage: a.allocationPercentage,
          startDate: a.startDate,
@@ -59,7 +61,7 @@ async function getDemandByRole(horizon: ForecastHorizon): Promise<Map<number, { 
          status: { notIn: ["FULFILLED", "REJECTED", "CANCELLED"] },
          requiredFromDate: { lte: horizonDate },
       },
-      select: {
+      select: { id: true,
          numberOfResources: true,
          allocationPercentage: true,
          requiredStaffRoleId: true,

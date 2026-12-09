@@ -7,7 +7,7 @@ export async function getNoProjectNeededUserIds(userIds?: number[]): Promise<Set
   if (userIds && userIds.length === 0) return new Set();
   const people = await prisma.user.findMany({
     where: userIds ? { id: { in: userIds } } : {},
-    select: { id: true, department: { select: { unit: { select: { name: true } } } } },
+    select: { id: true, department: { select: { kind: true, name: true, unit: { select: { name: true } } } } },
   });
-  return new Set(people.filter((p) => !requiresProject(p.department?.unit?.name)).map((p) => p.id));
+  return new Set(people.filter((p) => !requiresProject(p.department?.name, p.department?.kind)).map((p) => p.id));
 }

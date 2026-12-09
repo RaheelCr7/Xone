@@ -207,7 +207,7 @@ export default function NewUserForm({
             {lockedDepartment ? (
               <p className="rounded-full bg-slate-50 px-3.5 py-2 text-sm text-slate-500">{lockedDepartment.name} (from level)</p>
             ) : (
-              <SearchableSelect value={departmentId} onChange={setDepartmentId} placeholder="Optional" emptyOptionLabel="(none)" options={departments.map((d) => ({ value: String(d.id), label: d.name }))} />
+              <SearchableSelect value={departmentId} onChange={setDepartmentId} placeholder="Choose department" emptyOptionLabel="Choose department" options={departments.map((d) => ({ value: String(d.id), label: d.name }))} />
             )}
           </div>
           <div>
@@ -223,7 +223,7 @@ export default function NewUserForm({
           Cancel
         </Link>
         <button type="submit" disabled={blocked} className={buttonClass({ size: "lg" })}>
-          Add user
+          Add employee
         </button>
       </div>
     </form>

@@ -1,3 +1,4 @@
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 import { requiresProject } from "@/lib/projectRequirement";
 import "server-only";
 import { prisma } from "@/lib/prisma";
@@ -40,13 +41,13 @@ export async function getAllocationBoard(actor?: UserWithRole): Promise<{ rows: 
    const today = new Date();
    const scopeUserIds = actor ? await getResourceScope(actor) : undefined;
 
-   const users = await prisma.user.findMany({
-      where: { isActive: true, ...(scopeUserIds ? { id: { in: scopeUserIds } } : {}) },
+   const users = await withAutomaticRelations(await prisma.user.findMany({
+      where: { isActive: true, isSuperAdmin: false, ...(scopeUserIds ? { id: { in: scopeUserIds } } : {}) },
       select: {
          id: true,
          fullName: true,
-         role: { select: { name: true, department: { select: { name: true } } } },
-         department: { select: { id: true, name: true, unitId: true, unit: { select: { name: true } } } },
+         role: { select: { name: true, department: { select: { kind: true, name: true } } } },
+         department: { select: { kind: true, id: true, name: true, unitId: true, unit: { select: { name: true } } } },
          jobTitle: true,
          discipline: true,
          projectAssignments: {
@@ -55,7 +56,7 @@ export async function getAllocationBoard(actor?: UserWithRole): Promise<{ rows: 
          },
       },
       orderBy: { fullName: "asc" },
-   });
+   }));
 
    const projectIds = new Set<number>();
    for (const user of users) {
@@ -112,6 +113,7 @@ export async function getAllocationBoard(actor?: UserWithRole): Promise<{ rows: 
       }
 
       let status: BoardRow["status"];
+      totalAllocation = effectiveCount ? 100 : 0;
       if (totalAllocation === 0) status = "BENCH";
       else if (totalAllocation < 100) status = "PARTIALLY_AVAILABLE";
       else if (totalAllocation === 100) status = "FULLY_ALLOCATED";
@@ -125,11 +127,11 @@ export async function getAllocationBoard(actor?: UserWithRole): Promise<{ rows: 
          departmentName: user.department?.name ?? user.role?.department?.name ?? null,
          departmentId: user.department?.id ?? null,
          unitId: user.department?.unitId ?? null,
-         requiresProject: requiresProject(user.department?.unit?.name),
+         requiresProject: requiresProject(user.department?.name, user.department?.kind),
          group: resourceGroupFor({ departmentName: user.department?.name ?? user.role?.department?.name ?? null, roleName: user.role?.name ?? null }),
          discipline: user.discipline,
          projectAllocations,
-         isShared: effectiveCount >= 2,
+         isShared: projectAllocations.size >= 2,
          totalAllocation,
          availableCapacity: Math.max(0, 100 - totalAllocation),
          status,
@@ -144,15 +146,15 @@ export async function getResourceDashboardStats(actor?: UserWithRole, onlyUserId
    const today = new Date();
    const actorScope = actor ? await getResourceScope(actor) : undefined;
    const scopeUserIds = onlyUserIds ? (actorScope ? onlyUserIds.filter((id) => actorScope.includes(id)) : onlyUserIds) : actorScope;
-   const activeUsers = await prisma.user.findMany({
-      where: { isActive: true, ...(scopeUserIds ? { id: { in: scopeUserIds } } : {}) },
+   const activeUsers = await withAutomaticRelations(await prisma.user.findMany({
+      where: { isActive: true, isSuperAdmin: false, ...(scopeUserIds ? { id: { in: scopeUserIds } } : {}) },
       select: {
-         department: { select: { unit: { select: { name: true } } } },
+         department: { select: { kind: true, name: true, unit: { select: { name: true } } } },
          projectAssignments: {
             where: { status: { not: "CANCELLED" } },
          },
       },
-   });
+   }));
 
    let totalResources = 0;
    let fullyAllocated = 0;
@@ -177,7 +179,7 @@ export async function getResourceDashboardStats(actor?: UserWithRole, onlyUserId
          .reduce((sum, a) => sum + a.allocationPercentage, 0);
 
       // Outside the Project Delivery unit, having no project is normal: not bench, not counted here.
-      if (total === 0 && !requiresProject(user.department?.unit?.name)) continue;
+      if (total === 0 && !requiresProject(user.department?.name, user.department?.kind)) continue;
       totalResources++;
       if (total === 0) bench++;
       else if (total < 100) partiallyAvailable++;

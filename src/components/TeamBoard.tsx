@@ -5,6 +5,7 @@ import Link from "next/link";
 import Avatar from "@/components/ui/Avatar";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
+import { removeProjectMemberAction } from "@/app/admin/projects/[projectId]/actions";
 
 export interface BoardCard {
    assignmentId: number;
@@ -19,6 +20,7 @@ export interface BoardCard {
    continues: boolean;
    movable: boolean;
    manageHref: string | null;
+   removable?: boolean;
 }
 
 export interface BoardColumn {
@@ -103,7 +105,7 @@ export default function TeamBoard({
                         </div>
                         <Badge variant="neutral">{column.cards.length}</Badge>
                      </header>
-                     <p className="mt-1 text-xs text-slate-400">{total}% allocated</p>
+                     <p className="mt-1 text-xs text-slate-400">{Math.round(total) / 100} full-time equivalents</p>
 
                      <ul className="mt-3 space-y-2">
                         {column.cards.map((card) => (
@@ -160,6 +162,7 @@ export default function TeamBoard({
                                     {card.manageHref && <Link href={card.manageHref} className="shrink-0 text-xs font-medium text-primary hover:underline">Manage</Link>}
                                  </div>
                               ) : null}
+                              {card.removable && <form action={removeProjectMemberAction} className="mt-3"><input type="hidden" name="assignmentId" value={card.assignmentId} /><input type="hidden" name="projectId" value={projectId} /><Button type="submit" variant="danger" size="sm">Remove now</Button></form>}
                            </li>
                         ))}
                         {column.cards.length === 0 && (

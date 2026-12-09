@@ -1,3 +1,4 @@
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 /**
  * Resource Public Service Contract
  * © 2026 XOne — Public API for the Resource Management domain.
@@ -15,10 +16,11 @@
  */
 
 import "server-only";
+import { latestReleaseBoundary, releaseDateForDisplay } from "./releaseDates";
 import { prisma } from "@/lib/prisma";
 import type { UserWithRole } from "@/lib/auth";
 import { canViewResourceUser, getResourceScope } from "@/lib/authorization";
-import { computeTotalAllocation, deriveUtilizationStatus, computeAvailableCapacity, isAssignmentEffective, type UtilizationStatus } from "@/lib/resourceAllocationMath";
+import { computeAutomaticTotalAllocation as computeTotalAllocation, deriveUtilizationStatus, computeAvailableCapacity, isAssignmentEffective, type UtilizationStatus } from "@/lib/resourceAllocationMath";
 import { requiresProject } from "@/lib/projectRequirement";
 import { getNoProjectNeededUserIds } from "@/lib/projectRequirementServer";
 import { developmentManagerAt, type DevelopmentManagerPeriodRow } from "@/lib/resource/effectiveContextCore";
@@ -33,6 +35,8 @@ export interface ResourceContext {
    departmentName: string | null;
    totalAllocation: number;
    availableCapacity: number;
+   /** First day free of all current and scheduled project commitments; null when unknown. */
+   availableFrom?: Date | null;
    allocationStatus: UtilizationStatus;
    /** False for people outside the Project Delivery unit: 0% allocation is normal for them, not bench. */
    requiresProject: boolean;
@@ -54,6 +58,7 @@ export interface ResourceAssignmentRef {
    allocationPercentage: number;
    startDate: Date;
    plannedReleaseDate: Date | null;
+   releaseDate?: Date | null;
    status: string;
    /** Responsible Team Lead (historical snapshot; legacy rows fall back to the project team's lead). */
    teamLeadName: string | null;
@@ -65,6 +70,7 @@ export interface ResourceReleaseRef {
    projectName: string;
    allocationPercentage: number;
    releaseDate: Date;
+   displayReleaseDate?: Date | null;
 }
 
 export interface ResourceHistoryEntry {
@@ -76,6 +82,7 @@ export interface ResourceHistoryEntry {
    startDate: Date;
    plannedReleaseDate: Date | null;
    endDate: Date | null;
+   releaseDate?: Date | null;
    status: string;
    teamLeadName: string | null;
    developmentManagerName: string | null;
@@ -122,27 +129,27 @@ function developmentManagerNameAt(
  * Used by: Performance screens, AI, Insights
  */
 export async function getResourceContext(userId: number, effectiveDate: Date = new Date()): Promise<ResourceContext | null> {
-   const user = await prisma.user.findUnique({
+   const user = await withAutomaticRelations(await prisma.user.findUnique({
       where: { id: userId },
       include: { role: true, department: { include: { unit: { select: { name: true } } } } },
-   });
+   }), effectiveDate);
    if (!user) return null;
 
-   const assignments = await prisma.projectResourceAssignment.findMany({
+   const assignments = await withAutomaticRelations(await prisma.projectResourceAssignment.findMany({
       where: { userId },
       include: {
-         project: { select: { id: true, name: true, projectCode: true, developmentManager: { select: { fullName: true } } } },
+         project: { select: { id: true, name: true, projectCode: true, expectedEndDate: true, developmentManager: { select: { fullName: true } } } },
          teamLead: { select: { fullName: true } },
          projectTeam: { select: { teamLead: { select: { fullName: true } } } },
       },
       orderBy: { startDate: "desc" },
-   });
+   }), effectiveDate);
    const periods = await loadDevelopmentManagerPeriods(assignments.map((a) => a.projectId));
 
    const effective = assignments
       .map((a) => ({
          ...a,
-         project: { id: a.projectId, name: a.project.name, projectCode: a.project.projectCode },
+         project: { ...a.project, id: a.projectId },
       }))
       .filter((a) =>
          isAssignmentEffective(
@@ -178,11 +185,12 @@ export async function getResourceContext(userId: number, effectiveDate: Date = n
       allocationPercentage: a.allocationPercentage,
       startDate: a.startDate,
       plannedReleaseDate: a.plannedReleaseDate,
+      releaseDate: releaseDateForDisplay(a.plannedReleaseDate, a.project.expectedEndDate),
       status: a.status,
       teamLeadName: teamLeadNameOf(a),
       developmentManagerName: developmentManagerNameAt(a, at, periods),
    });
-   const currentAssignments: ResourceAssignmentRef[] = effective.map((a) => toRef(a as unknown as (typeof assignments)[number], effectiveDate));
+   const currentAssignments: ResourceAssignmentRef[] = effective.map((a) => toRef(a, effectiveDate));
    const futureAssignments: ResourceAssignmentRef[] = assignments
       .filter((a) => a.status !== "CANCELLED" && !a.actualReleaseDate && a.startDate.getTime() > effectiveDate.getTime())
       .sort((a, b) => a.startDate.getTime() - b.startDate.getTime())
@@ -195,6 +203,7 @@ export async function getResourceContext(userId: number, effectiveDate: Date = n
          projectName: a.project.name,
          allocationPercentage: a.allocationPercentage,
          releaseDate: a.plannedReleaseDate!,
+         displayReleaseDate: releaseDateForDisplay(a.plannedReleaseDate, a.project.expectedEndDate),
       }));
 
    return {
@@ -205,11 +214,12 @@ export async function getResourceContext(userId: number, effectiveDate: Date = n
       departmentName: user.department?.name ?? null,
       totalAllocation,
       availableCapacity: computeAvailableCapacity(totalAllocation),
+      availableFrom: latestReleaseBoundary(assignments, effectiveDate),
       allocationStatus: deriveUtilizationStatus(totalAllocation),
-      requiresProject: requiresProject(user.department?.unit?.name),
+      requiresProject: requiresProject(user.department?.name, user.department?.kind),
       currentAssignments,
       futureAssignments,
-      isShared: currentAssignments.length >= 2,
+      isShared: new Set(currentAssignments.map(a => a.projectId)).size >= 2,
       upcomingReleases,
    };
 }
@@ -234,19 +244,19 @@ export async function getAuthorizedResourceContexts(
    const userIds = uniqueIds.filter((id) => allowed.has(id));
    if (userIds.length === 0) return new Map();
    const [users, assignments] = await Promise.all([
-      prisma.user.findMany({
+      withAutomaticRelations(prisma.user.findMany({
          where: { id: { in: userIds }, isActive: true },
-         select: { id: true, fullName: true, jobTitle: true, role: { select: { name: true } }, department: { select: { name: true, unit: { select: { name: true } } } } },
-      }),
-      prisma.projectResourceAssignment.findMany({
+         select: { id: true, fullName: true, jobTitle: true, role: { select: { name: true } }, department: { select: { kind: true, name: true, unit: { select: { name: true } } } } },
+      }), effectiveDate),
+      withAutomaticRelations(prisma.projectResourceAssignment.findMany({
          where: { userId: { in: userIds } },
          include: {
-            project: { select: { name: true, projectCode: true, developmentManager: { select: { fullName: true } } } },
+            project: { select: { name: true, projectCode: true, expectedEndDate: true, developmentManager: { select: { fullName: true } } } },
             teamLead: { select: { fullName: true } },
             projectTeam: { select: { teamLead: { select: { fullName: true } } } },
          },
          orderBy: { startDate: "desc" },
-      }),
+      }), effectiveDate),
    ]);
    const periods = await loadDevelopmentManagerPeriods(assignments.map((a) => a.projectId));
    const assignmentsByUser = new Map<number, typeof assignments>();
@@ -267,20 +277,21 @@ export async function getAuthorizedResourceContexts(
          departmentName: user.department?.name ?? null,
          totalAllocation,
          availableCapacity: computeAvailableCapacity(totalAllocation),
+         availableFrom: latestReleaseBoundary(assignmentsByUser.get(user.id) ?? [], effectiveDate),
          allocationStatus: deriveUtilizationStatus(totalAllocation),
-         requiresProject: requiresProject(user.department?.unit?.name),
+         requiresProject: requiresProject(user.department?.name, user.department?.kind),
          currentAssignments: effective.map((a) => ({
             assignmentId: a.id, projectId: a.projectId, projectTeamId: a.projectTeamId,
             projectName: a.project.name, projectCode: a.project.projectCode,
             projectRole: a.projectRole, allocationPercentage: a.allocationPercentage,
-            startDate: a.startDate, plannedReleaseDate: a.plannedReleaseDate, status: a.status,
+            startDate: a.startDate, plannedReleaseDate: a.plannedReleaseDate, releaseDate: releaseDateForDisplay(a.plannedReleaseDate, a.project.expectedEndDate), status: a.status,
             teamLeadName: teamLeadNameOf(a), developmentManagerName: developmentManagerNameAt(a, effectiveDate, periods),
          })),
          futureAssignments: [],
-         isShared: effective.length >= 2,
+         isShared: new Set(effective.map(a => a.projectId)).size >= 2,
          upcomingReleases: effective.filter((a) => a.plannedReleaseDate && a.plannedReleaseDate > effectiveDate).map((a) => ({
             assignmentId: a.id, projectName: a.project.name,
-            allocationPercentage: a.allocationPercentage, releaseDate: a.plannedReleaseDate!,
+            allocationPercentage: a.allocationPercentage, releaseDate: a.plannedReleaseDate!, displayReleaseDate: releaseDateForDisplay(a.plannedReleaseDate, a.project.expectedEndDate),
          })),
       });
    }
@@ -298,10 +309,10 @@ export async function getAuthorizedReleaseBenchRisks(
    const allowed = new Set(await getResourceScope(actor));
    const userIds = uniqueIds.filter((id) => allowed.has(id));
    if (userIds.length === 0) return new Map();
-   const assignments = await prisma.projectResourceAssignment.findMany({
+   const assignments = await withAutomaticRelations(await prisma.projectResourceAssignment.findMany({
       where: { userId: { in: userIds }, status: { in: ["ACTIVE", "RELEASE_SCHEDULED", "PLANNED"] } },
-      include: { project: { select: { name: true } } },
-   });
+      include: { project: { select: { name: true, expectedEndDate: true } } },
+   }));
    const byUser = new Map<number, typeof assignments>();
    for (const assignment of assignments) {
       const group = byUser.get(assignment.userId) ?? [];
@@ -313,15 +324,16 @@ export async function getAuthorizedReleaseBenchRisks(
    const noProjectNeeded = await getNoProjectNeededUserIds(userIds);
    for (const [userId, rows] of byUser) {
       if (noProjectNeeded.has(userId)) continue;
-      const nextRelease = rows.filter((row) => row.plannedReleaseDate && row.plannedReleaseDate > now && isAssignmentEffective(row, now))
-         .sort((a, b) => a.plannedReleaseDate!.getTime() - b.plannedReleaseDate!.getTime())[0];
-      if (!nextRelease?.plannedReleaseDate) continue;
-      if (computeTotalAllocation(rows, nextRelease.plannedReleaseDate) !== 0) continue;
+      const finalRelease = latestReleaseBoundary(rows, now);
+      if (!finalRelease || computeTotalAllocation(rows, finalRelease) !== 0) continue;
+      const nextRelease = rows.find(row => row.plannedReleaseDate?.getTime() === finalRelease.getTime() || row.actualReleaseDate?.getTime() === finalRelease.getTime());
+      if (!nextRelease) continue;
       risks.set(userId, {
          assignmentId: nextRelease.id,
          projectName: nextRelease.project.name,
          allocationPercentage: nextRelease.allocationPercentage,
-         releaseDate: nextRelease.plannedReleaseDate,
+         releaseDate: finalRelease,
+         displayReleaseDate: releaseDateForDisplay(finalRelease, nextRelease.project.expectedEndDate),
       });
    }
    return risks;
@@ -424,15 +436,15 @@ export async function getResourceCapacitySummary(scopeUserIds: number[]): Promis
  * Used by: AI, HR, Resource 360
  */
 export async function getResourceHistory(userId: number): Promise<ResourceHistoryEntry[]> {
-   const assignments = await prisma.projectResourceAssignment.findMany({
+   const assignments = await withAutomaticRelations(await prisma.projectResourceAssignment.findMany({
       where: { userId },
       include: {
-         project: { select: { name: true, projectCode: true, developmentManager: { select: { fullName: true } } } },
+         project: { select: { name: true, projectCode: true, expectedEndDate: true, developmentManager: { select: { fullName: true } } } },
          teamLead: { select: { fullName: true } },
          projectTeam: { select: { teamLead: { select: { fullName: true } } } },
       },
       orderBy: { startDate: "desc" },
-   });
+   }));
    const periods = await loadDevelopmentManagerPeriods(assignments.map((a) => a.projectId));
 
    return assignments.map((a) => ({
@@ -444,6 +456,7 @@ export async function getResourceHistory(userId: number): Promise<ResourceHistor
       startDate: a.startDate,
       plannedReleaseDate: a.plannedReleaseDate,
       endDate: a.actualReleaseDate,
+      releaseDate: releaseDateForDisplay(a.plannedReleaseDate, a.project.expectedEndDate),
       status: a.status,
       // Team Lead is the historical snapshot; the Development Manager is the one in office when the assignment started.
       teamLeadName: teamLeadNameOf(a),
@@ -464,30 +477,32 @@ export { resolveEffectiveResourceContext, resolveEffectiveResourceContexts };
 
 /** Allocation currently in effect for one person: live assignments and their total percentage. */
 export async function getLiveAllocation(userId: number, now: Date = new Date()): Promise<{ projects: number; percent: number }> {
-   const rows = await prisma.projectResourceAssignment.findMany({
+   const rows = await withAutomaticRelations(await prisma.projectResourceAssignment.findMany({
       where: { userId, status: { in: ["ACTIVE", "RELEASE_SCHEDULED"] }, startDate: { lte: now } },
-      select: { allocationPercentage: true },
-   });
-   return { projects: rows.length, percent: rows.reduce((sum, row) => sum + row.allocationPercentage, 0) };
+      select: { id: true, projectId: true, allocationPercentage: true, startDate: true, plannedReleaseDate: true, actualReleaseDate: true, status: true },
+   }));
+   const active = rows.filter(row => isAssignmentEffective(row, now));
+   return { projects: new Set(active.map(row => row.projectId)).size, percent: active.length ? 100 : 0 };
 }
 
 /** Per-person counts for the people list: open assignments (any planned or live status) and live allocation %. */
 export async function getAllocationByUser(currentStatuses: readonly ("PLANNED" | "ACTIVE" | "RELEASE_SCHEDULED")[], now: Date = new Date()): Promise<{ projectCountByUser: Map<number, number>; allocationByUser: Map<number, number> }> {
-   const [projectCounts, allocations] = await Promise.all([
-      prisma.projectResourceAssignment.groupBy({ by: ["userId"], where: { status: { in: [...currentStatuses] } }, _count: { _all: true } }),
-      prisma.projectResourceAssignment.groupBy({ by: ["userId"], where: { status: { in: ["ACTIVE", "RELEASE_SCHEDULED"] }, startDate: { lte: now } }, _sum: { allocationPercentage: true } }),
-   ]);
-   return {
-      projectCountByUser: new Map(projectCounts.map((row) => [row.userId, row._count._all])),
-      allocationByUser: new Map(allocations.map((row) => [row.userId, row._sum.allocationPercentage ?? 0])),
-   };
+   const rows = await withAutomaticRelations(prisma.projectResourceAssignment.findMany({ where: { status: { in: [...currentStatuses] } } }), now);
+   const projectSets = new Map<number, Set<number>>();
+   const allocationByUser = new Map<number, number>();
+   for (const row of rows) {
+      const projects = projectSets.get(row.userId) ?? new Set<number>();
+      projects.add(row.projectId); projectSets.set(row.userId, projects);
+      if (isAssignmentEffective(row, now)) allocationByUser.set(row.userId, 100);
+   }
+   return { projectCountByUser: new Map([...projectSets].map(([id, projects]) => [id, projects.size])), allocationByUser };
 }
 
 /** Names of the projects each person is or was on (not cancelled), for reports. */
 export async function getProjectNamesByUser(userIds: number[]): Promise<Map<number, Set<string>>> {
    const names = new Map<number, Set<string>>();
    if (userIds.length === 0) return names;
-   const rows = await prisma.projectResourceAssignment.findMany({ where: { userId: { in: userIds }, status: { not: "CANCELLED" } }, select: { userId: true, project: { select: { name: true } } } });
+   const rows = await withAutomaticRelations(await prisma.projectResourceAssignment.findMany({ where: { userId: { in: userIds }, status: { not: "CANCELLED" } }, select: { userId: true, project: { select: { name: true } } } }));
    for (const row of rows) names.set(row.userId, (names.get(row.userId) ?? new Set()).add(row.project.name));
    return names;
 }

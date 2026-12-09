@@ -162,12 +162,12 @@ export default function SidebarShell({
         } ${expanded && !pinned ? "lg:shadow-[10px_0_40px_rgba(0,0,0,0.35)]" : ""} ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
         <div className="flex h-16 shrink-0 items-center gap-2 overflow-hidden px-4">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#818cf8] via-primary to-[#7c3aed] text-sm font-bold text-white shadow-[0_6px_16px_-4px_rgba(99,102,241,0.7)]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl brand-mark text-sm font-bold text-white shadow-[0_6px_16px_-4px_rgba(9,168,184,0.35)]">
             X
           </span>
           <span className={`flex-1 leading-tight ${compact ? "lg:hidden" : ""}`}>
             <span className="block whitespace-nowrap text-sm font-bold tracking-tight text-white">XOne</span>
-            <span className="block whitespace-nowrap text-[11px] text-white/45">People and performance</span>
+            <span className="block whitespace-nowrap text-[11px] text-white/70">People and projects</span>
           </span>
           <button
             type="button"
@@ -199,18 +199,18 @@ export default function SidebarShell({
                     setManualOpen((prev) => ({ ...prev, [group.label]: true }));
                   }}
                   className={`relative hidden h-11 w-full items-center justify-center rounded-xl transition ${compact ? "lg:flex" : ""} ${
-                    hasActive ? "bg-gradient-to-r from-white/[0.16] to-white/[0.04] text-white" : "text-white/60 hover:bg-white/[0.06] hover:text-white"
+                    hasActive ? "bg-gradient-to-r from-white/[0.16] to-white/[0.04] text-white" : "text-white/75 hover:bg-white/[0.06] hover:text-white"
                   }`}
                 >
                   <NavIcon id={group.icon} className="h-5 w-5" />
-                  {groupBadge > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-[#1e1b4b] bg-rose-500" aria-hidden />}
+                  {groupBadge > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-sidebar bg-rose-500" aria-hidden />}
                 </button>
                 <div className={compact ? "lg:hidden" : ""}>
                   <button
                     type="button"
                     aria-expanded={open}
                     onClick={() => setManualOpen((prev) => ({ ...prev, [group.label]: !open }))}
-                    className="flex w-full items-center justify-between rounded-lg px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/40 transition hover:text-white/70"
+                    className="flex w-full items-center justify-between rounded-lg px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/65 transition hover:text-white/70"
                   >
                     <span className="flex items-center gap-1.5">
                       {group.label}
@@ -230,15 +230,16 @@ export default function SidebarShell({
                           <LinkTag
                             key={item.href}
                             href={item.external ? item.href : hrefFor(item)}
+                            aria-current={active ? "page" : undefined}
                             onClick={closeMobile}
                             tabIndex={open ? undefined : -1}
                             className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                               active
-                                ? "bg-gradient-to-r from-white/[0.16] to-white/[0.04] text-white before:absolute before:-left-3 before:bottom-2 before:top-2 before:w-1 before:rounded-r-full before:bg-[#a5b4fc]"
-                                : "text-white/60 hover:bg-white/[0.06] hover:text-white"
+                                ? "bg-gradient-to-r from-white/[0.16] to-white/[0.04] text-white before:absolute before:-left-3 before:bottom-2 before:top-2 before:w-1 before:rounded-r-full before:bg-[#73bf43]"
+                                : "text-white/75 hover:bg-white/[0.06] hover:text-white"
                             }`}
                           >
-                            <NavIcon id={item.icon} className={`h-5 w-5 shrink-0 transition ${active ? "text-[#c7d2fe]" : "group-hover:scale-110"}`} />
+                            <NavIcon id={item.icon} className={`h-5 w-5 shrink-0 transition ${active ? "text-[#67e8f9]" : "group-hover:scale-110"}`} />
                             <span className="flex-1 truncate">{item.label}</span>
                             {item.badge ? (
                               <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-semibold text-white">

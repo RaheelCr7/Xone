@@ -1,3 +1,4 @@
+import { SCORING_ENABLED } from "@/lib/features";
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { notify } from "@/lib/email";
@@ -20,6 +21,7 @@ export interface ReminderSummary {
  * duplicate in-app rows when a scheduler retries the same period.
  */
 export async function sendReminders(): Promise<ReminderSummary> {
+  if (!SCORING_ENABLED) return { unscoredTeamReminders: 0, staleApprovalReminders: 0, staleConcernReminders: 0 };
   const now = new Date();
   const reviewPeriod = await findCurrentReviewPeriod(now);
 

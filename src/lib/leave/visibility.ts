@@ -33,16 +33,17 @@ export async function getLeaveScope(actor: UserWithRole, now: Date = new Date())
          OR: [
             { teamLeadUserId: actor.id },
             { teamLeadUserId: null, projectTeam: { teamLeadUserId: actor.id, active: true } },
-            { project: { developmentManagerUserId: actor.id } },
+            { project: { OR: [{ developmentManagerUserId: actor.id }, { projectManagerUserId: actor.id }, { deliveryManagerUserId: actor.id }, { hopUserId: actor.id }] } },
          ],
       },
-      select: { userId: true, status: true, allocationPercentage: true, startDate: true, plannedReleaseDate: true, actualReleaseDate: true, teamLeadUserId: true, projectTeam: { select: { teamLeadUserId: true } }, project: { select: { developmentManagerUserId: true } } },
+      select: { userId: true, status: true, allocationPercentage: true, startDate: true, plannedReleaseDate: true, actualReleaseDate: true, teamLeadUserId: true, projectTeam: { select: { teamLeadUserId: true } }, project: { select: { developmentManagerUserId: true, projectManagerUserId: true, deliveryManagerUserId: true, hopUserId: true } } },
    });
    for (const row of rows) {
-      const current = isAssignmentEffective(row, now) || row.startDate.getTime() > now.getTime();
+      const current = isAssignmentEffective(row, row.startDate > now ? row.startDate : now);
       if (!current || row.userId === actor.id) continue;
       const ownsAsTeamLead = row.teamLeadUserId === actor.id || (row.teamLeadUserId === null && row.projectTeam?.teamLeadUserId === actor.id);
-      const relation: LeaveViewerRelation | null = ownsAsTeamLead ? "TEAM_LEAD" : row.project.developmentManagerUserId === actor.id ? "DEVELOPMENT_MANAGER" : null;
+      const leadsProject = [row.project.projectManagerUserId, row.project.deliveryManagerUserId, row.project.hopUserId].includes(actor.id);
+      const relation: LeaveViewerRelation | null = ownsAsTeamLead ? "TEAM_LEAD" : row.project.developmentManagerUserId === actor.id ? "DEVELOPMENT_MANAGER" : leadsProject ? "PROJECT_LEADER" : null;
       if (relation && !relations.has(row.userId)) relations.set(row.userId, relation);
       else if (relation === "TEAM_LEAD") relations.set(row.userId, "TEAM_LEAD");
    }

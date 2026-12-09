@@ -35,8 +35,8 @@ export function planRevision(current: RevisableAssignment, effectiveDate: Date, 
    if (effectiveDate.getTime() < startOfLocalDay(now).getTime()) {
       throw new RevisionPlanError("The effective date cannot be in the past.");
    }
-   if (current.status !== "ACTIVE" && current.status !== "RELEASE_SCHEDULED") {
-      throw new RevisionPlanError("Only an active or release-scheduled assignment can be moved or handed over; edit or cancel a planned one instead.");
+   if (current.status !== "PLANNED" && current.status !== "ACTIVE" && current.status !== "RELEASE_SCHEDULED") {
+      throw new RevisionPlanError("Only a planned, active or release-scheduled assignment can be moved or handed over.");
    }
    if (current.actualReleaseDate) throw new RevisionPlanError("The assignment is already released.");
    if (effectiveDate.getTime() <= current.startDate.getTime()) {

@@ -1,3 +1,4 @@
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 import { requireUser, hasCapability } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import Card from "@/components/ui/Card";
@@ -24,11 +25,11 @@ export default async function NewRequestPage({
       orderBy: { project: { name: "asc" } },
    });
 
-   const projects = await prisma.project.findMany({
+   const projects = await withAutomaticRelations(await prisma.project.findMany({
       where: { status: { notIn: ["COMPLETED", "CANCELLED"] } },
       select: { id: true, name: true, projectCode: true },
       orderBy: { name: "asc" },
-   });
+   }));
 
    const roles = await prisma.role.findMany({
       orderBy: { name: "asc" },
@@ -113,18 +114,7 @@ export default async function NewRequestPage({
                         className="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                      />
                   </label>
-                  <label className="block">
-                     <span className="text-sm font-medium text-slate-600">Allocation % *</span>
-                     <input
-                        name="allocationPercentage"
-                        type="number"
-                        min="1"
-                        max="100"
-                        defaultValue={100}
-                        required
-                        className="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                     />
-                  </label>
+                  <div className="text-xs text-slate-500">Allocation is shared equally across projects.<input type="hidden" name="allocationPercentage" value="100" /></div>
                   <label className="block">
                      <span className="text-sm font-medium text-slate-600">Priority *</span>
                      <select

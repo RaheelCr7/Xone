@@ -52,7 +52,7 @@ const TABS: { category: AuditCategory; label: string; description: string }[] = 
   {
     category: "ADMIN",
     label: "Admin actions",
-    description: "User management, roles, and other admin-only changes.",
+    description: "Employee management, roles, and other admin-only changes.",
   },
   {
     category: "USER",

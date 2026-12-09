@@ -5,7 +5,6 @@ import { projectHealth, projectTimeline } from "@/lib/projectHealth";
 import ProjectsList, { type ProjectCardData } from "@/components/ProjectsList";
 import NoAccess from "@/components/NoAccess";
 import PageHeader from "@/components/screen/PageHeader";
-import { getUnitOptions } from "@/lib/units";
 
 export default async function ProjectsPage({
    searchParams,
@@ -17,7 +16,7 @@ export default async function ProjectsPage({
    if (!canView) return <NoAccess />;
 
    const { error, saved } = await searchParams;
-   const [projects, units] = await Promise.all([getAllProjects(), getUnitOptions()]);
+   const projects = await getAllProjects();
    const now = new Date();
    const fmt = (d: Date | null) => (d ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "no date");
    const cards: ProjectCardData[] = projects.map((p) => {
@@ -41,6 +40,7 @@ export default async function ProjectsPage({
          unitName: p.unitName,
          unitTone: p.unitTone,
          allocatedPercent: p.allocatedPercent,
+         allocatedFte: p.allocatedFte,
          dates: `${fmt(p.startDate)} to ${fmt(p.expectedEndDate)}`,
          percent,
          note,
@@ -67,7 +67,7 @@ export default async function ProjectsPage({
             <div className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">Project saved.</div>
          )}
 
-         <ProjectsList projects={cards} units={units} />
+         <ProjectsList projects={cards} />
       </div>
    );
 }

@@ -1,11 +1,14 @@
 "use client";
+import { SCORING_ENABLED, isScoringCapability } from "@/lib/features";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Button from "@/components/ui/Button";
 import PageHeader from "@/components/screen/PageHeader";
 import type { AdminCapability } from "@/lib/capabilities";
-import { CAPABILITY_AREAS, CAPABILITY_LABELS, TOTAL_CAPABILITIES, areaCoverage, diffCapabilities, type AreaLevel } from "@/lib/capabilityCatalog";
+import { CAPABILITY_AREAS as ALL_CAPABILITY_AREAS, CAPABILITY_LABELS, TOTAL_CAPABILITIES, areaCoverage, diffCapabilities, type AreaLevel } from "@/lib/capabilityCatalog";
+
+const CAPABILITY_AREAS = ALL_CAPABILITY_AREAS.map(area => ({ ...area, items: area.items.filter(item => SCORING_ENABLED || !isScoringCapability(item.key)) })).filter(area => area.items.length > 0);
 
 export interface RoleData {
    id: number;
@@ -16,10 +19,14 @@ export interface RoleData {
    capabilities: AdminCapability[];
 }
 
+export type PermissionRoleEmployee = { id: number; fullName: string; adminRoleId: number | null; staffRole: string; department: string };
+
 type Action = (formData: FormData) => Promise<void>;
 
 interface Props {
    roles: RoleData[];
+   employees: PermissionRoleEmployee[];
+   assignAction: Action;
    initialRoleId: number | null;
    saved: boolean;
    error?: string;
@@ -36,7 +43,7 @@ const LEVEL_STYLE: Record<AreaLevel, string> = {
    none: "bg-surface text-slate-500 ring-1 ring-slate-200",
 };
 
-export default function AdminRolesManager({ roles, initialRoleId, saved, error, createAction, updateAction, deleteAction }: Props) {
+export default function AdminRolesManager({ roles, employees, assignAction, initialRoleId, saved, error, createAction, updateAction, deleteAction }: Props) {
    const [selected, setSelected] = useState<number | "new">(
       roles.some((r) => r.id === initialRoleId) ? (initialRoleId as number) : roles[0]?.id ?? "new",
    );
@@ -59,7 +66,7 @@ export default function AdminRolesManager({ roles, initialRoleId, saved, error, 
 
    return (
       <div>
-         <PageHeader title="Admin roles" subtitle="What each kind of admin can see and do. Separate from staff levels, which drive KPI scoring. Changes apply the next time someone opens a page.">
+         <PageHeader title="Permission roles" subtitle="Create reusable permission sets and assign them to employees in any department. Staff titles and reporting lines stay separate. Changes apply on the next page request.">
             <Button type="button" onClick={() => choose("new")} data-testid="new-role-button">New role</Button>
          </PageHeader>
 
@@ -92,7 +99,7 @@ export default function AdminRolesManager({ roles, initialRoleId, saved, error, 
                      className="w-full rounded-lg border border-slate-200 bg-surface px-3 py-1.5 text-sm"
                   />
                </div>
-               <div role="tablist" aria-orientation="vertical" aria-label="Admin roles">
+               <div role="tablist" aria-orientation="vertical" aria-label="Permission roles">
                   {active === "new" && (
                      <div role="tab" aria-selected className="border-b border-slate-100 border-l-[3px] border-l-primary bg-primary-soft px-3 py-2.5 text-sm font-medium text-primary">
                         New role <span className="font-normal text-slate-500">not saved</span>
@@ -130,6 +137,8 @@ export default function AdminRolesManager({ roles, initialRoleId, saved, error, 
             <RoleEditor
                key={editorKey}
                role={role}
+               employees={employees}
+               assignAction={assignAction}
                otherRoles={roles.filter((r) => r.id !== role?.id)}
                justSaved={saved && role !== null && role.id === initialRoleId}
                onDirtyChange={setDirty}
@@ -143,6 +152,8 @@ export default function AdminRolesManager({ roles, initialRoleId, saved, error, 
 
 function RoleEditor({
    role,
+   employees,
+   assignAction,
    otherRoles,
    justSaved,
    onDirtyChange,
@@ -150,6 +161,8 @@ function RoleEditor({
    deleteAction,
 }: {
    role: RoleData | null;
+   employees: PermissionRoleEmployee[];
+   assignAction: Action;
    otherRoles: RoleData[];
    justSaved: boolean;
    onDirtyChange: (dirty: boolean) => void;
@@ -403,6 +416,8 @@ function RoleEditor({
             )}
          </form>
 
+         {role && <RoleAssignments role={role} employees={employees} assignAction={assignAction} />}
+
          {role && (
             <div className="mt-6 rounded-2xl border border-rose-200 p-4" data-testid="delete-zone">
                {!confirmDelete ? (
@@ -417,20 +432,22 @@ function RoleEditor({
                      </div>
                      <Button type="button" variant="danger" onClick={() => setConfirmDelete(true)}>Delete role</Button>
                   </div>
-               ) : role.userCount > 0 ? (
-                  <div>
-                     <p className="text-sm text-rose-700">
-                        Can&apos;t delete yet. {plural(role.userCount, "person still has", "people still have")} this role. Change their role from User Management, then try again.
-                     </p>
-                     <Button type="button" variant="secondary" className="mt-3" onClick={() => setConfirmDelete(false)}>Keep role</Button>
-                  </div>
                ) : (
                   <form action={deleteAction}>
                      <input type="hidden" name="adminRoleId" value={role.id} />
                      <p className="text-sm text-rose-700">Delete “{role.name}”? This can&apos;t be undone.</p>
+                     {role.userCount > 0 && <div className="mt-3">
+                        <label htmlFor="replacement-permission-role" className="block text-sm font-medium text-ink">Move all {role.userCount} assigned employees to</label>
+                        <select id="replacement-permission-role" name="replacementRoleId" required defaultValue="" className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm">
+                           <option value="" disabled>Choose an existing permission role</option>
+                           {otherRoles.map(other => <option key={other.id} value={other.id}>{other.name}</option>)}
+                        </select>
+                        <p className="mt-2 text-xs text-slate-500">Employees receive the replacement role’s permissions before this role is deleted, including inactive employees. Staff titles and departments stay unchanged.</p>
+                        {!otherRoles.length && <p role="alert" className="mt-2 text-sm text-rose-700">Create a replacement role first.</p>}
+                     </div>}
                      <div className="mt-3 flex gap-2">
                         <Button type="button" variant="secondary" onClick={() => setConfirmDelete(false)}>Keep role</Button>
-                        <Button type="submit" variant="danger">Yes, delete</Button>
+                        <Button type="submit" variant="danger" disabled={role.userCount > 0 && !otherRoles.length}>{role.userCount > 0 ? "Reassign employees and delete" : "Yes, delete"}</Button>
                      </div>
                   </form>
                )}
@@ -438,4 +455,28 @@ function RoleEditor({
          )}
       </div>
    );
+}
+
+function RoleAssignments({ role, employees, assignAction }: { role: RoleData; employees: PermissionRoleEmployee[]; assignAction: Action }) {
+   const [search, setSearch] = useState("");
+   const [selected, setSelected] = useState<number[]>([]);
+   const candidates = employees.filter(person => person.adminRoleId !== role.id);
+   const visible = candidates.filter(person => `${person.fullName} ${person.department} ${person.staffRole}`.toLowerCase().includes(search.trim().toLowerCase()));
+   return <section className="mt-6 rounded-2xl border border-slate-200 bg-surface p-4" aria-label="Assign employees">
+      <h2 className="font-semibold text-ink">Assign employees</h2>
+      <p className="mt-1 text-sm text-slate-500">Select employees from any department. This replaces their current permission role with {role.name}.</p>
+      <input type="search" aria-label="Find employees to assign" placeholder="Search name, employee role or department" value={search} onChange={event => setSearch(event.target.value)} className="mt-3 min-h-11 w-full rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm" />
+      <form action={assignAction} className="mt-3">
+         <input type="hidden" name="adminRoleId" value={role.id} />
+         {selected.map(id => <input key={id} type="hidden" name="userIds" value={id} />)}
+         <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-200">
+            {visible.map(person => <label key={person.id} className="flex cursor-pointer items-center gap-3 border-b border-slate-100 px-3 py-3 last:border-0 hover:bg-primary-soft">
+               <input type="checkbox" checked={selected.includes(person.id)} onChange={event => setSelected(ids => event.target.checked ? [...ids, person.id] : ids.filter(id => id !== person.id))} className="h-4 w-4 accent-primary" />
+               <span><span className="block text-sm font-medium text-ink">{person.fullName}</span><span className="block text-xs text-slate-500">{person.staffRole} · {person.department}</span></span>
+            </label>)}
+            {!visible.length && <p className="p-4 text-sm text-slate-500">No employees available for this search.</p>}
+         </div>
+         <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><span className="text-sm text-slate-500">{selected.length} selected</span><Button type="submit" disabled={!selected.length}>Assign permission role</Button></div>
+      </form>
+   </section>;
 }

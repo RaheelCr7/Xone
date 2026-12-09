@@ -1,3 +1,4 @@
+import { SCORING_ENABLED, isScoringPath, SCORING_NOTIFICATION_EVENTS } from "@/lib/features";
 import type { ReactNode } from "react";
 import { getCurrentUser, hasCapability, isSuperAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -9,6 +10,7 @@ import { visibleWorkspaceTabs, type WorkspaceTabKey } from "@/lib/resourceWorksp
 
 const ADMIN_ICONS: Record<string, string> = {
    "/admin/users": "team",
+   "/admin/hierarchy": "team",
    "/admin/units": "building",
    "/admin/departments": "building",
    "/admin/roles": "sliders",
@@ -28,6 +30,7 @@ const ADMIN_ICONS: Record<string, string> = {
 };
 
 const WORKSPACE_ICONS: Record<WorkspaceTabKey, string> = {
+   pmo: "dashboard",
    overview: "dashboard",
    cockpit: "building",
    allocation: "allocation",
@@ -39,13 +42,16 @@ const WORKSPACE_ICONS: Record<WorkspaceTabKey, string> = {
    skills: "skills",
 };
 
+// Navigation visibility only: the underlying routes and their access checks remain available.
+const HIDDEN_SIDEBAR_GROUPS = new Set(["Team", "Performance", "Insights", "Organization"]);
+
 export default async function Nav({ children }: { children: ReactNode }) {
   const user = await getCurrentUser();
   if (!user) return <>{children}</>;
 
    const isTopOfHierarchy = user.role?.isTopOfHierarchy ?? false;
 
-   const [directReportsResult, approvalsResult, concernsResult, notificationsResult, unreadResult, leaveApprovalsResult] =
+   const [directReportsResult, approvalsResult, concernsResult, notificationsResult, unreadResult, leaveApprovalsResult, headedDepartmentsResult, ledProjectsResult] =
      await Promise.allSettled([
        prisma.user.count({ where: { reportsToId: user.id, isActive: true } }),
        prisma.weeklyScore.count({ where: { currentApproverId: user.id, status: "PENDING" } }),
@@ -53,12 +59,14 @@ export default async function Nav({ children }: { children: ReactNode }) {
          ? prisma.concern.count({ where: { status: "OPEN" } })
          : prisma.concern.count({ where: { status: "OPEN", raisedBy: { reportsToId: user.id } } }),
        prisma.notification.findMany({
-         where: { userId: user.id },
+         where: { userId: user.id, ...(!SCORING_ENABLED ? { eventKey: { notIn: SCORING_NOTIFICATION_EVENTS } } : {}) },
          orderBy: { createdAt: "desc" },
          take: 10,
        }),
-       prisma.notification.count({ where: { userId: user.id, readAt: null } }),
+       prisma.notification.count({ where: { userId: user.id, readAt: null, ...(!SCORING_ENABLED ? { eventKey: { notIn: SCORING_NOTIFICATION_EVENTS } } : {}) } }),
        prisma.leaveRequest.count({ where: { approverId: user.id, status: "PENDING" } }),
+       prisma.department.count({ where: { hodId: user.id, active: true } }),
+       prisma.project.count({ where: { status: { notIn: ["COMPLETED", "CANCELLED"] }, OR: [{ developmentManagerUserId: user.id }, { projectManagerUserId: user.id }, { deliveryManagerUserId: user.id }, { hopUserId: user.id }, { teams: { some: { active: true, teamLeadUserId: user.id } } }] } }),
      ]);
    const directReportCount = directReportsResult.status === "fulfilled" ? directReportsResult.value : null;
    const pendingApprovalCount = approvalsResult.status === "fulfilled" ? approvalsResult.value : null;
@@ -81,7 +89,8 @@ export default async function Nav({ children }: { children: ReactNode }) {
 
   groups.push({ label: "Home", icon: "dashboard", items: [
     { href: "/home", label: "Home", icon: "dashboard" },
-    { href: "/attention", label: "Attention", icon: "clock" },
+    { href: "/project-glimpse", label: "Project Glimpse", icon: "calendar" },
+    { href: "/attention", label: "Attention", icon: "bell" },
   ] });
 
   const myWork: SidebarGroup["items"] = [
@@ -90,9 +99,14 @@ export default async function Nav({ children }: { children: ReactNode }) {
     { href: "/me", label: "My scorecard", icon: "scorecard" },
     { href: `/performance/360/${user.id}`, label: "My Performance", icon: "scorecard" },
     { href: "/leave", label: "My Leave", icon: "calendar" },
-    // The IT Service Desk is a separate app on the same host and shares this login.
-    { href: "/servicedesk", label: "IT Service Desk", icon: "requests", external: true },
+    { href: "/servicedesk", label: "IT Service Desk", icon: "support" },
   ];
+  const headsDepartment = headedDepartmentsResult.status === "fulfilled" && headedDepartmentsResult.value > 0;
+  if (headsDepartment || (directReportCount ?? 0) > 0 || (ledProjectsResult.status === "fulfilled" && ledProjectsResult.value > 0)) myWork.unshift({ href: "/resources/my-team", label: "My team", icon: "team" });
+  if (headsDepartment || (directReportCount ?? 0) > 0 || pendingLeaveApprovals > 0 || hasCapability(user, "canManageLeaveTypes")) {
+    myWork.push({ href: "/leave/approvals", label: "Leave Approvals", icon: "approvals", badge: pendingLeaveApprovals || undefined });
+  }
+  if ((pendingApprovalCount ?? 0) > 0) myWork.push({ href: "/approvals", label: "Reviews & approvals", icon: "approvals", badge: pendingApprovalCount ?? undefined });
   groups.push({ label: "My Work", icon: "project", items: myWork });
 
   const team: SidebarGroup["items"] = [];
@@ -111,7 +125,7 @@ export default async function Nav({ children }: { children: ReactNode }) {
     groups.push({
       label: "Resources",
       icon: "allocation",
-      items: workspaceTabs.map((tab) => ({ href: tab.href, label: tab.label, icon: WORKSPACE_ICONS[tab.key], exact: tab.key === "allocation", carry: tab.filters ? (tab.departments ? ["unit", "department"] : ["unit"]) : undefined })),
+      items: workspaceTabs.map((tab) => ({ href: tab.href, label: tab.label, icon: WORKSPACE_ICONS[tab.key], exact: tab.key === "allocation", carry: tab.filters ? (tab.departments ? ["department"] : []) : undefined })),
     });
   }
 
@@ -144,7 +158,7 @@ export default async function Nav({ children }: { children: ReactNode }) {
 
   return (
     <SidebarShell
-      groups={groups}
+      groups={groups.filter((group) => !HIDDEN_SIDEBAR_GROUPS.has(group.label)).map(group => ({ ...group, items: group.items.filter(item => SCORING_ENABLED || !isScoringPath(item.href)) })).filter(group => group.items.length > 0)}
       fullName={user.fullName}
       roleLabel={accountLabel(user)}
       imageUrl={imageUrl}

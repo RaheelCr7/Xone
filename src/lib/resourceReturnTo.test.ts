@@ -8,7 +8,7 @@ describe("safeResourceReturnTo", () => {
       expect(safeResourceReturnTo("/resources/42", fallback)).toBe("/resources/42");
    });
 
-   it("accepts a person's User Management page", () => {
+   it("accepts a person's Employee Management page", () => {
       expect(safeResourceReturnTo("/admin/users/42", fallback)).toBe("/admin/users/42");
    });
 

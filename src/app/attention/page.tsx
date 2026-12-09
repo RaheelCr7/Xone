@@ -12,7 +12,7 @@ export default async function AttentionCentrePage() {
       <div className="mx-auto max-w-6xl px-6 py-8">
          <h1 className="text-3xl font-bold text-ink">Attention Centre</h1>
          <p className="mt-1 text-sm text-slate-500">
-            What needs your attention across Performance and Resource Management.
+            Your project, resource and leave items that need attention.
          </p>
          {Object.entries(availability).filter(([, result]) => result.status === "UNAVAILABLE").map(([module, result]) => (
             <p key={module} role="status" className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{module}: {result.status === "UNAVAILABLE" ? result.reason : ""}</p>

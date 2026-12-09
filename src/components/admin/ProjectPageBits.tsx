@@ -5,13 +5,13 @@ import { buttonClass } from "@/components/ui/buttonStyles";
 
 /** Small presentational pieces of the admin project page, kept out of the page so it reads as data plus layout. */
 
-export function PersonCard({ label, name, testId }: { label: string; name: string | null; testId?: string }) {
+export function PersonCard({ label, name, role, testId }: { label: string; name: string | null; role?: string; testId?: string }) {
    return (
       <Card className="flex items-center gap-3">
          {name ? <Avatar name={name.split(", ")[0]} size={36} /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400">&ndash;</span>}
          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</p>
-            <p className={`break-words text-sm leading-tight font-semibold ${name ? "text-ink" : "text-slate-400"}`} data-testid={testId} title={name ?? undefined}>{name ?? "Not set"}</p>
+            <p className={`break-words text-sm leading-tight font-semibold ${name ? "text-ink" : "text-slate-400"}`} data-testid={testId} title={name ?? undefined}>{name ?? "Not set"}</p>{name && role && <p className="mt-1 text-xs text-slate-500">{role}</p>}
          </div>
       </Card>
    );

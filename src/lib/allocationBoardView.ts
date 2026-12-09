@@ -14,6 +14,8 @@ export interface BoardPerson {
 }
 
 export interface BoardCard {
+   /** Approved time off intersecting this assignment in the next 90 days. */
+   timeOff?: { id: number; label: string }[];
    key: string;
    userId: number;
    /** Present for every card; for a future-dated card it is the future assignment. */
@@ -26,6 +28,7 @@ export interface BoardCard {
    moveMin: string;
    releaseMin: string;
    releaseDefault: string;
+   releaseMax?: string;
    status: "ACTIVE" | "RELEASE_SCHEDULED" | "PLANNED";
    canMove: boolean;
    canRelease: boolean;
@@ -41,6 +44,8 @@ interface BoardTeamLead {
 }
 
 export interface BoardColumn {
+   /** Distinct resources and named leaders, independent of capacity percentages. */
+   peopleCount?: number;
    projectId: number;
    name: string;
    leadsText: string;
@@ -181,8 +186,7 @@ export function resultMessage(
 /** What the same-page board actions hand back to the client (never a redirect). */
 export type BoardActionResult =
    | { ok: true; message: string; undo?: { assignmentId: number; kind: "transfer" | "release" } }
-   | { ok: false; error: string }
-   | { ok: false; needsConfirmation: true; token: string; wouldBe: number };
+   | { ok: false; error: string };
 
 export interface BoardChange {
    kind: PanelMode;

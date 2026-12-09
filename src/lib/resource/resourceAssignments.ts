@@ -1,12 +1,12 @@
 import "server-only";
+import { projectReleaseBoundary, isReleaseAfterProjectEnd } from "./releaseDates";
 import { DomainError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
-import { logAudit, writeOperationalAudit } from "@/lib/auditLog";
+import { writeOperationalAudit } from "@/lib/auditLog";
 import { notify } from "@/lib/email";
 import type { ProjectResourceAssignment, AssignmentStatus } from "@/generated/prisma/client";
 import { evaluateProjectReadiness } from "@/lib/projectLeadershipRules";
-import { assessIntervalCapacity, type IntervalCapacityResult } from "@/lib/resourceAllocationMath";
-import { approvedAllocationMaximum, issueAllocationConfirmation } from "@/lib/allocationConfirmation";
+import { assessAutomaticIntervalCapacity as assessIntervalCapacity, type IntervalCapacityResult } from "@/lib/resourceAllocationMath";
 
 export async function getIntervalCapacityForUser(
    userId: number,
@@ -23,13 +23,6 @@ export class ResourceCommandError extends DomainError {
    constructor(message: string) { super(message, "RESOURCE_COMMAND"); }
 }
 
-export class AllocationReconfirmationError extends ResourceCommandError {
-   readonly code = "ALLOCATION_CHANGED_RECONFIRM";
-   constructor(readonly capacity: IntervalCapacityResult) {
-      super(`ALLOCATION_CHANGED_RECONFIRM: allocation now reaches ${capacity.maximumResultingAllocation}%; confirm the new maximum.`);
-   }
-}
-
 export type AssignmentConfirmationResult = {
    assignment?: ProjectResourceAssignment;
    overallocation?: { wouldBeTotal: number; conflictingAssignmentIds: number[]; conflictBoundaries: Date[] };
@@ -38,39 +31,16 @@ export type AssignmentConfirmationResult = {
    requiresConfirmation: boolean;
 };
 
-export function reconfirmationResult(
-   kind: "CREATE" | "UPDATE" | "MOVE",
-   actorId: number | null,
-   subjectId: number,
-   input: string,
-   capacity: IntervalCapacityResult,
-   changed: boolean,
-): AssignmentConfirmationResult {
-   return {
-      requiresConfirmation: true,
-      ...(changed ? { code: "ALLOCATION_CHANGED_RECONFIRM" as const } : {}),
-      overallocation: {
-         wouldBeTotal: capacity.maximumResultingAllocation,
-         conflictingAssignmentIds: capacity.conflictingAssignmentIds,
-         conflictBoundaries: capacity.conflictBoundaries,
-      },
-      confirmationToken: issueAllocationConfirmation({
-         kind, actorId, subjectId, input,
-         maximumAllocation: capacity.maximumResultingAllocation,
-      }),
-   };
-}
-
-export function requireApprovedCapacity(capacity: IntervalCapacityResult, approvedMaximum: number | undefined): void {
-   if (!capacity.isOverallocated) return;
-   if (approvedMaximum === undefined) {
-      throw new ResourceCommandError(`Overallocation requires explicit confirmation (${capacity.maximumResultingAllocation}%).`);
+/** A hard cap across every overlapping assignment; confirmation never overrides it. */
+export function assertAllocationCapacity(capacity: IntervalCapacityResult): void {
+   if (capacity.isOverallocated || capacity.maximumResultingAllocation > 100) {
+      const date = capacity.conflictBoundaries[0]?.toISOString().slice(0, 10);
+      throw new ResourceCommandError(`Allocation cannot exceed 100% across projects. This would reach ${capacity.maximumResultingAllocation}%${date ? ` on ${date}` : ""}. Reduce the allocation or change the assignment dates.`);
    }
-   if (capacity.maximumResultingAllocation > approvedMaximum) throw new AllocationReconfirmationError(capacity);
 }
 
 const ASSIGNMENT_TRANSITIONS: Record<AssignmentStatus, AssignmentStatus[]> = {
-   PLANNED: ["PLANNED", "ACTIVE", "CANCELLED"],
+   PLANNED: ["PLANNED", "ACTIVE", "RELEASE_SCHEDULED", "CANCELLED"],
    ACTIVE: ["ACTIVE", "RELEASE_SCHEDULED", "RELEASED", "CANCELLED"],
    RELEASE_SCHEDULED: ["RELEASE_SCHEDULED", "ACTIVE", "RELEASED", "CANCELLED"],
    RELEASED: ["RELEASED"],
@@ -156,12 +126,15 @@ export async function validateAssignmentCommand(data: {
 
    const [user, project] = await Promise.all([
       prisma.user.findUnique({ where: { id: data.userId }, select: { id: true, isActive: true, isSuspended: true } }),
-      prisma.project.findUnique({ where: { id: data.projectId }, select: { id: true, status: true } }),
+      prisma.project.findUnique({ where: { id: data.projectId }, select: { id: true, status: true, expectedEndDate: true } }),
    ]);
    if (!user) throw new ResourceCommandError("Resource user not found.");
    if (!user.isActive || user.isSuspended) throw new ResourceCommandError("Inactive or suspended resources cannot receive new assignments.");
    if (!project) throw new ResourceCommandError("Project not found.");
    if (project.status === "CANCELLED" || project.status === "COMPLETED") throw new ResourceCommandError("Assignments require an active project.");
+   const projectLimit = projectReleaseBoundary(null, project.expectedEndDate ?? null);
+   if (isReleaseAfterProjectEnd(data.plannedReleaseDate, project.expectedEndDate)) throw new ResourceCommandError("Release date cannot be later than the project end date.");
+   if (projectLimit && projectLimit <= startDate) throw new ResourceCommandError("The assignment starts after the project ends. Change the project or assignment dates.");
    if (data.projectTeamId != null) {
       const team = await prisma.projectTeam.findUnique({ where: { id: data.projectTeamId }, select: { id: true, projectId: true, active: true, teamLeadUserId: true } });
       if (!team || team.projectId !== data.projectId) throw new ResourceCommandError("Project team does not belong to the selected project.");
@@ -201,6 +174,7 @@ export async function createAssignment(data: {
    notes?: string | null;
    confirmedMaximumAllocation?: number;
 }): Promise<AssignmentConfirmationResult & { maximumResultingAllocation?: number }> {
+   data = { ...data, allocationPercentage: 100 };
    if (data.requireTeamLead) await assertProjectLeadershipReady(data.projectId);
    const owner = data.teamLeadUserId != null || data.projectTeamId != null
       ? await resolveProjectTeamLead(prisma, data.projectId, { projectTeamId: data.projectTeamId, teamLeadUserId: data.teamLeadUserId })
@@ -208,17 +182,14 @@ export async function createAssignment(data: {
    if (data.requireTeamLead && owner.teamLeadUserId == null) throw new ResourceCommandError("Choose the Team Lead responsible for this resource.");
    data = { ...data, projectTeamId: owner.projectTeamId };
    await validateAssignmentCommand(data);
-   if (data.confirmedMaximumAllocation !== undefined && (!Number.isFinite(data.confirmedMaximumAllocation) || data.confirmedMaximumAllocation <= 100)) {
-      throw new ResourceCommandError("Invalid confirmed allocation maximum.");
-   }
    const proposed = { allocationPercentage: data.allocationPercentage, startDate: data.startDate ?? new Date(), plannedReleaseDate: data.plannedReleaseDate };
    const precheck = await getIntervalCapacityForUser(data.userId, proposed);
-   requireApprovedCapacity(precheck, data.confirmedMaximumAllocation);
+   void precheck; // Automatic sharing divides capacity across overlapping projects.
 
    const result = await prisma.$transaction(async (tx) => {
       const concurrentAssignments = await tx.projectResourceAssignment.findMany({ where: { userId: data.userId } });
       const capacity = assessIntervalCapacity(concurrentAssignments, proposed);
-      requireApprovedCapacity(capacity, data.confirmedMaximumAllocation);
+      // Automatic shares always total 100% for an assigned person.
       const created = await tx.projectResourceAssignment.create({
          data: {
             projectId: data.projectId,
@@ -239,7 +210,7 @@ export async function createAssignment(data: {
          actorId: data.assignedByUserId ?? null,
          action: data.future ? "RESOURCE_FUTURE_ASSIGNMENT_SCHEDULED" : "RESOURCE_ASSIGNED",
          targetUserId: data.userId,
-         details: `Assigned to project (id=${data.projectId}) at ${data.allocationPercentage}%.${capacity.isOverallocated ? ` OVERALLOCATION: total would be ${capacity.maximumResultingAllocation}%.` : ""} ${JSON.stringify({ after: { projectId: data.projectId, projectTeamId: data.projectTeamId ?? null, teamLeadUserId: owner.teamLeadUserId, allocationPercentage: data.allocationPercentage, startDate: proposed.startDate.toISOString(), plannedReleaseDate: data.plannedReleaseDate?.toISOString() ?? null } })}`,
+         details: `Assigned to project (id=${data.projectId}) with automatic equal sharing. ${JSON.stringify({ after: { projectId: data.projectId, projectTeamId: data.projectTeamId ?? null, teamLeadUserId: owner.teamLeadUserId, allocationPercentage: data.allocationPercentage, startDate: proposed.startDate.toISOString(), plannedReleaseDate: data.plannedReleaseDate?.toISOString() ?? null } })}`,
       });
       return { assignment: created, capacity };
    }, { isolationLevel: "Serializable" });
@@ -253,8 +224,8 @@ export async function createAssignment(data: {
       to: recipient?.email,
       subject: data.future ? `Upcoming assignment: ${project?.name ?? "a project"}` : `Assigned to ${project?.name ?? "a project"}`,
       text: data.future
-         ? `You are scheduled to join ${project?.name ?? "a project"} on ${proposed.startDate.toISOString().slice(0, 10)} at ${data.allocationPercentage}% allocation.`
-         : `You were assigned to ${project?.name ?? "a project"} at ${data.allocationPercentage}% allocation.`,
+         ? `You are scheduled to join ${project?.name ?? "a project"} on ${proposed.startDate.toISOString().slice(0, 10)} with allocation shared automatically across your projects.`
+         : `You were assigned to ${project?.name ?? "a project"} with allocation shared automatically across your projects.`,
       link: "/resources/my-projects",
    });
 
@@ -277,65 +248,8 @@ export async function createAssignmentWithConfirmation(data: {
    confirmed: boolean;
    confirmationToken?: string;
 }): Promise<AssignmentConfirmationResult> {
-   if (data.requireTeamLead) await assertProjectLeadershipReady(data.projectId);
-   const owner = data.teamLeadUserId != null || data.projectTeamId != null
-      ? await resolveProjectTeamLead(prisma, data.projectId, { projectTeamId: data.projectTeamId, teamLeadUserId: data.teamLeadUserId })
-      : { projectTeamId: null, teamLeadUserId: null };
-   if (data.requireTeamLead && owner.teamLeadUserId == null) throw new ResourceCommandError("Choose the Team Lead responsible for this resource.");
-   await validateAssignmentCommand({ ...data, projectTeamId: owner.projectTeamId });
-   const startDate = data.startDate ?? new Date();
-   const input = JSON.stringify({
-      projectId: data.projectId, projectTeamId: owner.projectTeamId,
-      teamLeadUserId: owner.teamLeadUserId,
-      userId: data.userId, projectRole: data.projectRole ?? null,
-      allocationPercentage: data.allocationPercentage, startDate: startDate.toISOString(),
-      plannedReleaseDate: data.plannedReleaseDate?.toISOString() ?? null,
-      notes: data.notes ?? null,
-   });
-   const approvedMaximum = data.confirmed ? approvedAllocationMaximum(data.confirmationToken, {
-      kind: "CREATE", actorId: data.assignedByUserId ?? null, subjectId: data.projectId, input,
-   }) : null;
-   const capacity = await getIntervalCapacityForUser(data.userId, {
-      allocationPercentage: data.allocationPercentage,
-      startDate,
-      plannedReleaseDate: data.plannedReleaseDate,
-   });
-   const { isOverallocated } = capacity;
-   const wouldBeTotal = capacity.maximumResultingAllocation;
-
-   if (isOverallocated && (approvedMaximum === null || wouldBeTotal > approvedMaximum)) {
-      return reconfirmationResult("CREATE", data.assignedByUserId ?? null, data.projectId, input, capacity, data.confirmed);
-   }
-
-   let result: Awaited<ReturnType<typeof createAssignment>>;
-   try {
-      result = await createAssignment({
-         projectId: data.projectId, projectTeamId: owner.projectTeamId, teamLeadUserId: owner.teamLeadUserId,
-         requireTeamLead: data.requireTeamLead, future: data.future,
-         userId: data.userId, projectRole: data.projectRole,
-         allocationPercentage: data.allocationPercentage, startDate,
-         plannedReleaseDate: data.plannedReleaseDate,
-         assignedByUserId: data.assignedByUserId, notes: data.notes,
-         confirmedMaximumAllocation: approvedMaximum ?? undefined,
-      });
-   } catch (error) {
-      if (error instanceof AllocationReconfirmationError) {
-         return reconfirmationResult("CREATE", data.assignedByUserId ?? null, data.projectId, input, error.capacity, true);
-      }
-      throw error;
-   }
-
-   if ((result.maximumResultingAllocation ?? 0) > 100 && approvedMaximum !== null) {
-      await logAudit({
-         category: "ADMIN",
-         actorId: data.assignedByUserId ?? null,
-         action: "RESOURCE_OVERALLOCATION_CONFIRMED",
-         targetUserId: data.userId,
-         details: `Over-allocation confirmed up to ${approvedMaximum}% total; actual maximum ${result.maximumResultingAllocation}% (project id=${data.projectId}).`,
-      });
-   }
-
-   return result;
+   // Legacy confirmation inputs are intentionally ignored: the 100% limit has no override.
+   return createAssignment(data);
 }
 
 export async function updateAssignmentWithConfirmation(
@@ -350,12 +264,14 @@ export async function updateAssignmentWithConfirmation(
       status: AssignmentStatus;
       notes: string | null;
    }>,
-   confirmed: boolean,
+   _confirmed: boolean,
    actorId: number | null = null,
-   confirmationToken?: string,
+   _confirmationToken?: string,
 ): Promise<AssignmentConfirmationResult> {
+   void _confirmationToken; // Legacy tokens cannot override capacity validation.
    const current = await prisma.projectResourceAssignment.findUnique({ where: { id: assignmentId } });
    if (!current) throw new ResourceCommandError("Assignment not found.");
+   if (current.isLeadershipBooking) throw new ResourceCommandError("Manage this leadership allocation on the project’s Leadership tab.");
    // Team Lead ownership is historical. Once an assignment has an owning team it can only
    // change through a dated revision (changeAssignmentTeamLead), never by overwriting it.
    let ownerSnapshot: { teamLeadUserId: number | null } | null = null;
@@ -368,6 +284,7 @@ export async function updateAssignmentWithConfirmation(
          ownerSnapshot = { teamLeadUserId: owner.teamLeadUserId };
       }
    }
+   data = { ...data, allocationPercentage: 100 };
    const merged = {
       projectId: current.projectId,
       projectTeamId: data.projectTeamId === undefined ? current.projectTeamId : data.projectTeamId,
@@ -380,27 +297,17 @@ export async function updateAssignmentWithConfirmation(
       existingStatus: current.status,
    };
    await validateAssignmentCommand(merged);
-   const input = JSON.stringify({ assignmentId, updatedAt: current.updatedAt.toISOString(), changes: data });
-   const approvedMaximum = confirmed ? approvedAllocationMaximum(confirmationToken, {
-      kind: "UPDATE", actorId, subjectId: assignmentId, input,
-   }) : null;
    const precheck = await getIntervalCapacityForUser(current.userId, merged, assignmentId);
-   const { isOverallocated } = precheck;
-   const wouldBeTotal = precheck.maximumResultingAllocation;
-   if (isOverallocated && (approvedMaximum === null || wouldBeTotal > approvedMaximum)) {
-      return reconfirmationResult("UPDATE", actorId, assignmentId, input, precheck, confirmed);
-   }
-   let assignment: ProjectResourceAssignment;
-   try {
-   assignment = await prisma.$transaction(async (tx) => {
+   void precheck; // Automatic sharing divides capacity across overlapping projects.
+   const assignment = await prisma.$transaction(async (tx) => {
       const latest = await tx.projectResourceAssignment.findUnique({ where: { id: assignmentId } });
       if (!latest) throw new ResourceCommandError("Assignment not found.");
       if (latest.status !== current.status || latest.updatedAt.getTime() !== current.updatedAt.getTime()) {
          throw new ResourceCommandError("Assignment changed while awaiting confirmation; review its current dates and capacity.");
       }
       const concurrentAssignments = await tx.projectResourceAssignment.findMany({ where: { userId: latest.userId, id: { not: assignmentId } } });
-      const capacity = assessIntervalCapacity(concurrentAssignments, merged);
-      requireApprovedCapacity(capacity, approvedMaximum ?? undefined);
+      assessIntervalCapacity(concurrentAssignments, merged);
+      // Automatic shares always total 100% for an assigned person.
       const updated = await tx.projectResourceAssignment.update({ where: { id: assignmentId }, data: { ...data, ...(ownerSnapshot ?? {}) } });
       const before: Record<string, unknown> = {};
       const after: Record<string, unknown> = {};
@@ -413,20 +320,14 @@ export async function updateAssignmentWithConfirmation(
       await writeOperationalAudit(tx, { category: "ADMIN", actorId, action: "RESOURCE_ASSIGNMENT_UPDATED", targetUserId: latest.userId, details: `Updated assignment #${assignmentId}. ${JSON.stringify({ before, after })}` });
       return updated;
    }, { isolationLevel: "Serializable" });
-   } catch (error) {
-      if (error instanceof AllocationReconfirmationError) {
-         return reconfirmationResult("UPDATE", actorId, assignmentId, input, error.capacity, true);
-      }
-      throw error;
-   }
    return { assignment, requiresConfirmation: false };
 }
 
 /** Which project and team an assignment belongs to, and who leads that team: the facts the admin actions authorise on. */
-export async function getAssignmentOwnership(assignmentId: number): Promise<{ projectId: number; projectTeamId: number | null; teamLeadUserId: number | null } | null> {
+export async function getAssignmentOwnership(assignmentId: number): Promise<{ projectId: number; projectTeamId: number | null; teamLeadUserId: number | null; isLeadershipBooking?: boolean } | null> {
    const row = await prisma.projectResourceAssignment.findUnique({
       where: { id: assignmentId },
-      select: { projectId: true, projectTeamId: true, projectTeam: { select: { teamLeadUserId: true } } },
+      select: { projectId: true, isLeadershipBooking: true, projectTeamId: true, projectTeam: { select: { teamLeadUserId: true } } },
    });
-   return row ? { projectId: row.projectId, projectTeamId: row.projectTeamId, teamLeadUserId: row.projectTeam?.teamLeadUserId ?? null } : null;
+   return row ? { isLeadershipBooking: row.isLeadershipBooking, projectId: row.projectId, projectTeamId: row.projectTeamId, teamLeadUserId: row.projectTeam?.teamLeadUserId ?? null } : null;
 }

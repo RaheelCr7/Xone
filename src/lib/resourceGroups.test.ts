@@ -10,10 +10,20 @@ describe("resourceGroupFor", () => {
       expect(resourceGroupFor({ departmentName: "Project Management", roleName: "Project Manager" })).toBe("PMO_PMA");
       expect(resourceGroupFor({ departmentName: "Management", roleName: "Head of PMO" })).toBe("PMO_PMA");
    });
-   it("puts everyone else in Others, including people with no department", () => {
-      expect(resourceGroupFor({ departmentName: "Business Unit", roleName: "SQA" })).toBe("OTHERS");
+   it("keeps unrelated departments in Others", () => {
+      expect(resourceGroupFor({ departmentName: "Business Unit", roleName: "Designer" })).toBe("OTHERS");
       expect(resourceGroupFor({ departmentName: null, roleName: null })).toBe("OTHERS");
    });
+   it.each(["Associate QA Engineer", "QA Manager", "SQA", "Quality Assurance Engineer"])("separates %s from Project Delivery", roleName => {
+      expect(resourceGroupFor({ departmentName: "Project Delivery", roleName })).toBe("QA");
+   });
+   it.each(["Business Analyst", "Senior Business Analyst", "BA"])("groups %s as BA", roleName => {
+      expect(resourceGroupFor({ departmentName: "Project Delivery", roleName })).toBe("BA");
+   });
+   it.each(["Project Manager", "Project Coordinator", "Head of Projects", "Head of Program Management"])("groups %s as PMO across departments", roleName => {
+      expect(resourceGroupFor({ departmentName: "Project Delivery", roleName })).toBe("PMO_PMA");
+   });
+
 });
 
 describe("parseResourceGroup", () => {

@@ -59,3 +59,30 @@ describe("Attention Centre P0 behavior", () => {
     expect(result.warnings.some((item) => item.sourceModule === "RESOURCE")).toBe(true);
   });
 });
+
+it("does not fetch or count resource release alerts for ordinary resources", async () => {
+  const { getAuthorizedReleaseBenchRisks } = await import("@/lib/resource/public");
+  vi.mocked(getAuthorizedReleaseBenchRisks).mockClear();
+  const result = await getAttentionCentre(employee, [1]);
+  expect(getAuthorizedReleaseBenchRisks).not.toHaveBeenCalled();
+  expect([...result.critical, ...result.warnings, ...result.info].some(item => item.id.startsWith("resource-release-bench-"))).toBe(false);
+});
+
+it.each(["canAssignResources", "canScheduleRelease", "canEditAssignment"])("keeps scoped release alerts for planners with %s", async permission => {
+  const { getAuthorizedReleaseBenchRisks } = await import("@/lib/resource/public");
+  vi.mocked(getAuthorizedReleaseBenchRisks).mockResolvedValueOnce(new Map([[1, {projectName:"Project", allocationPercentage:100, releaseDate:new Date(Date.now() + 5 * 86_400_000)} as never]]));
+  const planner = {...employee, role:{[permission]:true}} as unknown as UserWithRole;
+  const result = await getAttentionCentre(planner, [1]);
+  expect(getAuthorizedReleaseBenchRisks).toHaveBeenLastCalledWith(planner, [1]);
+  expect(result.info.some(item => item.id === "resource-release-bench-1")).toBe(true);
+  expect(result.total).toBe([...result.critical, ...result.warnings, ...result.info].length);
+});
+
+it("does not call releases months away imminent attention items", async () => {
+  const { getAuthorizedReleaseBenchRisks } = await import("@/lib/resource/public");
+  const later = new Date(); later.setDate(later.getDate() + 90);
+  vi.mocked(getAuthorizedReleaseBenchRisks).mockResolvedValueOnce(new Map([[1, {projectName:"Project", allocationPercentage:100, releaseDate:later} as never]]));
+  const planner = {...employee, role:{canScheduleRelease:true}} as unknown as UserWithRole;
+  const result = await getAttentionCentre(planner, [1]);
+  expect(result.info.some(item => item.id === "resource-release-bench-1")).toBe(false);
+});

@@ -47,7 +47,7 @@ export interface OwnershipDecisionInput {
    targetUserId: number;
    ownershipDate: Date;
    context: EffectiveResourceContext;
-   /** Active, non-suspended users whose staff role is top of hierarchy (the Head of Delivery). */
+   /** Active, non-suspended users whose employee role is top of hierarchy (the Head of Delivery). */
    hodCandidates: PersonRef[];
    /** The target's direct manager: the pre-F2 owner, kept only for people with no effective project. */
    fallbackManager: (PersonRef & { isActive: boolean }) | null;

@@ -1,3 +1,4 @@
+import { SCORING_ENABLED, SCORING_NOTIFICATION_EVENTS } from "@/lib/features";
 import "server-only";
 import nodemailer from "nodemailer";
 import { prisma } from "@/lib/prisma";
@@ -36,7 +37,8 @@ export async function sendWeeklyDigests(now = new Date()): Promise<DigestSummary
     if (user.role && !user.role.notificationsEnabled) { summary.skippedMuted++; continue; }
     const [items, muted] = await Promise.all([
       prisma.notification.findMany({
-        where: { userId: user.id, createdAt: { gte: since, lt: now }, eventKey: { notIn: [...ALWAYS_IMMEDIATE_EVENTS, ...globallyOff] } },
+        where: {
+          userId: user.id, createdAt: { gte: since, lt: now }, eventKey: { notIn: [...ALWAYS_IMMEDIATE_EVENTS, ...globallyOff, ...(!SCORING_ENABLED ? SCORING_NOTIFICATION_EVENTS : [])] } },
         orderBy: { createdAt: "desc" },
         select: { eventKey: true, title: true, createdAt: true },
       }),

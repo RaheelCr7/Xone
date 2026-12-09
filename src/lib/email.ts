@@ -1,3 +1,4 @@
+import { SCORING_ENABLED, isScoringEvent } from "@/lib/features";
 import "server-only";
 import nodemailer from "nodemailer";
 import { prisma } from "@/lib/prisma";
@@ -79,6 +80,7 @@ export async function notify(
     idempotencyKey?: string;
   },
 ): Promise<void> {
+  if (!SCORING_ENABLED && isScoringEvent(eventKey)) return;
   if (params.userId) {
     try {
       await prisma.notification.upsert({

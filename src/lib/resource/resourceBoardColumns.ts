@@ -1,6 +1,13 @@
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 import "server-only";
+import { releaseDateForDisplay } from "./releaseDates";
 import { prisma } from "@/lib/prisma";
 import { isAssignmentEffective } from "@/lib/resourceAllocationMath";
+import type { UserWithRole } from "@/lib/auth";
+import { getResourceTimeOff } from "@/lib/resource/resourceTimeOff";
+import { assignmentTimeOff } from "@/lib/resourceTimeOffView";
+import { getProjectMemberCounts } from "@/lib/projectMembership";
+import { addCalendarDays, localCalendarDay } from "@/lib/leave/leaveRules";
 import {
    addDays,
    datesText,
@@ -13,6 +20,7 @@ import {
 const dateOnly = (date: Date) => date.toISOString().slice(0, 10);
 
 export interface BoardColumnsOptions {
+   actor: UserWithRole;
    userIds: number[];
    actorId: number;
    /** Can assign resources (so empty, assignable projects become drop targets). */
@@ -29,15 +37,16 @@ export async function getBoardColumns(options: BoardColumnsOptions): Promise<Boa
    const now = new Date();
    const todayIso = dateOnly(now);
 
-   const assignments = await prisma.projectResourceAssignment.findMany({
+   const assignments = await withAutomaticRelations(await prisma.projectResourceAssignment.findMany({
       where: {
          userId: { in: options.userIds },
          status: { in: ["ACTIVE", "RELEASE_SCHEDULED", "PLANNED"] },
          OR: [{ plannedReleaseDate: null }, { plannedReleaseDate: { gt: now } }],
       },
       select: {
-         id: true, userId: true, projectId: true, allocationPercentage: true, startDate: true, plannedReleaseDate: true,
+         isLeadershipBooking: true, id: true, userId: true, projectId: true, allocationPercentage: true, startDate: true, plannedReleaseDate: true,
          actualReleaseDate: true, status: true, predecessorAssignmentId: true, teamLeadUserId: true,
+         project: { select: { expectedEndDate: true } },
          teamLead: { select: { fullName: true } },
          projectTeam: { select: { teamLead: { select: { fullName: true } } } },
          successorAssignments: {
@@ -47,8 +56,10 @@ export async function getBoardColumns(options: BoardColumnsOptions): Promise<Boa
             select: { projectId: true, project: { select: { name: true } } },
          },
       },
-   });
+   }));
 
+   const today = localCalendarDay(now);
+   const timeOff = await getResourceTimeOff(options.actor, options.userIds, today, addCalendarDays(today, 90));
    const cardsByProject = new Map<number, BoardCard[]>();
    for (const a of assignments) {
       const effective = isAssignmentEffective(
@@ -59,6 +70,7 @@ export async function getBoardColumns(options: BoardColumnsOptions): Promise<Boa
       if (!effective && !future) continue;
 
       const startIso = dateOnly(a.startDate);
+      const displayRelease = releaseDateForDisplay(a.plannedReleaseDate, a.project?.expectedEndDate);
       const successor = a.successorAssignments[0] ?? null;
       const releaseMin = addDays(startIso, 1);
       const card: BoardCard = {
@@ -71,23 +83,25 @@ export async function getBoardColumns(options: BoardColumnsOptions): Promise<Boa
          teamLeadName: a.teamLead?.fullName ?? a.projectTeam?.teamLead?.fullName ?? null,
          moveMin: maxDate(releaseMin, todayIso),
          releaseMin,
-         releaseDefault: a.plannedReleaseDate ? dateOnly(a.plannedReleaseDate) : maxDate(releaseMin, todayIso),
+         releaseMax: a.project?.expectedEndDate ? dateOnly(a.project.expectedEndDate) : undefined,
+         releaseDefault: displayRelease ? dateOnly(displayRelease) : maxDate(releaseMin, todayIso),
          status: future ? "PLANNED" : a.status === "RELEASE_SCHEDULED" ? "RELEASE_SCHEDULED" : "ACTIVE",
-         canMove: !future && options.canMove && !successor,
-         canRelease: !future && !successor && (options.canReleaseAll || a.teamLeadUserId === options.actorId),
+         canMove: !a.isLeadershipBooking && !future && options.canMove && !successor,
+         canRelease: !a.isLeadershipBooking && !future && !successor && (options.canReleaseAll || a.teamLeadUserId === options.actorId),
          leaves: null,
          starts: null,
+         timeOff: assignmentTimeOff(timeOff, a.userId, startIso, a.plannedReleaseDate ? dateOnly(a.plannedReleaseDate) : null).map(({ id, label }) => ({ id, label })),
       };
       if (future) {
          card.starts = { on: startIso, cancelAssignmentId: a.predecessorAssignmentId };
       } else if (successor && a.plannedReleaseDate) {
          card.leaves = {
-            on: dateOnly(a.plannedReleaseDate),
+            on: dateOnly(displayRelease ?? a.plannedReleaseDate),
             toProject: successor.projectId === a.projectId ? null : successor.project.name,
             revert: "transfer",
          };
       } else if (a.status === "RELEASE_SCHEDULED" && a.plannedReleaseDate) {
-         card.leaves = { on: dateOnly(a.plannedReleaseDate), toProject: null, revert: "release" };
+         card.leaves = { on: dateOnly(displayRelease ?? a.plannedReleaseDate), toProject: null, revert: "release" };
       }
       const list = cardsByProject.get(a.projectId) ?? [];
       list.push(card);
@@ -99,7 +113,7 @@ export async function getBoardColumns(options: BoardColumnsOptions): Promise<Boa
       developmentManagerUserId: { not: null },
       teams: { some: { active: true, teamLeadUserId: { not: null } } },
    };
-   const projects = await prisma.project.findMany({
+   const projects = await withAutomaticRelations(await prisma.project.findMany({
       where: {
          OR: [
             { id: { in: [...cardsByProject.keys()] } },
@@ -114,7 +128,7 @@ export async function getBoardColumns(options: BoardColumnsOptions): Promise<Boa
             select: { teamLead: { select: { id: true, fullName: true, isActive: true, isSuspended: true } } },
          },
       },
-   });
+   }));
 
    const demand = new Map<number, { count: number; roles: Set<string> }>();
    if (options.includeDemand && projects.length > 0) {
@@ -137,6 +151,7 @@ export async function getBoardColumns(options: BoardColumnsOptions): Promise<Boa
       }
    }
 
+   const memberCounts = await getProjectMemberCounts(projects.map(p => p.id), now);
    return projects.map((project) => {
       const leads = new Map<number, string>();
       for (const team of project.teams) {
@@ -147,6 +162,7 @@ export async function getBoardColumns(options: BoardColumnsOptions): Promise<Boa
       const open = demand.get(project.id);
       return {
          projectId: project.id,
+         peopleCount: memberCounts.get(project.id) ?? 0,
          name: project.name,
          leadsText: leadsText(teamLeads.map((t) => t.name)),
          datesText: datesText(project.startDate ? dateOnly(project.startDate) : null, project.expectedEndDate ? dateOnly(project.expectedEndDate) : null),

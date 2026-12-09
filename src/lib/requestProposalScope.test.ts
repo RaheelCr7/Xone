@@ -3,7 +3,7 @@ import { canProposeToRequest, canViewRequestDetail } from "@/lib/requestVisibili
 import type { UserWithRole } from "@/lib/auth";
 
 function actor(id: number, capabilities: Record<string, boolean> = {}, state: { isActive?: boolean; isSuspended?: boolean } = {}): UserWithRole {
-  return { id, isSuperAdmin: false, isActive: state.isActive ?? true, isSuspended: state.isSuspended ?? false, adminRole: capabilities } as unknown as UserWithRole;
+  return { id, isSuperAdmin: false, isActive: state.isActive ?? true, isSuspended: state.isSuspended ?? false, role: capabilities } as unknown as UserWithRole;
 }
 
 const ownTeam = { status: "UNDER_REVIEW", requestedByUserId: 7, projectTeam: { teamLeadUserId: 2 } };

@@ -53,7 +53,7 @@ async function seedWorld(): Promise<World> {
    const orphan = await user("orphan", rDev, null);
    const annual = (await prisma.leaveType.create({ data: { code: "ANNUAL", name: "Annual" } })).id;
    const sick = (await prisma.leaveType.create({ data: { code: "SICK", name: "Sick" } })).id;
-   const project = (await createProject({ projectCode: "P1", name: "P1", developmentManagerUserId: dm, initialTeamLeadUserIds: [tl], createdBy: hod })).id;
+   const project = (await createProject({ projectCode: "P1", name: "P1", developmentManagerUserId: dm, initialTeamLeadUserIds: [tl], leadershipAllocationPercentages: { [dm]: 50, [tl]: 50 }, createdBy: hod })).id;
    return { hod, dm, mgr, mgr2, tl, emp, orphan, annual, sick, project };
 }
 
@@ -241,7 +241,7 @@ describe("F3 real MySQL: availability and Resource composition", () => {
    });
 
    it("leave never changes assignments; Shared and Bench stay assignment-derived", async () => {
-      const p2 = (await createProject({ projectCode: "P2", name: "P2", developmentManagerUserId: w.dm, initialTeamLeadUserIds: [w.tl], createdBy: w.hod })).id;
+      const p2 = (await createProject({ projectCode: "P2", name: "P2", developmentManagerUserId: w.dm, initialTeamLeadUserIds: [w.tl], leadershipAllocationPercentages: { [w.dm]: 50, [w.tl]: 50 }, createdBy: w.hod })).id;
       const mk = (project: number, pct: number) => createAssignment({ projectId: project, userId: w.emp, teamLeadUserId: w.tl, requireTeamLead: true, allocationPercentage: pct, startDate: day(-10), plannedReleaseDate: null, assignedByUserId: w.hod });
       await mk(w.project, 50); await mk(p2, 50);
       const before = await prisma.projectResourceAssignment.findMany({ orderBy: { id: "asc" } });

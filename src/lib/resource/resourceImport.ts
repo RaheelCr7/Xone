@@ -124,10 +124,7 @@ export async function importAssignments(rows: AssignmentImportRow[], importedBy:
       const errors: string[] = [];
       if (!row.username?.trim()) errors.push("Username is required");
       if (!row.projectCode?.trim()) errors.push("Project code is required");
-      if (!row.allocation?.trim()) errors.push("Allocation is required");
-
-      const allocation = Number(row.allocation);
-      if (!Number.isInteger(allocation) || allocation <= 0 || allocation > 100) errors.push("Allocation must be an integer between 1 and 100");
+      const allocation = 100; // Membership is sufficient; legacy percentage columns are optional.
 
       if (errors.length > 0) {
          result.invalidRows++;

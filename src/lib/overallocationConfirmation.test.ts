@@ -5,7 +5,6 @@ import {
    createAssignmentWithConfirmation,
    updateAssignmentWithConfirmation,
 } from "@/lib/resourceAssignments";
-import { approvedAllocationMaximum, readAllocationConfirmation } from "@/lib/allocationConfirmation";
 import { assignResourceAction } from "@/app/admin/projects/[projectId]/actions";
 
 vi.mock("@/lib/email", () => ({ notify: vi.fn(async () => undefined) }));
@@ -25,7 +24,7 @@ const current = {
    actualReleaseDate: null, status: "ACTIVE", updatedAt: date("2026-01-02"), notes: null,
 };
 
-describe("amount-bound direct over-allocation confirmation", () => {
+describe("automatic allocation ignores legacy percentage overrides", () => {
    let transactionAllocation: number;
    const tx = {
       projectResourceAssignment: {
@@ -55,94 +54,44 @@ describe("amount-bound direct over-allocation confirmation", () => {
    };
    const updateInput = { allocationPercentage: 50 };
 
-   it.each([
-      ["stable", 70, 120, true],
-      ["improved", 60, 110, true],
-      ["worsened", 100, 150, false],
-   ] as const)("create: %s transactional capacity is checked against the 120%% approval", async (_case, concurrent, maximum, succeeds) => {
-      const preview = await createAssignmentWithConfirmation({ ...createInput, confirmed: false });
-      expect(preview).toMatchObject({ requiresConfirmation: true, overallocation: { wouldBeTotal: 120 } });
-      expect(preview.confirmationToken).toBeTruthy();
-      transactionAllocation = concurrent;
-      const result = await createAssignmentWithConfirmation({ ...createInput, confirmed: true, confirmationToken: preview.confirmationToken });
-      if (succeeds) {
-         expect(result).toMatchObject({ requiresConfirmation: false, assignment: { id: 12 } });
-         expect(tx.projectResourceAssignment.create).toHaveBeenCalledOnce();
-      } else {
-         expect(result).toMatchObject({ code: "ALLOCATION_CHANGED_RECONFIRM", requiresConfirmation: true, overallocation: { wouldBeTotal: maximum } });
-         expect(result.confirmationToken).not.toBe(preview.confirmationToken);
-         expect(tx.projectResourceAssignment.create).not.toHaveBeenCalled();
-      }
+   it.each([false, true])("accepts shared membership without an override with confirmed=%s", async (confirmed) => {
+      await expect(createAssignmentWithConfirmation({ ...createInput, confirmed, confirmationToken: "legacy-token" })).resolves.toMatchObject({ requiresConfirmation: false });
+      expect(tx.projectResourceAssignment.create).toHaveBeenCalledOnce();
+      expect(tx.projectResourceAssignment.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ allocationPercentage: 100 }) }));
    });
 
-   it.each([
-      ["stable", 70, 120, true],
-      ["improved", 60, 110, true],
-      ["worsened", 100, 150, false],
-   ] as const)("update: %s transactional capacity is checked against the 120%% approval", async (_case, concurrent, maximum, succeeds) => {
-      const preview = await updateAssignmentWithConfirmation(5, updateInput, false, 9);
-      expect(preview).toMatchObject({ requiresConfirmation: true, overallocation: { wouldBeTotal: 120 } });
-      transactionAllocation = concurrent;
-      const result = await updateAssignmentWithConfirmation(5, updateInput, true, 9, preview.confirmationToken);
-      if (succeeds) {
-         expect(result).toMatchObject({ requiresConfirmation: false, assignment: { id: 5 } });
-         expect(tx.projectResourceAssignment.update).toHaveBeenCalledOnce();
-      } else {
-         expect(result).toMatchObject({ code: "ALLOCATION_CHANGED_RECONFIRM", requiresConfirmation: true, overallocation: { wouldBeTotal: maximum } });
-         expect(tx.projectResourceAssignment.update).not.toHaveBeenCalled();
-      }
+   it.each([false, true])("ignores manual percentages on edits with confirmed=%s", async (confirmed) => {
+      await expect(updateAssignmentWithConfirmation(5, updateInput, confirmed, 9, "legacy-token")).resolves.toMatchObject({ requiresConfirmation: false });
+      expect(tx.projectResourceAssignment.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ allocationPercentage: 100 }) }));
    });
 
-   it("rejects an overload discovered only inside create's transaction without confirmation", async () => {
+   it("accepts another membership discovered during creation", async () => {
       vi.mocked(prisma.projectResourceAssignment.findMany).mockResolvedValue([]);
-      transactionAllocation = 70;
-      await expect(createAssignment(createInput)).rejects.toThrow("Overallocation requires explicit confirmation (120%)");
-      expect(tx.projectResourceAssignment.create).not.toHaveBeenCalled();
+      await expect(createAssignment({ ...createInput, confirmedMaximumAllocation: 200 })).resolves.toMatchObject({ requiresConfirmation: false });
+      expect(tx.projectResourceAssignment.create).toHaveBeenCalledOnce();
    });
 
-   it("rejects an overload discovered only inside update's transaction without confirmation", async () => {
+   it("retains automatic allocation on concurrent assignment edits", async () => {
       vi.mocked(prisma.projectResourceAssignment.findMany).mockResolvedValue([]);
-      transactionAllocation = 70;
-      await expect(updateAssignmentWithConfirmation(5, updateInput, false, 9)).rejects.toThrow("Overallocation requires explicit confirmation (120%)");
-      expect(tx.projectResourceAssignment.update).not.toHaveBeenCalled();
+      await expect(updateAssignmentWithConfirmation(5, updateInput, true, 9)).resolves.toMatchObject({ requiresConfirmation: false });
+      expect(tx.projectResourceAssignment.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ allocationPercentage: 100 }) }));
    });
 
-   it("rejects a changed token, actor, or input rather than trusting a client maximum", async () => {
-      const preview = await createAssignmentWithConfirmation({ ...createInput, confirmed: false });
-      const token = preview.confirmationToken!;
-      const payload = readAllocationConfirmation(token)!;
-      expect(payload.maximumAllocation).toBe(120);
-      expect(approvedAllocationMaximum(token, { kind: "CREATE", actorId: 10, subjectId: 4, input: payload.input })).toBeNull();
-      expect(readAllocationConfirmation(`${token[0] === "A" ? "B" : "A"}${token.slice(1)}`)).toBeNull();
-      const result = await createAssignmentWithConfirmation({ ...createInput, allocationPercentage: 60, confirmed: true, confirmationToken: token });
-      expect(result).toMatchObject({ code: "ALLOCATION_CHANGED_RECONFIRM", requiresConfirmation: true });
-      expect(prisma.$transaction).not.toHaveBeenCalled();
+   it("allows exactly 100% combined allocation", async () => {
+      vi.mocked(prisma.projectResourceAssignment.findMany).mockResolvedValue([existing(50)] as never);
+      transactionAllocation = 50;
+      await expect(createAssignmentWithConfirmation({ ...createInput, confirmed: false })).resolves.toMatchObject({ requiresConfirmation: false });
+      expect(tx.projectResourceAssignment.create).toHaveBeenCalledOnce();
    });
 
-   it("carries the signed preview through the assignment form without trusting a client maximum", async () => {
-      const initial = new FormData();
-      for (const [key, value] of Object.entries({
-         projectId: "4", teamLeadUserId: "7", userId: "2", projectRole: "Engineer",
-         allocationPercentage: "50", startDate: "2026-01-01", notes: "Keep the original details",
-      })) initial.set(key, value);
-      // F1: the admin assignment form names the responsible Team Lead of a fully-led project.
-      vi.mocked(prisma.projectTeam.findUnique).mockResolvedValue({ id: 3, projectId: 4, active: true, teamLeadUserId: 7 } as never);
+   it("saves the assignment form without a percentage confirmation", async () => {
+      const form = new FormData();
+      for (const [key, value] of Object.entries({ projectId: "4", teamLeadUserId: "7", userId: "2", allocationPercentage: "50", startDate: "2026-01-01" })) form.set(key, value);
       vi.mocked(prisma.projectTeam.findFirst).mockResolvedValue({ id: 3 } as never);
+      vi.mocked(prisma.projectTeam.findUnique).mockResolvedValue({ id: 3, projectId: 4, active: true, teamLeadUserId: 7 } as never);
       vi.mocked(prisma.projectTeam.findMany).mockResolvedValue([{ teamLeadUserId: 7 }] as never);
       vi.mocked(prisma.project.findUnique).mockResolvedValue({ id: 4, status: "ACTIVE", developmentManagerUserId: 20 } as never);
-      let previewUrl = "";
-      try { await assignResourceAction(initial); } catch (error) { previewUrl = (error as Error).message.replace(/^REDIRECT:/, ""); }
-      expect(previewUrl).toContain("confirmAllocation=1");
-      const token = new URL(previewUrl, "http://localhost").searchParams.get("confirmationToken");
-      expect(readAllocationConfirmation(token ?? undefined)?.maximumAllocation).toBe(120);
-
-      const confirmation = new FormData();
-      confirmation.set("projectId", "4");
-      confirmation.set("confirmed", "true");
-      confirmation.set("confirmationToken", token!);
-      await expect(assignResourceAction(confirmation)).rejects.toThrow("REDIRECT:/admin/projects/4?assigned=1");
-      expect(tx.projectResourceAssignment.create).toHaveBeenCalledWith(expect.objectContaining({
-         data: expect.objectContaining({ projectTeamId: 3, teamLeadUserId: 7, projectRole: "Engineer", notes: "Keep the original details" }),
-      }));
+      await expect(assignResourceAction(form)).rejects.toThrow(/REDIRECT:.*assigned/);
+      expect(tx.projectResourceAssignment.create).toHaveBeenCalledOnce();
    });
 });

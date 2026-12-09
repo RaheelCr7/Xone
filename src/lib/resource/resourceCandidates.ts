@@ -3,7 +3,7 @@ import { userRef } from "@/lib/selects";
 import { prisma } from "@/lib/prisma";
 import { writeOperationalAudit } from "@/lib/auditLog";
 import { notify } from "@/lib/email";
-import { assessIntervalCapacity } from "@/lib/resourceAllocationMath";
+import { assessAutomaticIntervalCapacity as assessIntervalCapacity } from "@/lib/resourceAllocationMath";
 import { ResourceCommandError, getIntervalCapacityForUser, validateAssignmentCommand } from "@/lib/resourceAssignments";
 import { assessCandidate, SUITABILITY_LABEL } from "@/lib/resourceCapacity";
 import type { ResourceRequestCandidate } from "@/generated/prisma/client";
@@ -42,6 +42,7 @@ export async function proposeCandidate(data: {
    comments?: string | null;
    confirmed?: boolean;
 }): Promise<{ candidate?: ResourceRequestCandidate; overallocation?: { wouldBeTotal: number }; requiresConfirmation: boolean }> {
+   data = { ...data, proposedAllocationPercentage: 100 };
    if (!Number.isInteger(data.proposedAllocationPercentage) || data.proposedAllocationPercentage <= 0 || data.proposedAllocationPercentage > 100) throw new ResourceCommandError("Candidate allocation must be an integer between 1 and 100.");
    if (Number.isNaN(data.proposedStartDate.getTime()) || (data.proposedEndDate && (Number.isNaN(data.proposedEndDate.getTime()) || data.proposedEndDate <= data.proposedStartDate))) throw new ResourceCommandError("Candidate dates are invalid.");
    const request = await prisma.resourceRequest.findUnique({
@@ -53,20 +54,16 @@ export async function proposeCandidate(data: {
    if (request._count.assignments >= request.numberOfResources) throw new ResourceCommandError("This request has no remaining headcount.");
    const candidateUser = await prisma.user.findUnique({ where: { id: data.userId }, select: { id: true, roleId: true, isActive: true, isSuspended: true } });
    if (!candidateUser?.isActive || candidateUser.isSuspended) throw new ResourceCommandError("Inactive or suspended users cannot be proposed.");
-   if (request.requiredStaffRoleId && candidateUser.roleId !== request.requiredStaffRoleId) throw new ResourceCommandError("Candidate does not match the required staff role.");
+   if (request.requiredStaffRoleId && candidateUser.roleId !== request.requiredStaffRoleId) throw new ResourceCommandError("Candidate does not match the required employee role.");
    const duplicate = await prisma.resourceRequestCandidate.findFirst({ where: { resourceRequestId: data.resourceRequestId, userId: data.userId, status: { notIn: ["REJECTED", "WITHDRAWN"] } } });
    if (duplicate) throw new ResourceCommandError("This candidate has already been proposed for the request.");
+   await validateAssignmentCommand({ projectId: request.projectId, userId: data.userId, allocationPercentage: 100, startDate: data.proposedStartDate, plannedReleaseDate: data.proposedEndDate });
    const capacity = await getIntervalCapacityForUser(data.userId, {
       allocationPercentage: data.proposedAllocationPercentage,
       startDate: data.proposedStartDate,
       plannedReleaseDate: data.proposedEndDate,
    });
-   const wouldBeTotal = capacity.maximumResultingAllocation;
-   const { isOverallocated } = capacity;
-
-   if (isOverallocated && !data.confirmed) {
-      return { overallocation: { wouldBeTotal }, requiresConfirmation: true };
-   }
+   void capacity;
 
    const candidate = await prisma.$transaction(async (tx) => {
       const current = await tx.$queryRaw<Array<{ status: string; numberOfResources: number }>>`
@@ -78,7 +75,7 @@ export async function proposeCandidate(data: {
       if (occupied >= current[0].numberOfResources) throw new ResourceCommandError("This request has no remaining headcount.");
       const currentUser = await tx.user.findUnique({ where: { id: data.userId }, select: { roleId: true, isActive: true, isSuspended: true } });
       if (!currentUser?.isActive || currentUser.isSuspended) throw new ResourceCommandError("Inactive or suspended users cannot be proposed.");
-      if (request.requiredStaffRoleId && currentUser.roleId !== request.requiredStaffRoleId) throw new ResourceCommandError("Candidate does not match the required staff role.");
+      if (request.requiredStaffRoleId && currentUser.roleId !== request.requiredStaffRoleId) throw new ResourceCommandError("Candidate does not match the required employee role.");
       const proposed = await tx.resourceRequestCandidate.create({ data: {
          resourceRequestId: data.resourceRequestId,
          userId: data.userId,
@@ -89,8 +86,8 @@ export async function proposeCandidate(data: {
          proposedByUserId: data.proposedByUserId,
          proposedAt: new Date(),
          comments: data.comments ?? null,
-         overallocationConfirmed: isOverallocated && data.confirmed === true,
-         confirmedMaxAllocation: isOverallocated && data.confirmed ? wouldBeTotal : null,
+         overallocationConfirmed: false,
+         confirmedMaxAllocation: null,
       },
       include: {
          user: { select: { id: true, fullName: true, email: true } },
@@ -150,13 +147,11 @@ export async function allocateCandidate(
       const otherAssignments = await tx.projectResourceAssignment.findMany({ where: { userId: current.userId } });
       const candidateStart = current.proposedStartDate ?? new Date();
       const capacity = assessIntervalCapacity(otherAssignments, {
-         allocationPercentage: current.proposedAllocationPercentage,
+         allocationPercentage: 100,
          startDate: candidateStart,
          plannedReleaseDate: current.proposedEndDate,
       });
-      if (capacity.isOverallocated && (!current.overallocationConfirmed || capacity.maximumResultingAllocation > (current.confirmedMaxAllocation ?? 100))) {
-         throw new ResourceCommandError(`Candidate availability changed; allocation would reach ${capacity.maximumResultingAllocation}% and needs a new confirmation.`);
-      }
+      void capacity;
       const requestTeam = current.resourceRequest.projectTeamId != null
          ? await tx.projectTeam.findUnique({ where: { id: current.resourceRequest.projectTeamId }, select: { teamLeadUserId: true } })
          : null;
@@ -167,7 +162,7 @@ export async function allocateCandidate(
             teamLeadUserId: requestTeam?.teamLeadUserId ?? null,
             userId: current.userId,
             projectRole: current.resourceRequest.requestedProjectRole,
-            allocationPercentage: current.proposedAllocationPercentage,
+            allocationPercentage: 100,
             startDate: candidateStart,
             plannedReleaseDate: current.proposedEndDate ?? undefined,
             status: candidateStart > new Date() ? "PLANNED" : "ACTIVE",

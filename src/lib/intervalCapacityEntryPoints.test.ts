@@ -12,7 +12,7 @@ const conflict = {
    actualReleaseDate: null, status: "PLANNED",
 };
 
-describe("every assignment entry point uses interval capacity", () => {
+describe("assignment entry points use automatic shares", () => {
    beforeEach(() => {
       vi.clearAllMocks();
       process.env.SESSION_SECRET = "focused-capacity-path-test-secret";
@@ -20,6 +20,15 @@ describe("every assignment entry point uses interval capacity", () => {
       vi.mocked(prisma.project.findUnique).mockResolvedValue({ id: 4, projectCode: "P4", status: "ACTIVE" } as never);
       vi.mocked(prisma.projectResourceAssignment.findMany).mockResolvedValue([conflict] as never);
       vi.mocked(prisma.projectResourceAssignment.findFirst).mockResolvedValue(null);
+      const tx = {
+         projectResourceAssignment: {
+            findMany: vi.fn(async () => [conflict]),
+            findUnique: vi.fn(async () => prisma.projectResourceAssignment.findUnique({ where: { id: 1 } })),
+            create: vi.fn(async () => ({ id: 12 })), update: vi.fn(async () => ({ id: 1 })),
+         }, auditLog: { create: vi.fn() },
+      };
+      vi.mocked(prisma.$transaction).mockImplementation(async operation => (operation as unknown as (db: typeof tx) => Promise<unknown>)(tx) as never);
+
    });
 
    const input = {
@@ -27,22 +36,21 @@ describe("every assignment entry point uses interval capacity", () => {
       startDate: date("2026-01-01"), plannedReleaseDate: date("2026-04-01"),
    };
 
-   it("rejects a direct create before any mutation when overlap begins later", async () => {
-      await expect(createAssignment(input)).rejects.toThrow("150%");
-      expect(prisma.$transaction).not.toHaveBeenCalled();
+   it("accepts a new project even when an existing assignment overlaps later", async () => {
+      await expect(createAssignment(input)).resolves.toMatchObject({ requiresConfirmation: false });
+      expect(prisma.$transaction).toHaveBeenCalled();
    });
 
-   it("requires confirmation for an update's later conflict", async () => {
+   it("allows assignment dates to overlap with automatic sharing", async () => {
       vi.mocked(prisma.projectResourceAssignment.findUnique).mockResolvedValue({
          ...input, id: 1, status: "ACTIVE", actualReleaseDate: null,
          updatedAt: date("2026-01-02"),
       } as never);
-      const result = await updateAssignmentWithConfirmation(1, { plannedReleaseDate: date("2026-04-01") }, false);
-      expect(result).toMatchObject({ requiresConfirmation: true, overallocation: { wouldBeTotal: 150 } });
-      expect(prisma.$transaction).not.toHaveBeenCalled();
+      await expect(updateAssignmentWithConfirmation(1, { plannedReleaseDate: date("2026-04-01") }, false)).resolves.toMatchObject({ requiresConfirmation: false });
+      expect(prisma.$transaction).toHaveBeenCalled();
    });
 
-   it("reports an import interval conflict without importing the row", async () => {
+   it("imports an assignment without requiring a manual percentage", async () => {
       // The import resolves people, projects and teams in one batch each.
       vi.mocked(prisma.user.findMany).mockResolvedValue([{ id: 2, username: "person" }] as never);
       vi.mocked(prisma.project.findMany).mockResolvedValue([{ id: 4, projectCode: "P4" }] as never);
@@ -51,9 +59,8 @@ describe("every assignment entry point uses interval capacity", () => {
          username: "person", projectCode: "P4", allocation: "50",
          startDate: "2026-01-01", plannedReleaseDate: "2026-04-01",
       }], 11);
-      expect(result).toMatchObject({ imported: 0, invalidRows: 1 });
-      expect(result.errors[0].errors.join(" ")).toContain("150%");
-      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ imported: 1, invalidRows: 0 });
+      expect(prisma.$transaction).toHaveBeenCalled();
    });
 
    it("rejects an ambiguous display-name project manager before creating a project", async () => {

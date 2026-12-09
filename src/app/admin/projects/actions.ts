@@ -1,8 +1,9 @@
 "use server";
 
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireCapability } from "@/lib/auth";
+import { isSuperAdmin, requireCapability } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { writeOperationalAudit } from "@/lib/auditLog";
 import { createProject, updateProject } from "@/lib/resourceProjects";
@@ -10,6 +11,7 @@ import { createTeam, updateTeam } from "@/lib/resourceTeams";
 import { LeadershipRuleError } from "@/lib/projectLeadershipRules";
 import { ResourceCommandError } from "@/lib/resourceAssignments";
 import { ProjectDepartmentError } from "@/lib/reporting/projectDepartments";
+import { leadershipPercentage, setLeadershipAllocation } from "@/lib/project/leadershipAllocations";
 
 function fail(message: string, path: string): never {
    redirect(`${path}${path.includes("?") ? "&" : "?"}error=${encodeURIComponent(message)}`);
@@ -41,7 +43,10 @@ export async function updateProjectReportingAction(formData: FormData) {
    const back = projectPath(formData, projectId);
    const projectManagerUserId = formData.get("projectManagerUserId") ? Number(formData.get("projectManagerUserId")) : null;
    const hopUserId = formData.get("hopUserId") ? Number(formData.get("hopUserId")) : null;
-   await runOrFail(back, () => updateProject(projectId, { projectManagerUserId, hopUserId }, user.id));
+   const field = String(formData.get("leadershipRole") ?? "");
+   const namedField = field === "projectManagerUserId" || field === "hopUserId" || field === "deliveryManagerUserId" ? field : null;
+   const selectedId = namedField && formData.get(namedField) ? Number(formData.get(namedField)) : null;
+   await runOrFail(back, () => updateProject(projectId, { ...(namedField ? { [namedField]: selectedId } : { projectManagerUserId, hopUserId }), ...(selectedId ? { leadershipAllocationPercentages: { [selectedId]: leadershipPercentage(formData.get("allocationPercentage")) } } : {}) }, user.id));
    revalidatePath(`/admin/projects/${projectId}`);
    redirect(withFlag(back, "saved"));
 }
@@ -51,6 +56,7 @@ export async function setDepartmentHeadAction(formData: FormData) {
    const actor = await requireCapability("canManageDepartments");
    const projectId = Number(formData.get("projectId"));
    const back = projectPath(formData, projectId);
+   if (!isSuperAdmin(actor)) fail("Only a Super Admin can change the head of department.", back);
    const departmentId = Number(formData.get("departmentId"));
    const hodId = formData.get("hodId") ? Number(formData.get("hodId")) : null;
    if (!departmentId) fail("Department is required.", back);
@@ -108,7 +114,20 @@ export async function createProjectAction(formData: FormData) {
    const existing = await prisma.project.findUnique({ where: { projectCode } });
    if (existing) fail("Project code already exists.", "/admin/projects");
 
-   const project = await runOrFail("/admin/projects/new", () => createProject({
+   const project = await runOrFail("/admin/projects/new", () => {
+      const percentages: Record<string, number> = {};
+      const add = (id: number | null, raw: FormDataEntryValue | null) => {
+         if (!id) return;
+         const percent = leadershipPercentage(raw);
+         if (percentages[id] !== undefined && percentages[id] !== percent) throw new LeadershipRuleError("Use the same allocation percentage when one person has multiple leadership roles on the project.");
+         percentages[id] = percent;
+      };
+      add(projectManagerUserId, formData.get("projectManagerPercentage"));
+      add(deliveryManagerUserId, formData.get("deliveryManagerPercentage"));
+      add(developmentManagerUserId, formData.get("developmentManagerPercentage"));
+      const leadPercentages = formData.getAll("teamLeadPercentage");
+      formData.getAll("teamLeadUserId").forEach((id, index) => add(Number(id) || null, leadPercentages[index] ?? null));
+      return createProject({
       projectCode,
       name,
       clientName,
@@ -121,9 +140,12 @@ export async function createProjectAction(formData: FormData) {
       startDate,
       expectedEndDate,
       createdBy: user.id,
-   }));
+      leadershipAllocationPercentages: percentages,
+      departmentIds: formData.getAll("departmentIds").map(Number),
+   }); });
 
 
+   revalidatePath("/admin/departments");
    revalidatePath("/admin/projects");
    redirect(`/admin/projects/${project.id}?saved=1`);
 }
@@ -172,6 +194,7 @@ export async function updateProjectAction(formData: FormData) {
          projectManagerUserId,
          deliveryManagerUserId,
          hopUserId,
+         ...(formData.has("departmentsPresent") ? { departmentIds: formData.getAll("departmentIds").map(Number) } : {}),
          ...(unitField !== null ? { unitId: unitField === "" ? null : Number(unitField) } : {}),
          startDate,
          expectedEndDate,
@@ -181,6 +204,7 @@ export async function updateProjectAction(formData: FormData) {
    ));
 
 
+   revalidatePath("/admin/departments");
    revalidatePath("/admin/projects");
    revalidatePath(`/admin/projects/${projectId}`);
    redirect(withFlag(back, "saved"));
@@ -198,7 +222,7 @@ export async function createTeamAction(formData: FormData) {
    if (!projectId) fail("Project ID is required.", "/admin/projects");
    if (!name) fail("Team name is required.", back);
 
-   await runOrFail(back, () => createTeam({ projectId, name, teamLeadUserId, description, actorId: actor.id }));
+   await runOrFail(back, () => createTeam({ projectId, name, teamLeadUserId, description, actorId: actor.id, allocationPercentage: leadershipPercentage(formData.get("allocationPercentage")) }));
 
    revalidatePath(`/admin/projects/${projectId}`);
    redirect(withFlag(back, "teamSaved"));
@@ -222,9 +246,23 @@ export async function setDevelopmentManagerAction(formData: FormData) {
    const developmentManagerUserId = Number(formData.get("developmentManagerUserId"));
    if (!projectId) fail("Project ID is required.", "/admin/projects");
    if (!developmentManagerUserId) fail("Choose a Development Manager.", back);
-   await runOrFail(back, () => updateProject(projectId, { developmentManagerUserId }, actor.id));
+   await runOrFail(back, () => updateProject(projectId, { developmentManagerUserId, leadershipAllocationPercentages: { [developmentManagerUserId]: leadershipPercentage(formData.get("allocationPercentage")) } }, actor.id));
    revalidatePath(`/admin/projects/${projectId}`);
    redirect(withFlag(back, "saved"));
+}
+
+export async function setLeadershipAllocationAction(formData: FormData) {
+   const actor = await requireCapability("canEditProjects");
+   const projectId = Number(formData.get("projectId"));
+   await runOrFail(`/admin/projects/${projectId}?tab=leadership`, () => setLeadershipAllocation(projectId, Number(formData.get("userId")), formData.get("allocationPercentage"), actor.id));
+   revalidatePath("/resources");
+   revalidatePath("/home");
+   revalidatePath("/admin/departments");
+   revalidatePath("/admin/projects");
+   revalidatePath(`/admin/projects/${projectId}`);
+   revalidatePath(`/resources/${Number(formData.get("userId"))}`);
+   revalidatePath(`/resources/my-projects/${projectId}`);
+   redirect(`/admin/projects/${projectId}?tab=leadership&saved=1`);
 }
 
 export async function activateProjectAction(formData: FormData) {

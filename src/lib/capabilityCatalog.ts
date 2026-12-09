@@ -1,3 +1,4 @@
+import { SCORING_ENABLED, isScoringCapability } from "@/lib/features";
 import { CAPABILITY_KEYS, type AdminCapability } from "@/lib/capabilities";
 
 interface CapabilityInfo {
@@ -20,13 +21,16 @@ export const CAPABILITY_AREAS: CapabilityArea[] = [
       key: "people",
       title: "People and access",
       items: [
-         c("canManageUsers", "Manage users", "Create people, edit their details and reporting line"),
+         c("canManageUsers", "Manage employees", "Create employees, edit their details and reporting line"),
+         c("canViewEmployeeProfiles", "View employee profiles", "Read contact and employment details within resource visibility, without editing. Employee managers already have profile access"),
          c("canSuspendUsers", "Suspend users", "Block someone from signing in, and restore them"),
          c("canResetPasswords", "Reset passwords", "Set a new temporary password for someone"),
-         c("canManageAdminRoles", "Manage admin roles", "Open this page and change what roles can do"),
-         c("canManageStaffRoles", "Manage staff roles", "Set each person's level and its KPI weights"),
+         c("canManageAdminRoles", "Manage permission roles", "Create permission sets, assign employees and manage role permissions across departments"),
+         c("canManageStaffRoles", "Manage employee roles and permissions", "Create and edit employee roles, assign permissions, and reassign employees before removing a role"),
+         c("canViewDepartments", "View own department", "See people and projects in their own department"),
+         c("canViewAllDepartments", "View all departments", "See people and projects across every department"),
          c("canManageDepartments", "Manage departments", "Add, rename and remove departments"),
-         c("canManageSettings", "Manage settings", "Change scoring policy, email notifications and reminders"),
+         c("canManageSettings", "Manage settings", "Manage portal settings and email notifications"),
          c("canViewAuditLog", "View audit log", "See who changed what, and when"),
       ],
    },
@@ -44,8 +48,8 @@ export const CAPABILITY_AREAS: CapabilityArea[] = [
       key: "resources",
       title: "Resources",
       items: [
-         c("canViewResources", "View resources", "See people on their own team"),
-         c("canViewAllResources", "View all resources", "See everyone in the company"),
+         c("canViewResources", "View resources", "See resources and leaders on their assigned projects"),
+         c("canViewAllResources", "View all resources", "See every active resource across departments, subject to explicit employee project restrictions"),
          c("canAssignResources", "Assign resources", "Put people on projects"),
          c("canEditAssignment", "Edit assignments", "Change allocation, dates and team lead"),
          c("canScheduleRelease", "Schedule releases", "Plan when someone leaves a project"),
@@ -156,5 +160,5 @@ export function areaCoverage(area: CapabilityArea, enabled: ReadonlySet<AdminCap
 /** Plain-English list of what an admin role allows, grouped by area; empty areas are dropped. */
 export function describeCapabilities(role: Partial<Record<AdminCapability, boolean>> | null | undefined): { title: string; items: string[] }[] {
    if (!role) return [];
-   return CAPABILITY_AREAS.map((area) => ({ title: area.title, items: area.items.filter((item) => role[item.key] === true).map((item) => item.label) })).filter((area) => area.items.length > 0);
+   return CAPABILITY_AREAS.map((area) => ({ title: area.title, items: area.items.filter((item) => item.key !== "canManageAdminRoles" && (SCORING_ENABLED || !isScoringCapability(item.key)) && role[item.key] === true).map((item) => item.label) })).filter((area) => area.items.length > 0);
 }

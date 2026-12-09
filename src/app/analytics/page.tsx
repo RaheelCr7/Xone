@@ -1,3 +1,4 @@
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 import { userRef } from "@/lib/selects";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -63,16 +64,16 @@ export default async function AnalyticsPage() {
     .map((row) => ({ name: row.person.fullName, value: Math.round(row.score.averagePercent) }));
 
   const [topOfHierarchyUsers, openRequestsCount, totalApprovedScores] = await Promise.all([
-    prisma.user.findMany({ where: { isActive: true, role: { isTopOfHierarchy: true } }, select: { id: true } }),
+    withAutomaticRelations(prisma.user.findMany({ where: { isActive: true, role: { isTopOfHierarchy: true } }, select: { id: true } })),
     prisma.concern.count({ where: { status: "OPEN" } }),
     prisma.weeklyScore.count({ where: { status: "APPROVED", targetUserId: { in: scopeIds } } }),
   ]);
 
-  const teamRoots = await prisma.user.findMany({
+  const teamRoots = await withAutomaticRelations(await prisma.user.findMany({
     where: { id: { in: scopeIds }, isActive: true, reportsToId: { in: topOfHierarchyUsers.map((u) => u.id) } },
     select: userRef,
     orderBy: { fullName: "asc" },
-  });
+  }));
 
   const childrenByManager = new Map<number, number[]>();
   for (const person of people) {

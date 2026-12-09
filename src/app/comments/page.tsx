@@ -1,3 +1,4 @@
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { createPostAction, deletePostAction, editPostAction, toggleAppreciationAction } from "./actions";
@@ -31,7 +32,7 @@ export default async function CommentsPage({
         appreciations: true,
       },
     }),
-    prisma.user.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" } }),
+    withAutomaticRelations(prisma.user.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" } })),
   ]);
 
   const hasMore = fetchedPosts.length > take;

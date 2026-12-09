@@ -1,4 +1,5 @@
 "use client";
+import { SCORING_ENABLED } from "@/lib/features";
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -135,7 +136,7 @@ export default function BenchView({ people, projects, canAssign, todayIso, initi
                         {p.benchSince && <p className="text-xs text-slate-400">Free since {shortDate(p.benchSince)}</p>}
                      </div>
                      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${long ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600"}`}>{benchWaitText(days)}</span>
-                     <WarningBadge status={p.kpi} />
+                     {SCORING_ENABLED && <WarningBadge status={p.kpi} />}
                      {canAssign && <Link href={`/resources/${p.id}?manage=assign`} className={buttonClass({ variant: "secondary", size: "sm" })}>Assign →</Link>}
                   </>
                );

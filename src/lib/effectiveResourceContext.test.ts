@@ -83,3 +83,9 @@ describe("F1 resolveEffectiveResourceContext core", () => {
       expect(context.futureAssignments).toEqual([]);
    });
 });
+
+it("includes the project's manager alongside the assignment lead and development manager", () => {
+   const projectManager = {userId:99, fullName:"Project Manager", roleName:"Head of Program Management"};
+   const context = buildEffectiveResourceContext(1, d("2026-09-26"), [row({id:1, projectManager})], []);
+   expect(context.assignments[0]).toMatchObject({projectManager, responsibleTeamLead:{userId:saim.userId}, developmentManager:newDm});
+});

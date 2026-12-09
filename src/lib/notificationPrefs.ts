@@ -1,3 +1,4 @@
+import { SCORING_ENABLED, isScoringEvent } from "@/lib/features";
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { NOTIFICATION_EVENTS, type NotificationEventKey } from "@/lib/notificationEvents";
@@ -23,7 +24,7 @@ export async function getNotificationPreferences(userId: number): Promise<{ dige
   const byKey = new Map(prefs.map((pref) => [pref.eventKey, pref.emailEnabled]));
   return {
     digest: user?.notificationDigest ?? false,
-    rows: NOTIFICATION_EVENTS.filter((event) => isMutable(event.key)).map((event) => ({
+    rows: NOTIFICATION_EVENTS.filter((event) => isMutable(event.key) && (SCORING_ENABLED || !isScoringEvent(event.key))).map((event) => ({
       key: event.key,
       label: event.label,
       description: event.description,
@@ -35,7 +36,7 @@ export async function getNotificationPreferences(userId: number): Promise<{ dige
 /** Saves the person's own choices. `enabledKeys` are the events left ticked; unticked ones are muted. */
 export async function saveNotificationPreferences(userId: number, enabledKeys: string[], digest: boolean): Promise<void> {
   const enabled = new Set(enabledKeys);
-  const mutable = NOTIFICATION_EVENTS.filter((event) => isMutable(event.key));
+  const mutable = NOTIFICATION_EVENTS.filter((event) => isMutable(event.key) && (SCORING_ENABLED || !isScoringEvent(event.key)));
   await prisma.$transaction([
     prisma.user.update({ where: { id: userId }, data: { notificationDigest: digest } }),
     ...mutable.map((event) =>

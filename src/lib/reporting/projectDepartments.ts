@@ -98,12 +98,14 @@ export interface ProjectDepartmentHeadRow extends ProjectDepartmentRow {
    peopleOnProject: number;
 }
 
-/** Departments that matter to this project: each person's home department (leadership + current assignees) plus any explicitly linked department. */
+/** Show the current heads of the project's linked departments, not every assignee's home department.
+ * Legacy projects without links use their development manager's department. */
 export async function getProjectDepartmentHeads(projectId: number): Promise<ProjectDepartmentHeadRow[]> {
    const project = await prisma.project.findUnique({
       where: { id: projectId },
       select: {
          developmentManagerUserId: true, projectManagerUserId: true, hopUserId: true,
+         developmentManager: { select: { departmentId: true } },
          teams: { where: { active: true }, select: { teamLeadUserId: true } },
          assignments: { where: { status: { in: ["PLANNED", "ACTIVE", "RELEASE_SCHEDULED"] } }, select: { userId: true } },
       },
@@ -123,7 +125,9 @@ export async function getProjectDepartmentHeads(projectId: number): Promise<Proj
    const counts = new Map<number, number>();
    for (const person of people) counts.set(person.departmentId!, (counts.get(person.departmentId!) ?? 0) + 1);
 
-   const departmentIds = new Set<number>([...counts.keys(), ...linked.map((row) => row.departmentId)]);
+   const departmentIds = new Set<number>(linked.length
+      ? linked.map((row) => row.departmentId)
+      : project.developmentManager?.departmentId != null ? [project.developmentManager.departmentId] : []);
    if (departmentIds.size === 0) return [];
 
    const departments = await prisma.department.findMany({
@@ -136,4 +140,34 @@ export async function getProjectDepartmentHeads(projectId: number): Promise<Proj
       hodId: department.hodId, hodName: department.hod?.fullName ?? null,
       peopleOnProject: counts.get(department.id) ?? 0,
    }));
+}
+
+/** Department choices for project setup; the project link does not change anyone's home department. */
+export async function listProjectDepartmentOptions() {
+   return prisma.department.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } });
+}
+
+/** Save explicit project membership in the same transaction as project details. */
+export async function syncProjectDepartments(tx: import("@/generated/prisma/client").Prisma.TransactionClient, projectId: number, requested: number[], actorId: number | null) {
+   const ids = [...new Set(requested)];
+   if (!ids.length) throw new ProjectDepartmentError("Choose at least one department for the project.");
+   if (ids.some(id => !Number.isSafeInteger(id) || id <= 0)) throw new ProjectDepartmentError("Choose valid departments.");
+   const departments = await tx.department.findMany({ where: { id: { in: ids }, active: true }, select: { id: true } });
+   if (departments.length !== ids.length) throw new ProjectDepartmentError("Choose active, existing departments.");
+   const before = await tx.projectDepartment.findMany({ where: { projectId, active: true }, select: { departmentId: true } });
+   const removed = before.map(row => row.departmentId).filter(id => !ids.includes(id));
+   if (removed.length) {
+      const project = await tx.project.findUniqueOrThrow({ where: { id: projectId }, select: { developmentManagerUserId: true, projectManagerUserId: true, hopUserId: true } });
+      for (const departmentId of removed) {
+         const department = await tx.department.findUniqueOrThrow({ where: { id: departmentId }, select: { name: true, kind: true } });
+         if ((department.kind === "DEVELOPMENT" && project.developmentManagerUserId != null) || (department.kind === "PMO" && (project.projectManagerUserId != null || project.hopUserId != null))) throw new ProjectDepartmentError(`Keep ${department.name} linked while its project leadership is assigned.`);
+         const now = new Date();
+         const assignment = await tx.projectResourceAssignment.findFirst({ where: { projectId, user: { departmentId }, status: { in: ["PLANNED", "ACTIVE", "RELEASE_SCHEDULED"] }, AND: [{ OR: [{ actualReleaseDate: null }, { actualReleaseDate: { gt: now } }] }, { OR: [{ plannedReleaseDate: null }, { plannedReleaseDate: { gt: now } }] }] }, select: { id: true } });
+         if (assignment) throw new ProjectDepartmentError(`This project still has people assigned from ${department.name}. Release or reassign them before removing the department.`);
+      }
+   }
+   for (const departmentId of ids) await tx.projectDepartment.upsert({ where: { projectId_departmentId: { projectId, departmentId } }, create: { projectId, departmentId, active: true }, update: { active: true } });
+   if (removed.length) await tx.projectDepartment.updateMany({ where: { projectId, departmentId: { in: removed } }, data: { active: false } });
+   const oldIds = before.map(row => row.departmentId).sort((a, b) => a - b);
+   if (JSON.stringify(oldIds) !== JSON.stringify([...ids].sort((a, b) => a - b))) await writeOperationalAudit(tx, { category: "ADMIN", actorId, action: "PROJECT_DEPARTMENTS_UPDATED", details: JSON.stringify({ projectId, before: oldIds, after: ids }) });
 }

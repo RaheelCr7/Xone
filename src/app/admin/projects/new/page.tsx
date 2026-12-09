@@ -1,3 +1,6 @@
+import ProjectDepartmentsPicker from "@/components/ProjectDepartmentsPicker";
+import { listProjectDepartmentOptions } from "@/lib/reporting/projectDepartments";
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 import { userRef } from "@/lib/selects";
 import { requireCapability } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -5,7 +8,7 @@ import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import CancelButton from "@/components/ui/CancelButton";
 import { createProjectAction } from "../actions";
-import { getUnitOptions } from "@/lib/units";
+import { listProjectManagers } from "@/lib/project/projectManagers";
 
 export default async function NewProjectPage({
    searchParams,
@@ -15,12 +18,11 @@ export default async function NewProjectPage({
    await requireCapability("canCreateProjects");
    const { error } = await searchParams;
 
-   const units = await getUnitOptions();
-   const users = await prisma.user.findMany({
+   const [users, projectManagers, departments] = await Promise.all([withAutomaticRelations(prisma.user.findMany({
       where: { isActive: true },
       select: userRef,
       orderBy: { fullName: "asc" },
-   });
+   })), listProjectManagers(), listProjectDepartmentOptions()]);
 
    return (
       <div className="mx-auto max-w-3xl px-6 py-8">
@@ -31,6 +33,7 @@ export default async function NewProjectPage({
 
          <Card className="mt-6">
             <form action={createProjectAction} className="space-y-4">
+               <ProjectDepartmentsPicker departments={departments} />
                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <label className="block">
                      <span className="text-sm font-medium text-slate-600">Project code *</span>
@@ -62,14 +65,6 @@ export default async function NewProjectPage({
                </label>
 
                <label className="block">
-                  <span className="text-sm font-medium text-slate-600">Unit</span>
-                  <select name="unitId" defaultValue={units.find((u) => u.name === "Project Delivery")?.id ?? ""} className="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
-                     <option value="">No unit</option>
-                     {units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}</option>)}
-                  </select>
-               </label>
-
-               <label className="block">
                   <span className="text-sm font-medium text-slate-600">Description</span>
                   <textarea
                      name="description"
@@ -87,10 +82,11 @@ export default async function NewProjectPage({
                         className="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                      >
                         <option value="">— Unassigned —</option>
-                        {users.map((u) => (
+                        {projectManagers.map((u) => (
                            <option key={u.id} value={u.id}>{u.fullName}</option>
                         ))}
                      </select>
+                     <span className="mt-2 block text-xs text-slate-500">Allocation is shared equally across projects.</span>
                   </label>
                   <label className="block">
                      <span className="text-sm font-medium text-slate-600">Delivery Manager</span>
@@ -104,6 +100,7 @@ export default async function NewProjectPage({
                            <option key={u.id} value={u.id}>{u.fullName}</option>
                         ))}
                      </select>
+                     <span className="mt-2 block text-xs text-slate-500">Allocation is shared equally across projects.</span>
                   </label>
                </div>
 
@@ -124,6 +121,7 @@ export default async function NewProjectPage({
                            <option key={u.id} value={u.id}>{u.fullName}</option>
                         ))}
                      </select>
+                     <span className="mt-2 block text-xs text-slate-500">Allocation is shared equally across projects.</span>
                   </label>
                   <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                      {[1, 2, 3, 4, 5].map((slot) => (
@@ -139,6 +137,7 @@ export default async function NewProjectPage({
                                  <option key={u.id} value={u.id}>{u.fullName}</option>
                               ))}
                            </select>
+                           <span className="mt-2 block text-xs text-slate-500">Allocation is shared equally across projects.</span>
                         </label>
                      ))}
                   </div>

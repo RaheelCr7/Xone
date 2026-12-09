@@ -51,7 +51,7 @@ export async function runV1Reconciliation(options: ReconcileOptions = {}): Promi
    const [users, topRoleUsers, admins] = await Promise.all([
       prisma.user.findMany({ select: { id: true, username: true, isActive: true, isSuspended: true, roleId: true, reportsToId: true, isSuperAdmin: true, adminRoleId: true, role: { select: { isTopOfHierarchy: true } } } }),
       prisma.user.findMany({ where: { isActive: true, isSuspended: false, role: { isTopOfHierarchy: true } }, select: userRef }),
-      prisma.user.count({ where: { isActive: true, isSuspended: false, OR: [{ isSuperAdmin: true }, { adminRole: { canManageAdminRoles: true } }] } }),
+      prisma.user.count({ where: { isActive: true, isSuspended: false, OR: [{ isSuperAdmin: true }, { role: { canManageStaffRoles: true } }] } }),
    ]);
    const active = users.filter((user) => user.isActive);
    findings.push(pass("users", `${active.length} active users of ${users.length}.`, active.length));
@@ -117,18 +117,18 @@ export async function runV1Reconciliation(options: ReconcileOptions = {}): Promi
       else findings.push(pass("performance", `${period.label}: every unscored person has a resolvable scoring owner.`, pending.length));
    }
 
-   // ── KPI templates: staff roles that are scored need an active template, otherwise nobody in that role can be scored.
+   // ── KPI templates: employee roles that are scored need an active template, otherwise nobody in that role can be scored.
    const scoredRoleIds = [...new Set(active.filter((user) => user.roleId !== null && !user.role?.isTopOfHierarchy).map((user) => user.roleId as number))];
    const templates = await prisma.kpiTemplate.findMany({ where: { status: "ACTIVE", roleId: { in: scoredRoleIds } }, select: { roleId: true, effectiveFrom: true, effectiveUntil: true, items: { select: { id: true }, take: 1 } } });
    const usable = new Set(templates.filter((t) => (!t.effectiveFrom || t.effectiveFrom <= now) && (!t.effectiveUntil || t.effectiveUntil > now) && t.items.length > 0).map((t) => t.roleId));
    const untemplated = scoredRoleIds.filter((id) => !usable.has(id));
    if (untemplated.length > 0) {
       const names = await prisma.role.findMany({ where: { id: { in: untemplated } }, select: { name: true } });
-      findings.push(block("performance", `${untemplated.length} staff role(s) with active staff have no active KPI template, so nobody in them can be scored: ${names.map((role) => role.name).slice(0, 6).join(", ")}${names.length > 6 ? "…" : ""}.`, untemplated.length));
-   } else findings.push(pass("performance", "Every scored staff role has an active KPI template.", scoredRoleIds.length));
+      findings.push(block("performance", `${untemplated.length} employee role(s) with active staff have no active KPI template, so nobody in them can be scored: ${names.map((role) => role.name).slice(0, 6).join(", ")}${names.length > 6 ? "…" : ""}.`, untemplated.length));
+   } else findings.push(pass("performance", "Every scored employee role has an active KPI template.", scoredRoleIds.length));
 
    // ── Scoring owners need the Performance capability that opens the scoring pages (ownership alone is not enough).
-   const canScore = { OR: [{ isSuperAdmin: true }, { adminRole: { canViewPerformanceDetail: true } }, { adminRole: { canManagePerformance: true } }] };
+   const canScore = { OR: [{ isSuperAdmin: true }, { role: { canViewPerformanceDetail: true } }, { role: { canManagePerformance: true } }] };
    if (topRoleUsers.length === 1) {
       const hodCanScore = await prisma.user.count({ where: { id: topRoleUsers[0].id, ...canScore } });
       if (hodCanScore === 0) findings.push(block("performance", `${topRoleUsers[0].fullName} (Head of Delivery) lacks the Performance capability needed to open scoring work, so shared resources cannot be scored. Add canViewPerformanceDetail to their Admin Role.`));

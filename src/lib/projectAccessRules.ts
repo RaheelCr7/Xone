@@ -8,6 +8,7 @@ export interface ViewerRelationship {
    /** canViewAllResources / canViewProjects / Super Admin: organization-wide read visibility. */
    hasOrganizationView: boolean;
    isDevelopmentManager: boolean;
+   isProjectManager?: boolean;
    /** Ids of the active project teams this viewer leads. */
    ledTeamIds: number[];
 }
@@ -22,8 +23,7 @@ export interface ProjectViewScope {
 }
 
 export function computeProjectViewScope(rel: ViewerRelationship, viewerIsAssigned: boolean): ProjectViewScope | null {
-   if (rel.hasOrganizationView || rel.isDevelopmentManager) return { fullProject: true, teamScope: false, selfOnly: false };
-   if (rel.ledTeamIds.length > 0) return { fullProject: false, teamScope: true, selfOnly: false };
+   if (rel.hasOrganizationView || rel.isDevelopmentManager || rel.isProjectManager || rel.ledTeamIds.length > 0) return { fullProject: true, teamScope: false, selfOnly: false };
    if (viewerIsAssigned) return { fullProject: false, teamScope: false, selfOnly: true };
    return null;
 }

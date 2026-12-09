@@ -1,7 +1,11 @@
+import { automaticShare } from "@/lib/resource/automaticAllocation";
+import { withAutomaticRelations } from "@/lib/resource/automaticAllocationServer";
 import { requireUser, hasCapability, isSuperAdmin, canViewStaffLevel } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getResourceScope } from "@/lib/authorization";
-import { listApprovedLeave } from "@/lib/leave/availability";
+import { getResourceTimeOffContext } from "@/lib/resource/resourceTimeOff";
+import { loadHolidaySet, workingWeekdays } from "@/lib/leave/leaveBalances";
+import { assignmentContribution, timelineWorkingOffsets } from "@/lib/timelineContribution";
 import { addCalendarDays, daysBetween, formatCalendarDay, localCalendarDay, parseCalendarDay } from "@/lib/leave/leaveRules";
 import { isAssignmentEffective } from "@/lib/resourceAllocationMath";
 import NoAccess from "@/components/NoAccess";
@@ -43,13 +47,12 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
    const off = (date: Date) => daysBetween(from, parseCalendarDay(date));
    const todayOffset = daysBetween(from, today);
 
-   const unitFilter = sp.unit && Number.isInteger(Number(sp.unit)) ? Number(sp.unit) : null;
    const departmentFilter = sp.department && Number.isInteger(Number(sp.department)) ? Number(sp.department) : null;
    const scope = await getResourceScope(user);
-   const rows = await prisma.projectResourceAssignment.findMany({
+   const rows = await withAutomaticRelations(await prisma.projectResourceAssignment.findMany({
       where: {
          userId: { in: scope }, status: { not: "CANCELLED" }, startDate: { lt: to },
-         ...(unitFilter !== null || departmentFilter !== null ? { user: { department: { ...(departmentFilter !== null ? { id: departmentFilter } : {}), ...(unitFilter !== null ? { unitId: unitFilter } : {}) } } } : {}),
+         ...(departmentFilter !== null ? { user: { departmentId: departmentFilter } } : {}),
          OR: [{ plannedReleaseDate: null, actualReleaseDate: null }, { plannedReleaseDate: { gt: from } }, { actualReleaseDate: { gt: from } }],
       },
       select: {
@@ -60,7 +63,7 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
          user: { select: { fullName: true, isActive: true, jobTitle: true, role: { select: { name: true } } } },
       },
       orderBy: [{ user: { fullName: "asc" } }, { startDate: "asc" }],
-   });
+   }));
 
    const showLevel = canViewStaffLevel(user);
    const grouped = new Map<number, { name: string; subtitle: string; booked: number; items: TimelineItem[]; ends: (number | null)[] }>();
@@ -70,6 +73,7 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
       const entry = grouped.get(row.userId) ?? { name: row.user.fullName, subtitle: (showLevel ? row.user.role?.name : row.user.jobTitle) ?? "", booked: 0, items: [], ends: [] };
       const releases = [row.plannedReleaseDate, row.actualReleaseDate].filter((d): d is Date => d !== null);
       const end = releases.length > 0 ? new Date(Math.min(...releases.map((d) => d.getTime()))) : null;
+      if (end && (end <= row.startDate || end <= from)) continue;
       const startOff = off(row.startDate);
       const endOff = end ? off(end) : null;
       entry.items.push({
@@ -77,6 +81,7 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
          projectId: row.projectId,
          projectName: row.project.name,
          percent: row.allocationPercentage,
+         dailyShares: Array.from({ length: span }, (_, day) => automaticShare(row, rows, addCalendarDays(from, day))),
          startOff,
          endOff,
          startLabel: shortDay(dayOf(row.startDate)),
@@ -90,34 +95,45 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
    }
 
    const listed = [...grouped.entries()].slice(0, MAX_TIMELINE_PEOPLE);
-   const leave = await listApprovedLeave(listed.map(([id]) => id), from, addCalendarDays(to, -1));
+   const listedIds = listed.map(([id]) => id);
+   const [{ spans: leave, authorizedUserIds: leaveTargets }, holidays] = await Promise.all([
+      getResourceTimeOffContext(user, listedIds, from, addCalendarDays(to, -1)),
+      loadHolidaySet(from, addCalendarDays(to, -1)),
+   ]);
+   const leaveVisible = new Set(leaveTargets);
+   const workingOffsets = timelineWorkingOffsets(fromIso, span, holidays, workingWeekdays());
    const people: TimelinePerson[] = listed.map(([userId, entry]) => {
       const free = freeFromOffset(entry.ends, span);
+      const personLeave = leave.filter((l) => l.userId === userId).map((l) => {
+         const endOff = off(parseCalendarDay(l.endDate)) + l.endHalf;
+         const resume = workingOffsets.find((day) => day + 1 > endOff);
+         return {
+            id: l.id, startOff: off(parseCalendarDay(l.startDate)) + l.startHalf, endOff, label: l.label,
+            resumeLabel: resume === undefined ? undefined : `${shortDay(addIsoDays(fromIso, resume))}${endOff > resume ? " (second half)" : ""}`,
+         };
+      });
       return {
          userId,
          name: entry.name,
          subtitle: entry.subtitle,
          booked: entry.booked,
-         items: entry.items,
-         leave: leave.filter((l) => l.userId === userId).map((l) => ({
-            id: l.leaveRequestId,
-            startOff: off(l.startDate),
-            endOff: off(l.endDate) + 1,
-            label: `${shortDay(dayOf(l.startDate))}${dayOf(l.startDate) === dayOf(l.endDate) ? "" : ` to ${shortDay(dayOf(l.endDate))}`}`,
-         })),
+         items: entry.items.map((item) => ({ ...item, contribution: leaveVisible.has(userId) ? assignmentContribution(item, personLeave, workingOffsets, span) : undefined })),
+         leave: personLeave,
          freeFromOff: free,
          freeFromLabel: free === null ? null : shortDay(addIsoDays(fromIso, free)),
       };
    });
 
    const data: TimelineData = {
+      workingOffsets,
+      planningFromOff: todayOffset,
       span,
       todayOff: todayOffset >= 0 && todayOffset < span ? todayOffset : null,
       ticks: axisTicks(fromIso, weeks),
       people,
    };
 
-   const filterQuery = `${unitFilter !== null ? `&unit=${unitFilter}` : ""}${departmentFilter !== null ? `&department=${departmentFilter}` : ""}`;
+   const filterQuery = `${departmentFilter !== null ? `&department=${departmentFilter}` : ""}`;
    const href = (params: { from?: string; weeks: number }) => `/resources/timeline?weeks=${params.weeks}${params.from ? `&from=${params.from}` : ""}${filterQuery}`;
    const shift = shiftDays(weeks);
    const nav = {
@@ -132,7 +148,7 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
    return (
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
          <ResourceWorkspace user={user} active="timeline" />
-         <PageHeader title="Assignment timeline" subtitle="Who is on which project, week by week. Tap a bar for details." />
+         <PageHeader title="Assignment timeline" subtitle="Project allocations, approved time off, and contribution in working days. Tap an assignment for the full breakdown." />
          <AssignmentTimeline data={data} nav={nav} totalPeople={grouped.size} />
       </div>
    );

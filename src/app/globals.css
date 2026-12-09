@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/poppins-400.ttf") format("truetype"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 500; font-display: swap; src: url("/fonts/poppins-500.ttf") format("truetype"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 600; font-display: swap; src: url("/fonts/poppins-600.ttf") format("truetype"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/poppins-700.ttf") format("truetype"); }
+
 /*
  * Theme tokens. Light is the default; the inline script in layout.tsx sets
  * <html data-theme="dark"> when the user (or their device) prefers dark.
@@ -7,50 +12,54 @@
  * every screen follows the theme without per-file dark: classes.
  */
 :root {
-  --font-geist-sans: "Geist Sans", Arial, sans-serif;
+  --font-geist-sans: "Poppins", Arial, Helvetica, sans-serif;
   --font-geist-mono: "Geist Mono", monospace;
   color-scheme: light;
 
-  --background: #fafafa;
-  --foreground: #18181b;
+  --background: #f4f8fa;
+  --foreground: #102633;
   --surface: #ffffff;
-  --ink: #18181b;
-  --primary: #4f46e5;
-  --primary-hover: #4338ca;
-  --primary-soft: #eef2ff;
+  --ink: #061b27;
+  --primary: #087b91;
+  --primary-hover: #066277;
+  --primary-soft: #e8f7f8;
   --on-primary: #ffffff;
-  --sidebar: #1e1b4b;
-  --ring: #6366f1;
+  --brand-cyan: #16a9dd;
+  --brand-teal: #10b69a;
+  --brand-green: #73bf43;
+  --action-gradient: linear-gradient(100deg, #087c9f, #087b69);
+  --sidebar: #061b27;
+  --ring: #087b91;
   --shadow-card: 0 0 0 1px rgba(24, 24, 27, 0.04), 0 1px 2px rgba(24, 24, 27, 0.04), 0 8px 24px -12px rgba(24, 24, 27, 0.10);
-  --shadow-card-hover: 0 0 0 1px rgba(79, 70, 229, 0.14), 0 12px 32px -10px rgba(79, 70, 229, 0.28);
-  --canvas-glow: rgba(99, 102, 241, 0.09);
+  --shadow-card-hover: 0 0 0 1px rgba(9, 168, 184, 0.14), 0 12px 32px -10px rgba(9, 168, 184, 0.18);
+  --canvas-glow: rgba(9, 168, 184, 0.055);
 
-  --color-muted: #71717a;
-  --color-border: #e4e4e7;
+  --color-muted: #526a76;
+  --color-border: #dce8ee;
 
-  /* Neutrals: slate utilities resolve to zinc so the UI reads as neutral, not blue-grey. */
+  /* Neutral surfaces with stronger secondary text for readable labels and table headings. */
   --color-slate-50: #fafafa;
   --color-slate-100: #f4f4f5;
   --color-slate-200: #e4e4e7;
   --color-slate-300: #d4d4d8;
-  --color-slate-400: #a1a1aa;
-  --color-slate-500: #71717a;
+  --color-slate-400: #66758a;
+  --color-slate-500: #58677c;
   --color-slate-600: #52525b;
   --color-slate-700: #3f3f46;
   --color-slate-800: #27272a;
   --color-slate-900: #18181b;
 
-  /* Accent: the old "sky" utilities now render as the Indigo accent. */
-  --color-sky-50: #eef2ff;
-  --color-sky-100: #e0e7ff;
-  --color-sky-200: #c7d2fe;
-  --color-sky-300: #a5b4fc;
-  --color-sky-400: #818cf8;
-  --color-sky-500: #6366f1;
-  --color-sky-600: #4f46e5;
-  --color-sky-700: #4338ca;
-  --color-sky-800: #3730a3;
-  --color-sky-900: #312e81;
+  /* Xpert Digital cyan/teal accent for links, actions and allocation charts. */
+  --color-sky-50: #ecfeff;
+  --color-sky-100: #cffafe;
+  --color-sky-200: #a5f3fc;
+  --color-sky-300: #67e8f9;
+  --color-sky-400: #22d3ee;
+  --color-sky-500: #09a8b8;
+  --color-sky-600: #087b91;
+  --color-sky-700: #066277;
+  --color-sky-800: #155e75;
+  --color-sky-900: #164e63;
 }
 
 :root[data-theme="dark"] {
@@ -60,15 +69,15 @@
   --foreground: #e6e8ee;
   --surface: #1a1d24;
   --ink: #eef0f5;
-  --primary: #5b6cf0;
-  --primary-hover: #7280f5;
-  --primary-soft: #23284d;
+  --primary: #087b91;
+  --primary-hover: #096b7b;
+  --primary-soft: #12343c;
   --on-primary: #ffffff;
-  --sidebar: #14161c;
-  --ring: #8b9cff;
+  --sidebar: #061b27;
+  --ring: #67e8f9;
   --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 8px 24px -12px rgba(0, 0, 0, 0.55);
-  --shadow-card-hover: 0 0 0 1px rgba(139, 156, 255, 0.28), 0 12px 32px -10px rgba(0, 0, 0, 0.7);
-  --canvas-glow: rgba(99, 102, 241, 0.16);
+  --shadow-card-hover: 0 0 0 1px rgba(103, 232, 249, 0.28), 0 12px 32px -10px rgba(0, 0, 0, 0.7);
+  --canvas-glow: rgba(9, 168, 184, 0.12);
 
   --color-muted: #a0a8b8;
   --color-border: #323844;
@@ -84,16 +93,16 @@
   --color-slate-800: #e2e5ec;
   --color-slate-900: #eef0f5;
 
-  --color-sky-50: #1d2142;
-  --color-sky-100: #262b5c;
-  --color-sky-200: #363d85;
-  --color-sky-300: #4a52b8;
-  --color-sky-400: #7b8cff;
-  --color-sky-500: #8b9cff;
-  --color-sky-600: #9aa8ff;
-  --color-sky-700: #b3bdff;
-  --color-sky-800: #c7cfff;
-  --color-sky-900: #dde2ff;
+  --color-sky-50: #102d35;
+  --color-sky-100: #123d48;
+  --color-sky-200: #155766;
+  --color-sky-300: #087b91;
+  --color-sky-400: #22d3ee;
+  --color-sky-500: #67e8f9;
+  --color-sky-600: #67e8f9;
+  --color-sky-700: #a5f3fc;
+  --color-sky-800: #cffafe;
+  --color-sky-900: #ecfeff;
 
   --color-emerald-50: #10261e;
   --color-emerald-100: #123a2c;
@@ -144,13 +153,14 @@
 }
 
 body {
+  font-family: var(--font-geist-sans);
   background: var(--background);
   color: var(--foreground);
   font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
 }
 
-/* App canvas: a soft indigo glow in the top corner so pages are not flat white. */
+/* Xpert Digital cyan and teal accents over quiet portal surfaces. */
 .app-canvas {
   background-color: var(--background);
   background-image:
@@ -165,9 +175,14 @@ body {
 }
 
 .hero-surface {
-  background:
-    radial-gradient(520px 220px at 100% 0, rgba(255, 255, 255, 0.22), transparent 65%),
-    linear-gradient(120deg, #4338ca 0%, #6d5cf0 55%, #8b5cf6 100%);
+  background: radial-gradient(520px 220px at 100% 0, rgba(22, 169, 221, 0.16), transparent 65%), linear-gradient(120deg, #061b27, #004152);
+}
+:root[data-theme="dark"] .text-primary { color: #67e8f9; }
+.brand-action { background-image: var(--action-gradient); }
+.brand-action:hover { filter: brightness(0.94); }
+.brand-mark { background-image: linear-gradient(100deg, var(--brand-cyan), var(--brand-teal)); }
+.login-brand-surface {
+  background: radial-gradient(ellipse at 100% 0, rgba(22,169,221,.18), transparent 65%), linear-gradient(145deg, #061b27, #004152);
 }
 
 .tabular { font-variant-numeric: tabular-nums; }

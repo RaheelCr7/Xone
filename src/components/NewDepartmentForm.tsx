@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import Button from "@/components/ui/Button";
 import SearchableSelect from "@/components/ui/SearchableSelect";
-import { toneOf } from "@/components/UnitsBits";
 import { chipClass } from "@/components/screen/chips";
 
 type FormAction = (formData: FormData) => void | Promise<void>;
@@ -16,45 +15,16 @@ const KINDS = [
 ] as const;
 
 export default function NewDepartmentForm({
-   units,
    people,
-   defaultUnitId,
    action,
 }: {
-   units: { id: number; name: string; tone: string }[];
    people: { id: number; label: string }[];
-   defaultUnitId: number | null;
    action: FormAction;
 }) {
-   const [unitId, setUnitId] = useState<number | null>(defaultUnitId);
    const [kind, setKind] = useState<string>("");
 
    return (
       <form action={action} className="rounded-2xl bg-surface p-5 shadow-[var(--shadow-card)]" data-testid="new-department-form">
-         <fieldset>
-            <legend className="text-sm font-semibold text-ink">
-               Unit <span className="text-rose-600" aria-hidden="true">*</span>
-            </legend>
-            <p className="mt-0.5 text-xs text-slate-500">Every department belongs to one unit.</p>
-            <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
-               {units.map((unit) => {
-                  const tone = toneOf(unit.tone);
-                  const selected = unitId === unit.id;
-                  return (
-                     <label
-                        key={unit.id}
-                        data-testid={`unit-choice-${unit.id}`}
-                        className={`flex cursor-pointer flex-col items-center gap-2 rounded-xl px-2 py-3 text-center text-sm transition focus-within:ring-2 focus-within:ring-primary/40 ${selected ? `${tone.tile} ${tone.text} font-semibold ring-2 ring-current` : "bg-surface ring-1 ring-slate-200 text-slate-700 hover:bg-slate-50"}`}
-                     >
-                        <input type="radio" name="unitId" value={unit.id} checked={selected} onChange={() => setUnitId(unit.id)} required className="sr-only" />
-                        <span className={`h-2.5 w-2.5 rounded-full ${tone.bar}`} aria-hidden="true" />
-                        {unit.name}
-                     </label>
-                  );
-               })}
-            </div>
-         </fieldset>
-
          <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <label className="block">
                <span className="text-sm font-semibold text-ink">
@@ -84,7 +54,7 @@ export default function NewDepartmentForm({
                   </button>
                ))}
             </div>
-            <p className="mt-1.5 text-xs text-slate-400">Type only sets the tile colour and label. It doesn&apos;t change access or who needs a project.</p>
+            <p className="mt-1.5 text-xs text-slate-400">Development resources need project assignments. PMO and shared departments can work without a project.</p>
          </div>
 
          <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">

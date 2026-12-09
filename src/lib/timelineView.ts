@@ -1,4 +1,5 @@
 import { DAY_MS } from "@/lib/dates";
+import { leaveFractionOnDay, type TimelineContribution } from "@/lib/timelineContribution";
 // Pure helpers for the assignment timeline. No Prisma / server-only imports, so the server page,
 // the client component and unit tests can all use them. Days are UTC calendar days; "offsets" are
 // whole days counted from the first day of the visible window.
@@ -14,10 +15,13 @@ const DEFAULT_WEEKS = 12;
 export const MAX_TIMELINE_PEOPLE = 80;
 
 export interface TimelineItem {
+   /** Omitted when the viewer cannot see this person's leave availability. */
+   contribution?: TimelineContribution;
    id: number;
    projectId: number;
    projectName: string;
    percent: number;
+   dailyShares?: number[];
    startOff: number;
    /** First day the person is NOT on the project any more. Null = no end date. */
    endOff: number | null;
@@ -34,6 +38,15 @@ interface TimelineLeave {
    /** Exclusive end. */
    endOff: number;
    label: string;
+   resumeLabel?: string;
+}
+
+/** Clip time off to a single assignment and the visible window, preserving half-day boundaries. */
+export function timeOffSegments(item: Pick<TimelineItem, "startOff" | "endOff">, leave: TimelineLeave[], span: number): TimelineLeave[] {
+   const start = Math.max(0, item.startOff);
+   const end = Math.min(span, item.endOff ?? span);
+   return leave.map((entry) => ({ ...entry, startOff: Math.max(start, entry.startOff), endOff: Math.min(end, entry.endOff) }))
+      .filter((entry) => entry.startOff < entry.endOff);
 }
 
 export interface TimelinePerson {
@@ -55,10 +68,28 @@ export interface TimelineTick {
 }
 
 export interface TimelineData {
+   workingOffsets?: number[];
+   planningFromOff?: number;
    span: number;
    todayOff: number | null;
    ticks: TimelineTick[];
    people: TimelinePerson[];
+}
+
+/** One planning row per person/project/leave, restricted to overlapping assignments. */
+export function projectTimeOffRows(data: TimelineData) {
+   const result = new Map<string, { key: string; userId: number; name: string; role: string; projectId: number; projectName: string; itemId: number; label: string; resumeLabel?: string; startOff: number; segments: { startOff: number; endOff: number }[] }>();
+   for (const person of data.people) for (const item of person.items) {
+      for (const leave of timeOffSegments(item, person.leave, data.span)) {
+         if (leave.endOff <= (data.planningFromOff ?? data.todayOff ?? 0)) continue;
+         const key = `${person.userId}-${item.projectId}-${leave.id}`;
+         const row = result.get(key) ?? { key, userId: person.userId, name: person.name, role: person.subtitle, projectId: item.projectId, projectName: item.projectName, itemId: item.id, label: leave.label, resumeLabel: leave.resumeLabel, startOff: leave.startOff, segments: [] };
+         row.startOff = Math.min(row.startOff, leave.startOff);
+         row.segments.push(leave);
+         result.set(key, row);
+      }
+   }
+   return [...result.values()].map(row => ({ ...row, daysOff: data.workingOffsets ? data.workingOffsets.reduce((sum, day) => sum + leaveFractionOnDay(day, row.segments), 0) : null })).sort((a, b) => a.startOff - b.startOff || a.projectName.localeCompare(b.projectName) || a.name.localeCompare(b.name));
 }
 
 const dayNumber = (iso: string): number => Math.floor(new Date(`${iso}T00:00:00Z`).getTime() / DAY_MS);
@@ -105,6 +136,9 @@ export function axisTicks(fromIso: string, weeks: number): TimelineTick[] {
       const iso = isoFromDayNumber(start + off);
       if (iso.slice(8, 10) === "01") ticks.push({ off, label: MONTHS[Number(iso.slice(5, 7)) - 1] });
    }
+   // A partial-month start can be only one day before the next month marker.
+   // Prefer that month label rather than drawing both into the same space.
+   if (ticks.length > 1 && ticks[1].off < 14) ticks.shift();
    return ticks;
 }
 

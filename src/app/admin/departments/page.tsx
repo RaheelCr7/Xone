@@ -1,19 +1,20 @@
-import { requireCapability } from "@/lib/auth";
+import { departmentVisibility } from "@/lib/departmentVisibility";
+import { requireAnyCapability, hasCapability } from "@/lib/auth";
 import DepartmentsTiles from "@/components/DepartmentsTiles";
 import { getDepartmentsOverview, toneForKind, KIND_LABEL } from "@/lib/departments";
-import { getUnitOptions } from "@/lib/units";
 
 export default async function AdminDepartmentsPage({ searchParams }: { searchParams: Promise<{ error?: string; notice?: string }> }) {
-   await requireCapability("canManageDepartments");
+   const actor = await requireAnyCapability(["canViewDepartments", "canViewAllDepartments"]);
+   const scope = departmentVisibility(actor);
    const { error, notice } = await searchParams;
-   const [departments, units] = await Promise.all([getDepartmentsOverview(), getUnitOptions()]);
+   const departments = await getDepartmentsOverview();
 
    return (
       <DepartmentsTiles
          error={error}
          notice={notice}
-         units={units}
-         departments={departments.map((department) => ({
+         canCreate={hasCapability(actor, "canManageDepartments") && scope === null}
+         departments={departments.filter(department => scope === null || scope.includes(department.id)).map((department) => ({
             id: department.id,
             name: department.name,
             kind: department.kind,

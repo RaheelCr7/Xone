@@ -58,3 +58,15 @@ export function quickPercents(max: number): number[] {
    const half = Math.max(5, Math.round(max / 2 / 5) * 5);
    return [...new Set([half, max].filter((value) => value >= 5 && value <= max))].sort((a, b) => a - b);
 }
+
+/** Membership-based preview for automatic sharing; multiple roles still count once. */
+export function previewEqualAllocation(current: PreviewItem[], change: PreviewChange | null): PreviewResult {
+   let items = merge(current);
+   if (change?.mode === "release" || change?.mode === "move") items = items.filter(item => item.projectId !== change.fromProjectId);
+   if (change?.mode === "assign") items = merge([...items, { projectId: change.projectId, name: change.name, percent: 100 }]);
+   if (change?.mode === "move") items = merge([...items, { projectId: change.toProjectId, name: change.toName, percent: 100 }]);
+   items.sort((a, b) => a.projectId - b.projectId);
+   const count = items.length;
+   items = items.map((item, index) => ({ ...item, percent: (Math.floor(10000 / count) + (index < 10000 % count ? 1 : 0)) / 100 }));
+   return { items, total: count ? 100 : 0, free: count ? 0 : 100, note: count > 1 ? `Shared equally across ${count} projects.` : null };
+}

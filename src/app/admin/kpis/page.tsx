@@ -51,15 +51,15 @@ export default async function AdminKpisPage({
     <div className="mx-auto max-w-6xl px-6 py-8">
       <h1 className="text-3xl font-bold text-ink">KPIs &amp; Reviews</h1>
       <p className="mt-1 text-sm text-slate-500">
-        Pick a staff role to edit the KPIs it is scored on and its versioned templates. Review periods are shared by everyone.
+        Pick an employee role to edit the KPIs it is scored on and its versioned templates. Review periods are shared by everyone.
         Roles themselves are managed on{" "}
-        <Link href="/admin/roles" className="font-medium text-primary hover:underline">Staff Roles</Link>.
+        <Link href="/admin/roles" className="font-medium text-primary hover:underline">Employee Roles</Link>.
       </p>
 
       {error && <div className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
 
       <section className="mt-6">
-        <h2 className="text-sm font-semibold text-ink">KPIs by staff role</h2>
+        <h2 className="text-sm font-semibold text-ink">KPIs by employee role</h2>
         <div className="mt-3 flex flex-wrap gap-2">
           {roles.map((r) => {
             const active = r.id === selectedId;
@@ -73,7 +73,7 @@ export default async function AdminKpisPage({
               </Link>
             );
           })}
-          {roles.length === 0 && <p className="text-sm text-slate-400">No staff roles yet. Add one on Staff Roles first.</p>}
+          {roles.length === 0 && <p className="text-sm text-slate-400">No employee roles yet. Add one on Employee Roles first.</p>}
         </div>
 
         {selected && (
@@ -84,7 +84,7 @@ export default async function AdminKpisPage({
             )}
 
             <div className="mt-3 border-t border-slate-100 pt-3">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">KPIs scored for this staff role</p>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">KPIs scored for this employee role</p>
               <div className="mt-2">
                 <RoleKpiChipEditor
                   key={selected.id}
